@@ -154,7 +154,7 @@ public class Podsjetnik extends BroadcastReceiver {
     static Intent viber(Context c, String tekst) {
         Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tekst);
         Intent v = new Intent(i).setPackage(VIBER);
-        return (v.resolveActivity(c.getPackageManager()) != null ? v : Intent.createChooser(i, "Javi broj obroka")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return (v.resolveActivity(c.getPackageManager()) != null ? v : Intent.createChooser(i, "Pošalji poruku")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
     static Intent postavke(Context c) {

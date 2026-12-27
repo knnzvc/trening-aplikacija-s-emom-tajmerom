@@ -1,5 +1,5 @@
 'use strict';
-/* PDF za čitanje na telefonu: tri kolone. Stranice se crtaju na platnu, pa rade sva slova bez ugrađenog fonta. */
+/* PDF za čitanje na telefonu: tri kolone ili spisak s opisom. Stranice se crtaju na platnu, pa rade sva slova bez ugrađenog fonta. */
 const PDF = (() => {
   const W = 360, K = 3, M = 18, X2 = 222, X3 = W - M;
   const F = (w, s) => `${w} ${s}px Barlow, sans-serif`;
@@ -37,14 +37,50 @@ const PDF = (() => {
       if (d.napomena) t(d.napomena, M, y + 74, F(500, 13), '#5c6268');
     }
     if (od > 1) t(`Strana ${br} od ${od}`, X3, H - 18, F(500, 13), '#5c6268', true);
-    return { c, H, jpg: Uint8Array.from(atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), s => s.charCodeAt(0)) };
+    return slika(c, H);
+  }
+  const slika = (c, H) => ({ c, H, jpg: Uint8Array.from(atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), s => s.charCodeAt(0)) });
+
+  /* Prelama tekst u onoliko redova koliko treba */
+  function prelomi(x, tekst, sir) {
+    const out = [];
+    for (const pas of tekst.split('\n')) {
+      let red = '';
+      for (let r of pas.split(' ')) {
+        if (red && x.measureText(red + ' ' + r).width > sir) { out.push(red); red = ''; }
+        while (x.measureText(r).width > sir) { let n = r.length - 1; while (n > 1 && x.measureText(r.slice(0, n)).width > sir) n--; out.push(r.slice(0, n)); r = r.slice(n); }
+        red = red ? red + ' ' + r : r;
+      }
+      out.push(red);
+    }
+    return out;
+  }
+  /* d.stavke: [{ime, tekst, stanje, ok}] */
+  function spisak(d) {
+    const m = document.createElement('canvas').getContext('2d'), SIR = W - 2 * M;
+    const st = d.stavke.map(s => { m.font = F(700, 17); const a = prelomi(m, s.ime, SIR); m.font = F(500, 16); const b = prelomi(m, s.tekst, SIR); return { ...s, a, b, h: 24 + a.length * 22 + b.length * 21 + 22 }; });
+    const str = [[]]; let v = 0;
+    for (const s of st) { if (v && v + s.h > 1000) { str.push([]); v = 0; } str[str.length - 1].push(s); v += s.h; }
+    return str.map((l, n) => {
+      const H = 78 + l.reduce((a, s) => a + s.h, 0) + (str.length > 1 ? 30 : 12), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W * K; c.height = H * K; x.scale(K, K); x.textBaseline = 'middle';
+      const t = (s, X, y, f, boja, desno) => { x.font = f; x.fillStyle = boja; x.textAlign = desno ? 'right' : 'left'; x.fillText(s, X, y); };
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#24282b'; x.fillRect(0, 0, W, 78);
+      t(d.naslov, M, 30, F(700, 24), '#fff'); t(d.podnaslov, M, 57, F(500, 15), '#d0d4d7'); let y = 78;
+      l.forEach((s, i) => {
+        x.fillStyle = i % 2 ? '#fff' : '#f3f4f5'; x.fillRect(0, y, W, s.h); x.fillStyle = s.ok ? '#2f7d4f' : '#a3260f'; x.fillRect(0, y, 6, s.h); let z = y + 23;
+        s.a.forEach(q => { t(q, M, z, F(700, 17), '#1b1d1f'); z += 22; }); s.b.forEach(q => { t(q, M, z, F(500, 16), '#1b1d1f'); z += 21; });
+        t(s.stanje, M, z, F(600, 14), s.ok ? '#2f7d4f' : '#a3260f'); y += s.h;
+      });
+      if (str.length > 1) t(`Strana ${n + 1} od ${str.length}`, X3, H - 15, F(500, 13), '#5c6268', true);
+      return slika(c, H);
+    });
   }
 
   async function build(d) {
     const slova = JSON.stringify(d) + 'Ukupno Strana od 0123456789 …';
     await Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 17px Barlow`, slova))).catch(() => {});
-    const PO_STRANI = d.poStrani || 22, dijelovi = []; for (let i = 0; i < d.redovi.length; i += PO_STRANI) dijelovi.push(d.redovi.slice(i, i + PO_STRANI));
-    const str = dijelovi.map((p, i) => strana(d, p, i + 1, dijelovi.length));
+    const PO_STRANI = d.poStrani || 22, dijelovi = []; for (let i = 0; d.redovi && i < d.redovi.length; i += PO_STRANI) dijelovi.push(d.redovi.slice(i, i + PO_STRANI));
+    const str = d.stavke ? spisak(d) : dijelovi.map((p, i) => strana(d, p, i + 1, dijelovi.length));
     const enc = new TextEncoder(), out = [], poz = []; let n = 0;
     const pisi = b => { b = typeof b === 'string' ? enc.encode(b) : b; out.push(b); n += b.length; };
     const obj = (i, ...delovi) => { poz[i] = n; pisi(`${i} 0 obj\n`); delovi.forEach(pisi); pisi('\nendobj\n'); };
