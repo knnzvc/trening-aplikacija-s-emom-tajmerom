@@ -1,6 +1,6 @@
 # Drvo Export
 
-Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa satnicama ili fiksnom platom, spisak za svaki mjesec, dnevni upis prisustva i sati, iznos za banku koji se odbija od zarade, avans na rate, troškovi po danima sa slikom računa, blagajna (zaduženi keš minus troškovi), ukupan keš za preuzimanje u KM i EUR, mjesečna Excel tabela. Svaki dan podsjeća na upis radnika i sati i šalje broj obroka za Viber (`Podsjetnik.java`). Radi bez interneta; podaci su samo na telefonu.
+Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa satnicama ili fiksnom platom, spisak za svaki mjesec, dnevni upis prisustva i sati, iznos za banku koji se odbija od zarade, avans na rate, troškovi po danima sa slikom računa, blagajna (zaduženi keš minus troškovi), ukupan keš za preuzimanje u KM i EUR, dnevnik radova, gorivo po radniku, mjesečna Excel tabela. Svaki dan podsjeća na upis radnika i sati i šalje broj obroka za Viber (`Podsjetnik.java`). Radi bez interneta; podaci su samo na telefonu.
 
 - `index.html`, `app.js` – ekran i logika
 - `xlsx.js` – pravljenje Excel fajla
