@@ -21,7 +21,7 @@ import org.json.*;
 /** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Aplikacija nema pristup internetu. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
-    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7;
+    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7, SMS = 8;
     private WebView web;
     private boolean ready;
     private final List<String> queue = new ArrayList<>();
@@ -71,6 +71,12 @@ public class Main extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code == SMS) {
+            boolean da = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
+            if (da) Sms.ukljuci(this, true);
+            js("smsDozvola(" + da + ")");
+            return;
+        }
         if (code != IMENIK) { js("self.osvjezi&&osvjezi()"); return; }
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) citajImenik(); else js("imenik(null)");
     }
@@ -93,6 +99,7 @@ public class Main extends Activity {
         if (v != null) js("self.otvoriVozilo&&otvoriVozilo(" + JSONObject.quote(v) + ")");
         else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
         else if (i.getBooleanExtra("vecere", false)) js("self.otvoriVecere&&otvoriVecere()");
+        else if (i.getBooleanExtra("sms", false)) js("self.otvoriSms&&otvoriSms()");
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
         else if (i.getBooleanExtra("zadaci", false)) js("self.otvoriZadatke&&otvoriZadatke()");
         else if (i.getBooleanExtra("dnevnik", false)) js("self.otvoriDnevnik&&otvoriDnevnik()");
@@ -191,6 +198,18 @@ public class Main extends Activity {
         @JavascriptInterface public void testReminder() { Podsjetnik.obroci(Main.this, Podsjetnik.danas(Main.this)[0], false); }
         @JavascriptInterface public void notificationSettings() { startActivity(Podsjetnik.postavke(Main.this)); }
         @JavascriptInterface public void viber(String text) { startActivity(Podsjetnik.viber(Main.this, text)); }
+
+        /** Slanje SMS-a radnicima zadnjeg dana u mjesecu: "da", "ne" ili "zabranjeno" (uključeno, ali bez dozvole). */
+        @JavascriptInterface public String sms() { return !Sms.ukljucen(Main.this) ? "ne" : Sms.dozvola(Main.this) ? "da" : "zabranjeno"; }
+
+        /** Kad se uključuje, ishod stiže u smsDozvola() u app.js. */
+        @JavascriptInterface public void setSms(boolean on) {
+            if (!on) { Sms.ukljuci(Main.this, false); return; }
+            if (Sms.dozvola(Main.this)) { Sms.ukljuci(Main.this, true); js("smsDozvola(true)"); return; }
+            runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { "android.permission.SEND_SMS" }, SMS); } });
+        }
+
+        @JavascriptInterface public void testSms(String broj) { if (Sms.dozvola(Main.this)) Sms.posalji(Main.this, "", Sms.cist(broj), Sms.poruka(Calendar.getInstance()), ""); }
 
         /** Ishod stiže u imenik() u app.js. */
         @JavascriptInterface public void contacts() {

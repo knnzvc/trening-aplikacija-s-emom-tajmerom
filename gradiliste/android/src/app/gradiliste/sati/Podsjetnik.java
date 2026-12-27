@@ -153,7 +153,7 @@ public class Podsjetnik extends BroadcastReceiver {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         long[] t = sljedeci(Calendar.getInstance());
         PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", (int) t[1]), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (!ukljucen(c)) { am.cancel(p); return; }
+        if (!ukljucen(c) && !Sms.ukljucen(c)) { am.cancel(p); return; }
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t[0], p);
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t[0], p);
     }
@@ -177,17 +177,18 @@ public class Podsjetnik extends BroadcastReceiver {
             if (termin == TRI || termin == TRI_I_PO) vecere(c, false);
             if (puniSat(termin)) zadaci(c, false);
         }
+        Sms.mozda(c, podaci(c));
         zakazi(c); // i poslije paljenja telefona, nove verzije ili promjene sata
     }
 
-    private static Notification.Builder gradi(Context c, String naslov, String tekst) {
+    static Notification.Builder gradi(Context c, String naslov, String tekst) {
         NotificationChannel k = new NotificationChannel(KANAL, "Podsjetnici", NotificationManager.IMPORTANCE_HIGH);
         nm(c).createNotificationChannel(k);
         return new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff24282b).setContentTitle(naslov).setContentText(tekst)
             .setStyle(new Notification.BigTextStyle().bigText(tekst)).setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true);
     }
 
-    private static PendingIntent otvori(Context c, int kod, String sta) {
+    static PendingIntent otvori(Context c, int kod, String sta) {
         return PendingIntent.getActivity(c, kod, new Intent(c, Main.class).putExtra(sta, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

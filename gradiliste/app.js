@@ -427,6 +427,36 @@ function podsjetnici(st) {
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
     ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
 }
+/* SMS zadnjeg dana u mjesecu; šalje Sms.java, ovdje se samo uključuje. Ista pravila za poruku i primaoce. */
+const smsPoruka = () => `Pošalji broj radnih sati za ${MJ[T.m].toLowerCase()}`;
+function smsPrimaoci() {
+  const sp = mj(mk(T.y, T.m)).spisak, l = S.radnici.filter(r => r.id in sp).sort(poImenu), ima = r => (r.tel || '').replace(/\D/g, '').length >= 6;
+  return { da: l.filter(ima), ne: l.filter(r => !ima(r)) };
+}
+function smsDio(st) {
+  const { da, ne } = smsPrimaoci(), zadnji = `${dana(T.y, T.m)}.${T.m + 1}.${T.y}.`;
+  return `<div class="sec" id="sms"><h2>SMS radnicima</h2><p>Zadnji dan u mjesecu u <b>12:00</b> telefon sam pošalje SMS svakom radniku iz spiska koji ima upisan broj:</p><p class="note">${smsPoruka()}</p>
+    ${st === 'zabranjeno' ? '<p class="bad">Telefon ne dozvoljava slanje SMS poruka, pa se ništa neće poslati.</p><button class="pri" data-a="smsda">Dozvoli slanje</button>' : ''}
+    <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="sms" data-f="sms"><span class="box"></span><span class="g">Šalji SMS svaki mjesec</span></button>
+    ${st === 'da' ? `<p class="num">Sljedeće slanje: <b>${zadnji}</b> Dobija: <b>${radnika(da.length)}</b>.</p>` : ''}${ne.length ? `<p class="m">Nemaju upisan broj: ${ne.map(r => esc(r.ime)).join(', ')}.</p>` : ''}
+    ${st === 'da' ? '<button data-a="smsproba">Pošalji probni SMS</button>' : ''}</div>`;
+}
+self.smsDozvola = da => {
+  vani = 0; if (tab === 'vise' && !dlg.open) render(); if (da) return toast('Slanje SMS poruka je uključeno.');
+  if (!dlg.open) otvori('<div class="f"><h2>Slanje SMS poruka nije dozvoljeno</h2><p>Otvori postavke telefona, Aplikacije, Градилиште, Dozvole, SMS i izaberi „Dozvoli“. Zatim ovdje ponovo uključi slanje.</p><p class="m">Ako je to sivo, na istoj stranici aplikacije dodirni tri tačke gore desno pa „Dozvoli ograničene postavke“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
+};
+function formaSmsDa() {
+  const { da } = smsPrimaoci();
+  otvori(`<form novalidate><h2>Uključi SMS radnicima?</h2><p>Zadnji dan u svakom mjesecu u 12:00 poruka ide sama, bez pitanja. U ovom mjesecu bi je dobilo: <b>${radnika(da.length)}</b>.</p>${da.length ? `<p class="m">${da.map(r => esc(r.ime)).join(', ')}</p>` : ''}<p>Svaku poruku naplaćuje tvoj operater po tvojoj tarifi.</p>
+    <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Uključi</button></div></form>`, () => { zatvori(); drugaApp().setSms(true); });
+}
+function formaSmsProba() {
+  otvori(`<form novalidate><h2>Probni SMS</h2><p>Upiši svoj broj. Dobićeš istu poruku kao radnici.</p><label>Broj telefona<input name="tel" type="tel" maxlength="24" autocomplete="off" placeholder="npr. 065 123 456"></label><p class="bad" role="alert"></p>
+    <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Pošalji</button></div></form>`, f => {
+    const b = f.tel.value.trim(); if (!TEL.test(b)) { f.tel.focus(); return greska('Broj telefona nije ispravan, na primjer 065 123 456.'); }
+    zatvori(); N.testSms(b); toast('Šaljem. Ishod stiže kao obavještenje.');
+  });
+}
 /* Poziva Android: povratak u aplikaciju i dodir na podsjetnik */
 self.osvjezi = () => { if (tab === 'vise' && !dlg.open && document.activeElement.tagName !== 'INPUT') render(); };
 let izObav = false;
@@ -449,7 +479,9 @@ self.autoGotovo = odmah => {
   const a = JSON.parse(N.autoState()); toast(a.greska ? 'Kopija nije uspjela. Pogledaj šta treba u kartici •••.' : a.drive ? 'Kopija je predata Google Driveu.' : 'Kopija je sačuvana.');
 };
 self.autoOdbijeno = () => otvori('<div class="f"><h2>Ovdje ne može automatski</h2><p>Izabrano mjesto ne dozvoljava aplikaciji da sama mijenja fajl. Izaberi Google Drive. Ako ni s njim ne radi, koristi dugme „Sačuvaj kopiju“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
-self.otvoriKopiju = () => { if (dlg.open) return; izObavjestenja('dan'); udjiUVise(() => { tab = 'vise'; render(); const e = $('#auto'); if (e) e.scrollIntoView(); }); };
+const uVise = id => { if (dlg.open) return; izObavjestenja('dan'); udjiUVise(() => { tab = 'vise'; render(); const e = $(id); if (e) e.scrollIntoView(); }); };
+self.otvoriKopiju = () => uVise('#auto');
+self.otvoriSms = () => uVise('#sms');
 /* ---- Imenik telefona. Čita se samo na dodir, ostaje na telefonu, a čuvaju se samo izabrani brojevi. ---- */
 const TEL = /^(?=(?:\D*\d){6})\+?[\d\s()\/.-]+$/, CIR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'd', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
 /* Riječi imena bez kvačica, ćirilice i redoslijeda: Đurić Šefko = Sefko Djuric */
@@ -510,7 +542,7 @@ function vVise() {
     <div class="sec"><h2>Pozdravna poruka</h2><p class="m">Pokaže se kratko kad otvoriš aplikaciju. Ako je polje prazno, nema pozdrava.</p><label>Tekst<input id="poztekst" maxlength="60" value="${esc(S.pozdrav)}" autocomplete="off" autocapitalize="sentences"></label><button data-a="pozdrav">Pogledaj</button></div>
     <div class="sec"><h2>Valuta satnice</h2><label>Valuta<select id="valuta">${['KM', 'BAM', '€', 'RSD', 'CHF', '$'].map(v => `<option${v === S.valuta ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
     <div class="sec"><h2>Zvuk</h2><button class="who" role="checkbox" aria-checked="${S.zvuk !== false}" data-a="zvuk" data-f="zvuk"><span class="box"></span><span class="g">Zvučna potvrda pri označavanju<small>Glasnoća je ista kao za muziku i video.</small></span></button></div>
-    ${N && N.reminders ? podsjetnici(N.reminders()) : ''}
+    ${N && N.reminders ? podsjetnici(N.reminders()) : ''}${N && N.sms ? smsDio(N.sms()) : ''}
     <div class="sec"><h2>Početno stanje plata</h2><p class="num">Plate u kartici Keš svaki mjesec kreću od <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>, a na to se dodaju plate radnika u kešu.</p><button data-a="redovni">Promijeni početno stanje</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
     <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>
@@ -1111,6 +1143,9 @@ const A = {
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
     b.disabled = false;
   },
+  sms() { if (N.sms() === 'ne') return formaSmsDa(); N.setSms(false); render(); },
+  smsda() { drugaApp().setSms(true); },
+  smsproba: formaSmsProba,
   podsjetnik() { N.setReminders(N.reminders() === 'ne'); render(); },
   dozvoli() { drugaApp().notificationSettings(); },
   proba() { N.testReminder(); toast('Poslano. Pogledaj obavještenja na vrhu telefona.'); },
