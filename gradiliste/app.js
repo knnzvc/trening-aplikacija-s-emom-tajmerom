@@ -344,7 +344,7 @@ function kes(k = mk()) {
 /* Iznosi se vide tek poslije otiska ili šifre, dok se ne izađe iz kartice */
 let kesVidi = false;
 function vKesSkriven() {
-  return `<div class="sec"><div class="kes"><p>Ukupno keša za preuzeti</p><b aria-label="Iznos je sakriven">••••••</b></div><button class="pri veliko" data-a="prikazikes">PRIKAŽI</button><p class="m">Iznosi se prikažu poslije otiska prsta ili šifre. Kad izađeš iz kartice, ponovo se sakriju.</p></div>`;
+  return `<div class="sec"><div class="kes"><p>Ukupno keša za preuzeti</p><b aria-label="Iznos je sakriven">••••••</b></div><button class="pri veliko spusti" data-a="prikazikes">PRIKAŽI</button><p class="m">Iznosi se prikažu poslije otiska prsta ili šifre. Kad izađeš iz kartice, ponovo se sakriju.</p></div>`;
 }
 function vKes() {
   if (!kesVidi) return vKesSkriven();
