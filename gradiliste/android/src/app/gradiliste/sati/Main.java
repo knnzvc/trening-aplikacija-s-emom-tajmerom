@@ -19,7 +19,7 @@ import org.json.JSONObject;
 /** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Aplikacija nema pristup internetu. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
-    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4;
+    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6;
     private WebView web;
     private boolean ready;
     private final List<String> queue = new ArrayList<>();
@@ -58,6 +58,7 @@ public class Main extends Activity {
         setContentView(web);
         web.loadUrl(BASE);
         Podsjetnik.zakazi(this);
+        AutoKopija.zakazi(this);
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) izObavjestenja(getIntent());
         if (state == null && Podsjetnik.ukljucen(this)) traziDozvolu();
     }
@@ -69,11 +70,13 @@ public class Main extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { js("self.osvjezi&&osvjezi()"); }
     @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
+    @Override protected void onStart() { super.onStart(); autoKopija(false); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); izObavjestenja(i); }
     private void izObavjestenja(Intent i) {
         String v = i.getStringExtra("vozilo");
         if (v != null) js("self.otvoriVozilo&&otvoriVozilo(" + JSONObject.quote(v) + ")");
         else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
+        else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
         else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
     }
 
@@ -101,6 +104,7 @@ public class Main extends Activity {
             FileOutputStream o = null;
             try { o = file.startWrite(); o.write(t.getBytes("UTF-8")); file.finishWrite(o); }
             catch (IOException e) { if (o != null) file.failWrite(o); return false; }
+            AutoKopija.izmijenjeno(Main.this);
             try { Podsjetnik.osvjezi(Main.this); } catch (RuntimeException e) { /* obavještenje ne smije pokvariti čuvanje */ }
             return true;
         }
@@ -116,6 +120,14 @@ public class Main extends Activity {
             try { Kopija.zip(getFilesDir(), exportFile()); }
             catch (IOException e) { saved(false, name, "", ""); return; }
             export(name, "application/zip");
+        }
+
+        @JavascriptInterface public String autoState() { return AutoKopija.stanje(Main.this); }
+        @JavascriptInterface public void autoNow() { autoKopija(true); }
+        @JavascriptInterface public void autoOff() { AutoKopija.iskljuci(Main.this, null); }
+        @JavascriptInterface public void autoPick() {
+            start(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, AutoKopija.IME)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), AUTO);
         }
 
         @JavascriptInterface public void photo(String id, boolean camera) {
@@ -169,6 +181,12 @@ public class Main extends Activity {
                 return true;
             } catch (RuntimeException e) { return false; }
         }
+    }
+
+    /** Kopija na pozadinskoj niti; odmah = zatražena dugmetom ili tek uključena. */
+    private void autoKopija(final boolean odmah) {
+        final android.content.Context c = getApplicationContext();
+        new Thread(new Runnable() { @Override public void run() { if (AutoKopija.napravi(c, odmah)) js("self.autoGotovo&&autoGotovo(" + odmah + ")"); } }).start();
     }
 
     private void export(String name, String type) {
@@ -234,6 +252,8 @@ public class Main extends Activity {
             if (u == null) { saved(false, "", "", ""); return; }
             try { write(u); saved(true, saveName, u.toString(), saveType); }
             catch (IOException | RuntimeException e) { saved(false, "fajl", "", ""); }
+        } else if (code == AUTO && u != null) {
+            if (AutoKopija.ukljuci(this, u)) autoKopija(true); else js("self.autoOdbijeno&&autoOdbijeno()");
         } else if (code == PICK && u != null) {
             new Thread(new Runnable() { @Override public void run() {
                 String t = "";

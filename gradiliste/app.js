@@ -341,6 +341,20 @@ function podsjetnici(st) {
 self.osvjezi = () => { if (tab === 'vise' && !dlg.open && document.activeElement.tagName !== 'INPUT') render(); };
 self.otvoriDan = () => { if (dlg.open) return; T = danas(); cur = { ...T }; tab = 'dan'; render(); scrollTo(0, 0); };
 self.otvoriObroke = () => { zatvori(); self.otvoriDan(); if (obrok(cur.d).ljudi) formaObroci(); };
+let autoRadi = false;
+function autoKopija() {
+  const a = JSON.parse(N.autoState()), z = a.zadnja && new Date(a.zadnja), kad = z && `${z.getDate()}.${z.getMonth() + 1}.${z.getFullYear()}. u ${z.getHours()}:${p2(z.getMinutes())}`;
+  const gr = { fajl: 'Aplikacija više ne može do fajla na Driveu. Izaberi mjesto ponovo.', slanje: 'Zadnji pokušaj nije uspio. Provjeri internet i ima li mjesta na Driveu. Aplikacija će pokušati ponovo.', podaci: 'Kopija nije napravljena jer još nema upisanih radnika.' }[a.greska];
+  return `<div class="sec" id="auto"><h2>Automatska kopija na Google Drive</h2>${!a.ima ? `<p>Jednom izaberi mjesto na svom Google Driveu, pa aplikacija svaki dan poslije 18:00 sama osvježi kopiju svih podataka i slika računa.</p><button class="pri" data-a="autoizaberi">Uključi automatsku kopiju</button>`
+    : `<p class="num" role="status">${autoRadi ? 'Kopija se pravi…' : kad ? `Zadnja kopija: <b>${kad}</b>` : 'Još nema uspjele kopije.'}</p>${gr && !autoRadi ? `<p class="bad">${gr}</p>` : a.kasni ? '<p class="bad">Izmjene već tri dana nisu sačuvane na Driveu. Dodirni „Napravi kopiju sada“.</p>' : ''}${a.drive ? '' : '<p class="bad">Izabrano mjesto nije Google Drive. Ako je na ovom telefonu, kopija se gubi zajedno s njim.</p>'}
+      <button data-a="autosad"${autoRadi ? ' disabled' : ''}>Napravi kopiju sada</button><div class="row"><button data-a="autoizaberi">Promijeni mjesto</button><button data-a="autoiskljuci">Isključi</button></div>`}</div>`;
+}
+self.autoGotovo = odmah => {
+  autoRadi = false; self.osvjezi(); if (!odmah) return;
+  const a = JSON.parse(N.autoState()); toast(a.greska ? 'Kopija nije uspjela. Pogledaj u Više šta treba.' : a.drive ? 'Kopija je predata Google Driveu.' : 'Kopija je sačuvana.');
+};
+self.autoOdbijeno = () => otvori('<div class="f"><h2>Ovdje ne može automatski</h2><p>Izabrano mjesto ne dozvoljava aplikaciji da sama mijenja fajl. Izaberi Google Drive. Ako ni s njim ne radi, koristi dugme „Sačuvaj kopiju“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
+self.otvoriKopiju = () => { if (dlg.open) return; tab = 'vise'; render(); const e = $('#auto'); if (e) e.scrollIntoView(); };
 function vVise() {
   return `<div class="sec"><h2>Potpis</h2><p class="m">Potpis stoji na dnu svakog ekrana.</p><label>Ime u potpisu<input id="potpis" maxlength="40" value="${esc(S.potpis)}" autocomplete="off"></label>
     <div class="row"><button data-a="crtaj">${S.slika ? 'Potpiši se ponovo' : 'Potpiši se prstom'}</button>${S.slika ? '<button data-a="bezslike">Ukloni crtani potpis</button>' : ''}</div></div>
@@ -349,7 +363,8 @@ function vVise() {
     ${N && N.reminders ? podsjetnici(N.reminders()) : ''}
     <div class="sec"><h2>Početno stanje plata</h2><p class="num">Plate u kartici Keš svaki mjesec kreću od <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>, a na to se dodaju plate radnika u kešu.</p><button data-a="redovni">Promijeni početno stanje</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
-    <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>`;
+    <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>
+    ${N && N.autoState ? autoKopija() : ''}`;
 }
 
 /* ---- Prozori ---- */
@@ -816,6 +831,12 @@ const A = {
   mjesto(b) { formaMjesto(b.dataset.id); },
   kisa: kisniDan,
   bezkise() { saVracanjem('Kišni dan je poništen.', () => { const m = mj(), d = m.dani[cur.d] || {}; delete m.kisa[cur.d]; for (const x in d) if (d[x] === 1) d[x] = null; }); },
+  autoizaberi() {
+    otvori('<div class="f"><h2>Izaberi Google Drive</h2><p>Otvoriće se izbor mjesta.</p><p>1. Dodirni meni ☰ gore lijevo.<br>2. Izaberi <b>Drive</b>, svoj nalog i folder.<br>3. Dodirni <b>Sačuvaj</b>.</p><p class="m">Ako Drive nije u meniju, instaliraj aplikaciju Google Drive i prijavi se.</p><button class="pri" data-a="autodalje">Dalje</button><button data-a="zatvori">Odustani</button></div>');
+  },
+  autodalje() { zatvori(); drugaApp().autoPick(); },
+  autosad() { autoRadi = true; render(); N.autoNow(); },
+  autoiskljuci() { N.autoOff(); render(); toast('Automatska kopija je isključena. Fajl na Driveu ostaje.'); },
   zvuk() { izmjena(() => { S.zvuk = S.zvuk === false; }); zvuk('da'); },
   podanima(b) { pregledMasine(b.dataset.id); },
   xmasine() { preuzmi(`Drvo-Export-masine-${mk()}.xlsx`, masineX(), XM); },

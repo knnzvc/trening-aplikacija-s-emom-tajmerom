@@ -18,7 +18,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, DEVET = 3, VECE = 4;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DEVET = 3, VECE = 4;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -127,7 +127,7 @@ public class Podsjetnik extends BroadcastReceiver {
                 PendingIntent.getBroadcast(c, 4, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", VECE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             return;
         }
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) registracije(c);
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); kopija(c); }
         else if (ALARM.equals(i.getAction()) && ukljucen(c) && !dan.equals(pref(c).getString("preskoci", ""))) {
             int termin = i.getIntExtra("termin", 0), o;
             int[] n = danas(c);
@@ -159,6 +159,10 @@ public class Podsjetnik extends BroadcastReceiver {
                 .setContentIntent(p).addAction(new Notification.Action.Builder(null, "Produžena je", p).build()).build());
             pref(c).edit().putString(kljuc, stanje).apply();
         }
+    }
+
+    private static void kopija(Context c) {
+        if (AutoKopija.kasni(c)) nm(c).notify(KOPIJA, gradi(c, "Kopija na Google Drive ne uspijeva", "Izmjene već tri dana nisu sačuvane. Dodirni i pogledaj šta treba.").setContentIntent(otvori(c, 7, "kopija")).build());
     }
 
     static void sati(Context c) {
