@@ -41,8 +41,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px 0 10px 8px;text-ali
 .who .g{flex:1;overflow-wrap:anywhere}.who small{display:block;font-weight:400;color:var(--mut);font-size:15px}
 .who>b{font-size:20px;white-space:nowrap}
 .box{flex:none;width:30px;height:30px;border:2px solid var(--mut);border-radius:7px;display:grid;place-items:center}
-[aria-checked=true] .box{background:var(--y);border-color:var(--y)}
-[aria-checked=true] .box::after{content:"";width:8px;height:15px;border:solid #1b1d1f;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+[aria-checked=true] .box,.box.da{background:var(--y);border-color:var(--y)}
+[aria-checked=true] .box::after,.box.da::after{content:"";width:8px;height:15px;border:solid #1b1d1f;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
 .hrs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.hrs button{padding:0;font-size:22px;min-height:58px;font-weight:700}.hrs .on{background:var(--y)}
 .uz{display:grid;grid-template-columns:1fr auto;gap:8px}.jedan{grid-template-columns:1fr}.veliko{min-height:58px;font-size:19px}
 .rds{display:grid;gap:8px}.rd{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:10px;padding:0 8px 0 12px}.rd .who{flex:1;min-height:66px}.rd.tu{background:var(--yt)}.rd .who .g{font-weight:600;font-size:18px}.rd small{font-size:15px}
@@ -51,6 +51,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px 0 10px 8px;text-ali
 .spusti{position:fixed;inset:auto 16px 157px;max-width:688px;margin:auto;min-height:72px;font-size:22px;z-index:2}main:has(.spusti){padding-bottom:96px}
 .duo .who+.ed{margin-left:8px}
 .autor{display:block;margin-top:10px;font-size:12px;font-weight:400;color:var(--mut)}
+.rd .h.ma{min-width:0;padding:4px 8px}.kv{flex:none;background:none;border-radius:0;min-width:46px;min-height:66px;padding:0;display:grid;place-items:center}.kv .box{width:36px;height:36px}.rd:not(.tu) .kv .box{background:var(--bg)}
 .sve{padding-top:40px}
 .izb{border-top:1px solid var(--line)}.izb .who{border-bottom:1px solid var(--line);min-height:54px}td.ko{white-space:normal}
 .duo{display:flex;align-items:center}.duo .who{flex:1}.duo>.ed{flex:none;font-size:15px}
