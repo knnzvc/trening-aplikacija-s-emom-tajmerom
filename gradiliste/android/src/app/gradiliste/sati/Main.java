@@ -77,6 +77,8 @@ public class Main extends Activity {
         if (v != null) js("self.otvoriVozilo&&otvoriVozilo(" + JSONObject.quote(v) + ")");
         else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
+        else if (i.getBooleanExtra("zadaci", false)) js("self.otvoriZadatke&&otvoriZadatke()");
+        else if (i.getBooleanExtra("dnevnik", false)) js("self.otvoriDnevnik&&otvoriDnevnik()");
         else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
     }
 

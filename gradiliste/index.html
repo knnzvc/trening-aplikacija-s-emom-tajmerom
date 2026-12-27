@@ -5,8 +5,8 @@
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#1b1d1f;--mut:#5a5f64;--line:#d5d8db;--soft:#eceef0;--y:#ffc400;--yt:#fff1b8;--bar:#3a3f44}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html{scroll-padding:80px 0 116px}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Arimo,Arial,sans-serif;padding-bottom:116px}
+html{scroll-padding:80px 0 152px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Arimo,Arial,sans-serif;padding-bottom:152px}
 h1,h2,p{margin:0}h1{font-size:24px;line-height:1.15;font-weight:700}h2{font-size:20px;line-height:1.2;font-weight:700}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:8px;background:var(--soft);min-height:46px;padding:8px 14px;font-weight:600}
@@ -47,12 +47,13 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px 0 10px 8px;text-ali
 .uz{display:grid;grid-template-columns:1fr auto;gap:8px}.jedan{grid-template-columns:1fr}.veliko{min-height:58px;font-size:19px}
 .rds{display:grid;gap:8px}.rd{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:10px;padding:0 8px 0 12px}.rd .who{flex:1;min-height:66px}.rd.tu{background:var(--yt)}.rd .who .g{font-weight:600;font-size:18px}.rd small{font-size:15px}
 .rd [aria-checked=false] .box{background:var(--bg)}.h{flex:none;background:var(--bg);border:1px solid var(--mut);min-width:78px;min-height:50px;font-size:18px;padding:4px 10px}.h.ima{background:var(--y);border-color:var(--y);font-weight:700}.h.ma{font-size:15px;font-weight:400}.ne{padding:24px 0 10px}
+.zd .box{border-radius:50%}.zd .who .g{font-weight:400}.zd.gotov .g{color:var(--mut)}.zn{padding-bottom:10px}.zn2{padding-top:20px}summary{padding:20px 0 12px;font-weight:700;font-size:17px;cursor:pointer}#novizad{padding-bottom:20px}
 .izb{border-top:1px solid var(--line)}.izb .who{border-bottom:1px solid var(--line);min-height:54px}td.ko{white-space:normal}
 .duo{display:flex;align-items:center}.duo .who{flex:1}.duo>.ed{flex:none;font-size:15px}
 .note{background:var(--yt);border-radius:8px;padding:14px;display:grid;gap:10px}
 nav{position:fixed;inset:auto 0 0;z-index:4;background:var(--bg);border-top:1px solid var(--line)}
-nav .w{display:grid;grid-template-columns:repeat(5,1fr);padding:0}nav button{background:none;border-radius:0;min-height:48px;border-top:3px solid transparent;color:var(--mut);padding:2px 0;font-size:14px;font-weight:400}
-nav .on{color:var(--ink);border-color:var(--y);font-weight:700}nav .dn{background:var(--y);color:#1b1d1f;font-weight:700;font-size:14px;line-height:1.15}nav .dn.on{border-color:#1b1d1f}
+nav .w{display:grid;grid-template-columns:repeat(4,1fr);padding:0}nav button{background:none;border-radius:0;min-height:44px;border-top:3px solid transparent;color:var(--mut);padding:2px 0;font-size:14px;font-weight:400}
+nav .on{color:var(--ink);border-color:var(--y);font-weight:700}nav .dn{background:var(--y);color:#1b1d1f;font-weight:700;font-size:16px;grid-column:span 2}nav .dn.on{border-color:#1b1d1f}nav .vs{background:#c9cdd1;color:#1b1d1f;font-size:18px;letter-spacing:2px}nav .vs.on{border-color:#1b1d1f}
 .sig{text-align:center;padding:28px 0 20px}.sig b{display:block;font:400 40px/1.3 "Great Vibes",cursive;overflow-wrap:anywhere}
 .sig img{height:90px;max-width:100%;object-fit:contain}
 dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 24px));padding:20px;max-height:90vh;overflow:auto}
@@ -61,7 +62,7 @@ canvas{width:100%;height:180px;background:#fff;border:1px solid var(--mut);borde
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .cal button{padding:2px 0;min-height:50px;font-size:18px;line-height:1.1}.cal small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .cal .on,.cal .on small{background:var(--y);color:#1b1d1f}
-#toast{position:fixed;z-index:5;inset:auto 12px 108px;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;min-height:52px}
+#toast{position:fixed;z-index:5;inset:auto 12px 144px;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;min-height:52px}
 #toast span{flex:1}#toast button{background:none;text-decoration:underline}
 </style></head>
 <body>
