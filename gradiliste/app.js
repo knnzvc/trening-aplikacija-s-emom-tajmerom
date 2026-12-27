@@ -3,7 +3,7 @@
      troskovi:[{id, dan, opis, iznos, slika}], zaduzenja:[{id, dan, opis, iznos}]}; slika je ime fajla racuni/<slika>.jpg na telefonu
    Radnik na fiksnoj plati ima fiksno i bankaF u bazi; u mjesecu mu je plata u fiksno, a sati ne utiču na zaradu.
    Blagajna = sva zaduženja - svi troškovi do kraja mjeseca; nema veze sa satima i zaradama.
-   redovni: [{od:'2026-12', iznos}] = redovni mjesečni troškovi, važe od tog mjeseca dok se ne upiše novi iznos.
+   redovni: [{od:'2026-12', iznos}] = početno stanje troškova u kartici Keš, važi od tog mjeseca dok se ne upiše novi iznos.
    avansi: {id, radnik, iznos, broj, rata, uzet:'2026-12', od:'2026-12', izmjene:{'2027-01':iznos}}; otplata se uvijek računa iz mjeseci.
    Radnik koji je u dani[d] bio je na poslu; null znači da mu sati još nisu upisani. */
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg'), KEY = 'radni-sati';
@@ -192,16 +192,16 @@ function vKes() {
   const fali = x.o.reduce((s, r) => s + r.fali, 0), bez = x.o.filter(r => r.satnica == null && r.fiksno == null).length, minus = x.o.filter(r => r.ost < 0).length;
   return `<div class="sec"><div class="kes num"><p>Ukupno keša za preuzeti</p><b>${A1(x.uk)} ${v1}</b>${dva ? `<b>${E(x.uk)} EUR</b>` : ''}</div>
     <table class="num"><thead><tr><td></td><th scope="col">${v1}</th>${dva ? '<th scope="col">EUR</th>' : ''}</tr></thead><tbody>
-      ${red('Plate u kešu', x.plate, 'jak')}${red('Redovni troškovi', x.red)}${red('Dodatni troškovi', x.dod)}${red('Troškovi ukupno', x.tr, 'jak')}${red('Ukupno', x.uk, 'jak')}</tbody></table>
+      ${red('Plate u kešu', x.plate)}${red('Troškovi', x.tr)}${red('Ukupno', x.uk, 'jak')}</tbody></table>
     ${fali || bez ? `<p class="bad">Iznos za plate još nije potpun: ${[fali ? `na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} nisu upisani sati` : '', bez ? `bez satnice ${radnika(bez)}` : ''].filter(Boolean).join(', ')}.</p>` : ''}
     ${minus ? `<p class="m">Na banku je više od zarade: ${radnika(minus)}. Njihov minus ne umanjuje keš za ostale.</p>` : ''}
-    <button data-a="redovni">Promijeni redovne troškove</button>
-    <p class="m">Plate su poslije odbijanja banke i avansa. Dodatni troškovi su oni koje upišeš u kartici Troškovi.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p></div>`;
+    <p class="m">Plate su poslije odbijanja banke i avansa.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p></div>`;
 }
 function vVise() {
   return `<div class="sec"><h2>Potpis</h2><p class="m">Potpis stoji na dnu svakog ekrana.</p><label>Ime u potpisu<input id="potpis" maxlength="40" value="${esc(S.potpis)}" autocomplete="off"></label>
     <div class="row"><button data-a="crtaj">${S.slika ? 'Potpiši se ponovo' : 'Potpiši se prstom'}</button>${S.slika ? '<button data-a="bezslike">Ukloni crtani potpis</button>' : ''}</div></div>
     <div class="sec"><h2>Valuta satnice</h2><label>Valuta<select id="valuta">${['KM', 'BAM', '€', 'RSD', 'CHF', '$'].map(v => `<option${v === S.valuta ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <div class="sec"><h2>Početno stanje troškova</h2><p class="num">Troškovi u kartici Keš svaki mjesec kreću od <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>, a na to se dodaje sve iz kartice Troškovi.</p><button data-a="redovni">Promijeni početno stanje</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
     <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>`;
 }
@@ -373,10 +373,11 @@ function formaRata(id, av) {
   dlg.querySelector('input').select();
 }
 function formaRedovni() {
-  otvori(`<form novalidate><h2>Redovni troškovi</h2><label>Iznos svaki mjesec (${esc(S.valuta)})<input name="b" inputmode="decimal" autocomplete="off" value="${fmt(redovni())}"></label>
-    <p class="m">Važi za ${uMj(mk())} i mjesece poslije njega. Raniji mjeseci ostaju kako jesu.</p><p class="bad" role="alert"></p><div class="row"><button type="button" data-a="zatvori">Zatvori</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+  const od = mk(T.y, T.m);
+  otvori(`<form novalidate><h2>Početno stanje troškova</h2><label>Iznos svaki mjesec (${esc(S.valuta)})<input name="b" inputmode="decimal" autocomplete="off" value="${fmt(redovni(od))}"></label>
+    <p class="m">Važi za ${uMj(od)} i mjesece poslije njega. Raniji mjeseci ostaju kako jesu. Upiši 0 ako ne treba početno stanje.</p><p class="bad" role="alert"></p><div class="row"><button type="button" data-a="zatvori">Zatvori</button><button class="pri">Sačuvaj</button></div></form>`, f => {
     const v = broj(f.b.value); if (v == null) { f.b.focus(); return greska('Upiši iznos kao broj, na primjer 2000.'); }
-    izmjena(() => { S.redovni = S.redovni.filter(x => x.od < mk()).concat({ od: mk(), iznos: v }); }); zatvori();
+    izmjena(() => { S.redovni = S.redovni.filter(x => x.od < od).concat({ od, iznos: v }); }); zatvori();
   });
   dlg.querySelector('input').select();
 }
