@@ -4,5 +4,5 @@ Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa sa
 
 - `index.html`, `app.js` – ekran i logika
 - `xlsx.js` – pravljenje Excel fajla
-- `pdf.js` – PDF za telefon: ime, sati, za isplatu
+- `pdf.js` – PDF za telefon: isplata i poručeni obroci
 - `android/build.sh` – pravi potpisan APK (na vrhu piše šta treba). Nova verzija mora biti potpisana istim ključem i imati veći `versionCode`.

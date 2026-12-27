@@ -12,7 +12,7 @@ import org.json.*;
 
 /**
  * Dnevna obavještenja. 8:00 podsjetnik da se upiše ko je na poslu; 8:15 broj obroka za Viber;
- * 8:30 zadnja provjera: šalje broj ako još nije poslan ili se promijenio, inače opominje da ništa nije upisano.
+ * 8:30 zadnja provjera: ponavlja dok obroci nisu javljeni za tačan broj ljudi, ili opominje da ništa nije upisano.
  * 17:20 podsjetnik za sate, ako ih neko od prisutnih na satnici još nema (dan počinje u 7:00 i traje bar 10 sati).
  */
 public class Podsjetnik extends BroadcastReceiver {
@@ -22,11 +22,11 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /* ---- Računanje, bez Androida ---- */
 
-    /** Šta poslati u terminu; poslano = broj obroka iz današnjeg obavještenja, -1 ako ga nije bilo. */
-    static int odluka(int termin, int ljudi, int bezSati, int poslano) {
+    /** Šta poslati u terminu; javljeno = za koliko su ljudi obroci već javljeni u Viber, -1 ako nisu. */
+    static int odluka(int termin, int ljudi, int bezSati, int javljeno) {
         if (termin == VECE) return bezSati > 0 ? SATI : NISTA;
         if (ljudi == 0) return UPISI;
-        if (termin == 0 || ljudi == poslano) return NISTA;
+        if (termin == 0 || ljudi == javljeno) return NISTA;
         return OBROCI;
     }
 
@@ -40,12 +40,18 @@ public class Podsjetnik extends BroadcastReceiver {
         }
     }
 
-    /** {koliko je radnika označeno na poslu tog dana, kolikima na satnici fale sati}. */
+    /** Isto pravilo kao dodatak() u app.js. */
+    static int obroka(int ljudi) { return ljudi == 0 ? 0 : ljudi > 10 ? ljudi + 2 : ljudi + 1; }
+
+    /** {koliko je radnika označeno na poslu tog dana, kolikima na satnici fale sati, za koliko su ljudi obroci javljeni (-1 nisu)}. */
     static int[] prisutni(String podaci, Calendar dan) {
-        int[] r = { 0, 0 };
+        int[] r = { 0, 0, -1 };
         try {
             JSONObject m = new JSONObject(podaci).getJSONObject("mjeseci").optJSONObject(String.format(Locale.US, "%04d-%02d", dan.get(Calendar.YEAR), dan.get(Calendar.MONTH) + 1));
             JSONObject d = m == null ? null : m.getJSONObject("dani").optJSONObject(String.valueOf(dan.get(Calendar.DAY_OF_MONTH))), f = m == null ? null : m.optJSONObject("fiksno");
+            JSONObject o = m == null ? null : m.optJSONObject("obroci");
+            if (o != null) o = o.optJSONObject(String.valueOf(dan.get(Calendar.DAY_OF_MONTH)));
+            if (o != null && o.optBoolean("javljeno")) r[2] = o.optInt("ljudi", -1);
             if (d != null) for (Iterator<String> k = d.keys(); k.hasNext(); ) {
                 String id = k.next();
                 r[0]++;
@@ -56,7 +62,6 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     static String datum(Calendar c) { return c.get(Calendar.DAY_OF_MONTH) + "." + (c.get(Calendar.MONTH) + 1) + "." + c.get(Calendar.YEAR) + "."; }
-    static String poruka(int n, Calendar c) { return "Broj obroka za danas, " + datum(c) + ": " + n; }
 
     /* ---- Android ---- */
 
@@ -66,7 +71,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     static int[] danas(Context c) {
         try { return prisutni(new String(new AtomicFile(new File(c.getFilesDir(), Kopija.DATA)).readFully(), "UTF-8"), Calendar.getInstance()); }
-        catch (IOException e) { return new int[] { 0, 0 }; }
+        catch (IOException e) { return new int[] { 0, 0, -1 }; }
     }
 
     private static int poslano(Context c) {
@@ -95,7 +100,7 @@ public class Podsjetnik extends BroadcastReceiver {
         if (ALARM.equals(i.getAction()) && ukljucen(c) && !dan.equals(pref(c).getString("preskoci", ""))) {
             int termin = i.getIntExtra("termin", 0), o;
             int[] n = danas(c);
-            o = odluka(termin, n[0], n[1], poslano(c));
+            o = odluka(termin, n[0], n[1], n[2]);
             if (o == UPISI) upisi(c, termin); else if (o == OBROCI) obroci(c, n[0], false); else if (o == SATI) sati(c);
         }
         zakazi(c); // i poslije paljenja telefona, nove verzije ili promjene sata
@@ -108,28 +113,28 @@ public class Podsjetnik extends BroadcastReceiver {
             .setStyle(new Notification.BigTextStyle().bigText(tekst)).setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true);
     }
 
-    private static PendingIntent otvoriDan(Context c) {
-        return PendingIntent.getActivity(c, 1, new Intent(c, Main.class).putExtra("dan", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    private static PendingIntent otvori(Context c, int kod, String sta) {
+        return PendingIntent.getActivity(c, kod, new Intent(c, Main.class).putExtra(sta, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     static void sati(Context c) {
         PendingIntent kasnije = PendingIntent.getBroadcast(c, 5, new Intent(c, Podsjetnik.class).setAction(KASNIJE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         nm(c).notify(SATI, gradi(c, "Upiši sate za danas", "Ko još radi, upiši ga kad završi.")
-            .setContentIntent(otvoriDan(c)).addAction(new Notification.Action.Builder(null, "Podsjeti za 2 sata", kasnije).build()).build());
+            .setContentIntent(otvori(c, 1, "dan")).addAction(new Notification.Action.Builder(null, "Podsjeti za 2 sata", kasnije).build()).build());
     }
 
     static void upisi(Context c, int termin) {
         PendingIntent preskoci = PendingIntent.getBroadcast(c, 2, new Intent(c, Podsjetnik.class).setAction(PRESKOCI), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         nm(c).notify(UPISI, gradi(c, termin == 0 ? "Upiši ko je danas na poslu" : "Još nije upisano ko je na poslu",
                 termin == 0 ? "Poslije toga stiže broj obroka za kuhinju." : "Upiši radnike, pa javi broj obroka u kuhinju.")
-            .setContentIntent(otvoriDan(c)).addAction(new Notification.Action.Builder(null, "Danas se ne radi", preskoci).build()).build());
+            .setContentIntent(otvori(c, 1, "dan")).addAction(new Notification.Action.Builder(null, "Danas se ne radi", preskoci).build()).build());
     }
 
     static void obroci(Context c, int n, boolean tiho) {
         Calendar d = Calendar.getInstance();
         nm(c).cancel(UPISI);
-        nm(c).notify(OBROCI, gradi(c, "Javi broj obroka: " + n, "Dodirni da otvoriš Viber s gotovom porukom, pa izaberi grupu.").setOnlyAlertOnce(tiho)
-            .setContentIntent(PendingIntent.getActivity(c, 3, viber(c, n), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
+        nm(c).notify(OBROCI, gradi(c, "Javi broj obroka: " + obroka(n), "Dodirni, označi posne i otvori Viber.").setOnlyAlertOnce(tiho)
+            .setContentIntent(otvori(c, 3, "obroci")).build());
         pref(c).edit().putString("poslanoDan", datum(d)).putInt("poslanoBroj", n).apply();
     }
 
@@ -140,13 +145,14 @@ public class Podsjetnik extends BroadcastReceiver {
             int n = p[0];
             if (s.getId() == SATI && p[1] == 0) nm(c).cancel(SATI);
             if (s.getId() == UPISI && n > 0) nm(c).cancel(UPISI);
-            if (s.getId() == OBROCI && n != poslano(c)) { if (n > 0) obroci(c, n, true); else { nm(c).cancel(OBROCI); pref(c).edit().remove("poslanoDan").apply(); } }
+            if (s.getId() == OBROCI && n > 0 && n == p[2]) nm(c).cancel(OBROCI);
+            else if (s.getId() == OBROCI && n != poslano(c)) { if (n > 0) obroci(c, n, true); else { nm(c).cancel(OBROCI); pref(c).edit().remove("poslanoDan").apply(); } }
         }
     }
 
     /** Viber s upisanom porukom; ako ga nema, izbor drugih aplikacija. */
-    static Intent viber(Context c, int n) {
-        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, poruka(n, Calendar.getInstance()));
+    static Intent viber(Context c, String tekst) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tekst);
         Intent v = new Intent(i).setPackage(VIBER);
         return (v.resolveActivity(c.getPackageManager()) != null ? v : Intent.createChooser(i, "Javi broj obroka")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }

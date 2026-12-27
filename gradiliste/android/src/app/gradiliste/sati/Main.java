@@ -58,6 +58,7 @@ public class Main extends Activity {
         setContentView(web);
         web.loadUrl(BASE);
         Podsjetnik.zakazi(this);
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) izObavjestenja(getIntent());
         if (state == null && Podsjetnik.ukljucen(this)) traziDozvolu();
     }
 
@@ -68,7 +69,11 @@ public class Main extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { js("self.osvjezi&&osvjezi()"); }
     @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()"); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); izObavjestenja(i); }
+    private void izObavjestenja(Intent i) {
+        if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
+        else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
+    }
 
     static String mime(String f) {
         return f.endsWith(".html") ? "text/html" : f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css"
@@ -143,7 +148,7 @@ public class Main extends Activity {
 
         @JavascriptInterface public void testReminder() { Podsjetnik.obroci(Main.this, Podsjetnik.danas(Main.this)[0], false); }
         @JavascriptInterface public void notificationSettings() { startActivity(Podsjetnik.postavke(Main.this)); }
-        @JavascriptInterface public void meals(int n) { startActivity(Podsjetnik.viber(Main.this, n)); }
+        @JavascriptInterface public void viber(String text) { startActivity(Podsjetnik.viber(Main.this, text)); }
 
         @JavascriptInterface public void pick() {
             start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK);
