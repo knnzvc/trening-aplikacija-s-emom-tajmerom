@@ -1,7 +1,7 @@
 'use strict';
 /* Podaci: radnici = baza; mjeseci['2026-12'] = {spisak:{id:satnica|null}, dani:{'27':{id:sati|null}}, banka:{id:iznos}, fiksno:{id:plata},
      troskovi:[{id, dan, opis, iznos, slika}], zaduzenja:[{id, dan, opis, iznos}],
-     obroci:{'27':{ljudi, uk, posni, javljeno}}, vecere:{isto kao obroci}, dnevnik:{'27':tekst}, gorivo:[{id, dan, radnik, litara}]}; slika je ime fajla racuni/<slika>.jpg na telefonu
+     obroci:{'27':{ljudi, uk, posni, javljeno}}, vecere:{isto kao obroci}, poruka:{id radnika ili 'svi':true, kome je otvoren Viber s porukom za sate}, dnevnik:{'27':tekst}, gorivo:[{id, dan, radnik, litara}]}; slika je ime fajla racuni/<slika>.jpg na telefonu
    Radnik na fiksnoj plati ima fiksno i bankaF u bazi; u mjesecu mu je plata u fiksno, a sati ne utiču na zaradu.
    Blagajna = sva zaduženja - svi troškovi do kraja mjeseca; nema veze sa satima i zaradama.
    redovni: [{od:'2026-12', iznos}] = stalni iznos koji se u kartici Keš dodaje na plate, važi od tog mjeseca dok se ne upiše novi iznos.
@@ -316,7 +316,7 @@ function vMjesec() {
   const fali = sum('fali'), bez = z.filter(r => r.satnica == null && r.fiksno == null).length, bb = z.filter(r => r.banka == null).length;
   return `<div class="sec"><dl class="uk num"><dt>Ukupno sati</dt><dd>${fmt(sum('sati'))}</dd><dt>Zarađeno</dt><dd>${iznos(sum('zar'))} ${V}</dd><dt>Na banku</dt><dd>${iznos(sum('banka'))} ${V}</dd>${sum('rata') || sum('dug') ? `<dt>Rate avansa</dt><dd>${iznos(sum('rata'))} ${V}</dd>` : ''}<dt><b>Ostaje za isplatu</b></dt><dd><b>${iznosC(sum('isp'))} ${esc(prva())}</b>${dvije() ? `<br><b>${iznosC(sum('isp2'))} ${druga()}</b>` : ''}</dd></dl><p class="m">Isplata svakom radniku je zaokružena na veći cijeli broj.</p>
     ${fali ? `<p class="bad">Na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} radnik je označen na poslu, a sati nisu upisani. U tabeli tu stoji znak „?“.</p>` : ''}${bez ? `<p class="bad">Bez satnice: ${radnika(bez)}.</p>` : ''}${bb ? `<p class="m">Iznos za banku nije upisan: ${radnika(bb)}.</p>` : ''}
-    ${dugmeIznosi()}<button class="pri" data-a="pdf">Preuzmi PDF za isplatu</button><button data-a="excel">Preuzmi Excel tabelu</button>${ob ? `<button data-a="pdfobroci">Preuzmi PDF obroka (${ob})</button>` : ''}</div>
+    ${dugmeIznosi()}<button class="pri" data-a="pdf">Preuzmi PDF za isplatu</button><button data-a="excel">Preuzmi Excel tabelu</button>${ob ? `<button data-a="pdfobroci">Preuzmi PDF obroka (${ob})</button>` : ''}${N && N.viberTo ? '<button data-a="poruka">Poruka radnicima na Viber</button>' : ''}</div>
     <div>${z.map(r => `<div class="li"><button class="who num" data-a="kalendar" data-id="${r.id}" data-f="k${r.id}"><span class="g">${esc(r.ime)}<small>${rijec(r.dan, 'dan', 'dana', 'dana')}${r.fiksno != null ? `, fiksna plata ${iznos(r.fiksno)} ${V}` : r.satnica == null ? ', <span class="bad">nema satnice</span>' : `, ${iznosS(r.satnica)} ${V} na sat = ${iznos(r.zar)} ${V}`}${r.fali ? ` <span class="bad">fale sati: ${r.fali}</span>` : ''}</small></span><b>${r.fiksno != null && !r.sati ? 'fiksno' : `${fmt(r.sati)} h`}</b></button>
       <div class="bk num"><div><button data-a="banka" data-id="${r.id}" data-f="b${r.id}" aria-label="Na banku: ${esc(r.ime)}">${r.banka == null ? 'Upiši za banku' : `Na banku: ${iznos(r.banka)} ${V}`}</button><button data-a="avans" data-id="${r.id}" data-f="a${r.id}" aria-label="Avans: ${esc(r.ime)}">${r.rata ? `Rata avansa: ${iznos(r.rata)} ${V}` : 'Avans'}</button><button data-a="koriguj" data-id="${r.id}" data-f="o${r.id}" aria-label="Koriguj sate: ${esc(r.ime)}">${r.kor ? `Korekcija: ${predznak(r.kor)} h` : 'Koriguj sate'}</button></div><span${r.ost < 0 ? ' class="bad"' : ''}>${r.ost < 0 ? 'Na banku je više od zarade' : r.fiksno != null ? 'Ostaje u kešu' : 'Ostaje'}<b>${iznosC(r.isp)} ${esc(prva())}</b>${dvije() ? `<b>${iznosC(r.isp2)} ${druga()}</b>` : ''}${r.dug ? `<small>još duguje avans<br>${iznos(r.dug)} ${V}</small>` : ''}</span></div></div>`).join('')}</div>`;
 }
@@ -422,40 +422,10 @@ function vKes() {
     <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button data-a="sakrij">Sakrij iznose</button></div>`;
 }
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka</p>
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima na Viber da pošalju sate<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka</p>
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
     ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
-}
-/* SMS zadnjeg dana u mjesecu; šalje Sms.java, ovdje se samo uključuje. Ista pravila za poruku i primaoce. */
-const smsPoruka = () => `Pošalji broj radnih sati za ${MJ[T.m].toLowerCase()}`;
-function smsPrimaoci() {
-  const sp = mj(mk(T.y, T.m)).spisak, l = S.radnici.filter(r => r.id in sp).sort(poImenu), ima = r => (r.tel || '').replace(/\D/g, '').length >= 6;
-  return { da: l.filter(ima), ne: l.filter(r => !ima(r)) };
-}
-function smsDio(st) {
-  const { da, ne } = smsPrimaoci(), zadnji = `${dana(T.y, T.m)}.${T.m + 1}.${T.y}.`;
-  return `<div class="sec" id="sms"><h2>SMS radnicima</h2><p>Zadnji dan u mjesecu u <b>12:00</b> telefon sam pošalje SMS svakom radniku iz spiska koji ima upisan broj:</p><p class="note">${smsPoruka()}</p>
-    ${st === 'zabranjeno' ? '<p class="bad">Telefon ne dozvoljava slanje SMS poruka, pa se ništa neće poslati.</p><button class="pri" data-a="smsda">Dozvoli slanje</button>' : ''}
-    <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="sms" data-f="sms"><span class="box"></span><span class="g">Šalji SMS svaki mjesec</span></button>
-    ${st === 'da' ? `<p class="num">Sljedeće slanje: <b>${zadnji}</b> Dobija: <b>${radnika(da.length)}</b>.</p>` : ''}${ne.length ? `<p class="m">Nemaju upisan broj: ${ne.map(r => esc(r.ime)).join(', ')}.</p>` : ''}
-    ${st === 'da' ? '<button data-a="smsproba">Pošalji probni SMS</button>' : ''}</div>`;
-}
-self.smsDozvola = da => {
-  vani = 0; if (tab === 'vise' && !dlg.open) render(); if (da) return toast('Slanje SMS poruka je uključeno.');
-  if (!dlg.open) otvori('<div class="f"><h2>Slanje SMS poruka nije dozvoljeno</h2><p>Otvori postavke telefona, Aplikacije, Градилиште, Dozvole, SMS i izaberi „Dozvoli“. Zatim ovdje ponovo uključi slanje.</p><p class="m">Ako je to sivo, na istoj stranici aplikacije dodirni tri tačke gore desno pa „Dozvoli ograničene postavke“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
-};
-function formaSmsDa() {
-  const { da } = smsPrimaoci();
-  otvori(`<form novalidate><h2>Uključi SMS radnicima?</h2><p>Zadnji dan u svakom mjesecu u 12:00 poruka ide sama, bez pitanja. U ovom mjesecu bi je dobilo: <b>${radnika(da.length)}</b>.</p>${da.length ? `<p class="m">${da.map(r => esc(r.ime)).join(', ')}</p>` : ''}<p>Svaku poruku naplaćuje tvoj operater po tvojoj tarifi.</p>
-    <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Uključi</button></div></form>`, () => { zatvori(); drugaApp().setSms(true); });
-}
-function formaSmsProba() {
-  otvori(`<form novalidate><h2>Probni SMS</h2><p>Upiši svoj broj. Dobićeš istu poruku kao radnici.</p><label>Broj telefona<input name="tel" type="tel" maxlength="24" autocomplete="off" placeholder="npr. 065 123 456"></label><p class="bad" role="alert"></p>
-    <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Pošalji</button></div></form>`, f => {
-    const b = f.tel.value.trim(); if (!TEL.test(b)) { f.tel.focus(); return greska('Broj telefona nije ispravan, na primjer 065 123 456.'); }
-    zatvori(); N.testSms(b); toast('Šaljem. Ishod stiže kao obavještenje.');
-  });
 }
 /* Poziva Android: povratak u aplikaciju i dodir na podsjetnik */
 self.osvjezi = () => { if (tab === 'vise' && !dlg.open && document.activeElement.tagName !== 'INPUT') render(); };
@@ -479,9 +449,7 @@ self.autoGotovo = odmah => {
   const a = JSON.parse(N.autoState()); toast(a.greska ? 'Kopija nije uspjela. Pogledaj šta treba u kartici •••.' : a.drive ? 'Kopija je predata Google Driveu.' : 'Kopija je sačuvana.');
 };
 self.autoOdbijeno = () => otvori('<div class="f"><h2>Ovdje ne može automatski</h2><p>Izabrano mjesto ne dozvoljava aplikaciji da sama mijenja fajl. Izaberi Google Drive. Ako ni s njim ne radi, koristi dugme „Sačuvaj kopiju“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
-const uVise = id => { if (dlg.open) return; izObavjestenja('dan'); udjiUVise(() => { tab = 'vise'; render(); const e = $(id); if (e) e.scrollIntoView(); }); };
-self.otvoriKopiju = () => uVise('#auto');
-self.otvoriSms = () => uVise('#sms');
+self.otvoriKopiju = () => { if (dlg.open) return; izObavjestenja('dan'); udjiUVise(() => { tab = 'vise'; render(); const e = $('#auto'); if (e) e.scrollIntoView(); }); };
 /* ---- Imenik telefona. Čita se samo na dodir, ostaje na telefonu, a čuvaju se samo izabrani brojevi. ---- */
 const TEL = /^(?=(?:\D*\d){6})\+?[\d\s()\/.-]+$/, CIR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'd', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
 /* Riječi imena bez kvačica, ćirilice i redoslijeda: Đurić Šefko = Sefko Djuric */
@@ -509,6 +477,21 @@ self.imenik = svi => {
   });
 };
 self.nemaPoziva = () => { vani = 0; toast('Na ovom uređaju nema aplikacije za pozive.'); };
+/* ---- Poruka radnicima da pošalju sate. Viber ne da drugim aplikacijama da same šalju, pa korisnik potvrđuje svako slanje. ---- */
+const porukaSati = () => `Pošalji broj radnih sati za ${MJ[cur.m].toLowerCase()}`;
+/* Viber traži međunarodni broj: 065/111-222 = +38765111222 */
+const medju = t => { const b = t.replace(/[^\d+]/g, ''); return b[0] === '+' ? b : b.startsWith('00') ? '+' + b.slice(2) : b[0] === '0' ? '+387' + b.slice(1) : '+' + b; };
+function formaPoruka() {
+  const y = dlg.open && dlg.querySelector('.por') ? dlg.scrollTop : 0, p = mj().poruka || {}, l = S.radnici.filter(r => r.id in mj().spisak).sort(poImenu), ima = l.filter(r => r.tel), ne = l.filter(r => !r.tel), kv = id => p[id] ? '<small>Viber otvoren ✓</small>' : '';
+  otvori(`<form class="por" novalidate><div><h2>Poruka radnicima</h2><p class="note">${porukaSati()}</p></div>
+    <button type="button" class="pri" data-a="porukasvima">Pošalji u grupu ili više njih${p.svi ? ' ✓' : ''}</button><p class="m">U Viberu označi grupu ili radnike, pa pošalji.</p>
+    ${ima.length ? `<div><h3>Ili svakom posebno</h3>${ima.map(r => `<div class="li duo"><div class="who"><span class="g">${esc(r.ime)}${kv(r.id)}</span></div><button type="button" class="ed" data-a="porukajednom" data-id="${r.id}" data-f="p${r.id}" aria-label="Viber: ${esc(r.ime)}">Viber</button></div>`).join('')}<p class="m">Ako poruka nije već upisana u Viberu, dugo dodirni polje za pisanje i izaberi „Zalijepi“.</p></div>` : ''}
+    ${ne.length ? `<p class="m">Nemaju upisan broj: ${ne.map(r => esc(r.ime)).join(', ')}.</p>` : ''}<button type="button" class="dno" data-a="zatvori">Zatvori</button></form>`, () => {});
+  dlg.scrollTop = y;
+}
+const porukaOtisla = id => { izmjena(() => { const m = mjW(); (m.poruka = m.poruka || {})[id] = true; }); formaPoruka(); };
+self.nemaVibera = () => { vani = 0; toast('Viber nije instaliran na ovom telefonu.'); };
+self.otvoriPoruku = () => { if (dlg.open) return; izObavjestenja('mjesec'); if (Object.keys(mj().spisak).length) formaPoruka(); };
 /* Odakle je ko i ko noći na gradilištu; čuva se odmah */
 function formaSpavanje() {
   const l = S.radnici.filter(r => !r.arhiva && r.id in mj().spisak).sort(poImenu), y = dlg.open && dlg.querySelector('.spav') ? dlg.scrollTop : 0, sp = l.filter(r => r.spava).length;
@@ -542,7 +525,7 @@ function vVise() {
     <div class="sec"><h2>Pozdravna poruka</h2><p class="m">Pokaže se kratko kad otvoriš aplikaciju. Ako je polje prazno, nema pozdrava.</p><label>Tekst<input id="poztekst" maxlength="60" value="${esc(S.pozdrav)}" autocomplete="off" autocapitalize="sentences"></label><button data-a="pozdrav">Pogledaj</button></div>
     <div class="sec"><h2>Valuta satnice</h2><label>Valuta<select id="valuta">${['KM', 'BAM', '€', 'RSD', 'CHF', '$'].map(v => `<option${v === S.valuta ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
     <div class="sec"><h2>Zvuk</h2><button class="who" role="checkbox" aria-checked="${S.zvuk !== false}" data-a="zvuk" data-f="zvuk"><span class="box"></span><span class="g">Zvučna potvrda pri označavanju<small>Glasnoća je ista kao za muziku i video.</small></span></button></div>
-    ${N && N.reminders ? podsjetnici(N.reminders()) : ''}${N && N.sms ? smsDio(N.sms()) : ''}
+    ${N && N.reminders ? podsjetnici(N.reminders()) : ''}
     <div class="sec"><h2>Početno stanje plata</h2><p class="num">Plate u kartici Keš svaki mjesec kreću od <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>, a na to se dodaju plate radnika u kešu.</p><button data-a="redovni">Promijeni početno stanje</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
     <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>
@@ -1130,6 +1113,9 @@ const A = {
   obroci() { formaObroci(); },
   vecere() { formaObroci('vecere'); },
   pozdrav,
+  poruka: formaPoruka,
+  porukasvima() { porukaOtisla('svi'); drugaApp().viber(porukaSati()); },
+  porukajednom(b) { const r = radnik(b.dataset.id); porukaOtisla(r.id); drugaApp().viberTo(medju(r.tel), porukaSati()); },
   imenik() { drugaApp().contacts(); },
   zovi(b) { drugaApp().dial(radnik(b.dataset.id).tel.replace(/[^\d+]/g, '')); },
   spavanje: formaSpavanje,
@@ -1143,9 +1129,6 @@ const A = {
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
     b.disabled = false;
   },
-  sms() { if (N.sms() === 'ne') return formaSmsDa(); N.setSms(false); render(); },
-  smsda() { drugaApp().setSms(true); },
-  smsproba: formaSmsProba,
   podsjetnik() { N.setReminders(N.reminders() === 'ne'); render(); },
   dozvoli() { drugaApp().notificationSettings(); },
   proba() { N.testReminder(); toast('Poslano. Pogledaj obavještenja na vrhu telefona.'); },
