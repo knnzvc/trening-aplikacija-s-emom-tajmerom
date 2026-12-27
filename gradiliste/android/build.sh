@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}" "${SIFRA:?}"
 B=build; rm -rf "$B"; mkdir -p "$B"/{cls,assets/fonts,npm}
-cp ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js "$B/assets/"
+cp ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js "$B/assets/"; cp -r ../marke "$B/assets/marke"
 [[ $SIFRA =~ ^[0-9]+$ ]]; echo "self.SIFRA='$SIFRA';" > "$B/assets/sifra.js"
 printf '%s' "${AUTOR:-}" | python3 -c 'import json,sys; print("self.AUTOR=" + json.dumps(sys.stdin.read()) + ";")' >> "$B/assets/sifra.js"
 font(){ # paket, naziv, debljine
