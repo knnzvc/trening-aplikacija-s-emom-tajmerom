@@ -12,18 +12,22 @@ import android.util.AtomicFile;
 import android.util.Base64;
 import android.webkit.*;
 import java.io.*;
+import java.util.*;
 import org.json.JSONObject;
 
 /** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Aplikacija nema pristup internetu. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
-    static final int SAVE = 1, PICK = 2;
+    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4;
     private WebView web;
-    private byte[] pending;
-    private String pendingMime;
+    private boolean ready;
+    private final List<String> queue = new ArrayList<>();
+    /** Šta se čeka od druge aplikacije; preživljava gašenje dok je kamera otvorena. */
+    private String saveName = "", saveType = "", photoId = "";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) { saveName = state.getString("saveName", ""); saveType = state.getString("saveType", ""); photoId = state.getString("photoId", ""); }
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -34,10 +38,17 @@ public class Main extends Activity {
                 String p = r.getUrl().getPath();
                 if (HOST.equals(r.getUrl().getHost()) && p != null) {
                     String f = p.length() < 2 ? "index.html" : p.substring(1);
-                    try { return new WebResourceResponse(mime(f), "utf-8", getAssets().open(f)); }
-                    catch (IOException e) { /* nema takvog fajla */ }
+                    try {
+                        if (f.startsWith("racun/")) return new WebResourceResponse("image/jpeg", null, new FileInputStream(Slike.file(Main.this, f.substring(6))));
+                        return new WebResourceResponse(mime(f), "utf-8", getAssets().open(f));
+                    } catch (IOException e) { /* nema takvog fajla */ }
                 }
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                ready = true;
+                for (String code : queue) web.evaluateJavascript(code, null);
+                queue.clear();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !HOST.equals(r.getUrl().getHost());
@@ -52,12 +63,12 @@ public class Main extends Activity {
             : f.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
     }
 
-    static byte[] readAll(InputStream in) throws IOException {
-        ByteArrayOutputStream o = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
-        return o.toByteArray();
+    @Override protected void onSaveInstanceState(Bundle o) {
+        super.onSaveInstanceState(o);
+        o.putString("saveName", saveName); o.putString("saveType", saveType); o.putString("photoId", photoId);
     }
+
+    private File exportFile() { return new File(getCacheDir(), "izvoz"); }
 
     /** Pozivi iz app.js; stižu na pozadinskoj niti. */
     class Bridge {
@@ -74,10 +85,35 @@ public class Main extends Activity {
         }
 
         @JavascriptInterface public void saveFile(String name, String type, String b64) {
-            byte[] data = Base64.decode(b64, Base64.DEFAULT);
-            if (Build.VERSION.SDK_INT >= 29) { toDownloads(name, type, data); return; }
-            pending = data; pendingMime = type;
-            start(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name), SAVE);
+            try (OutputStream o = new FileOutputStream(exportFile())) { o.write(Base64.decode(b64, Base64.DEFAULT)); }
+            catch (IOException e) { saved(false, name, "", type); return; }
+            export(name, type);
+        }
+
+        /** Kopija: podaci i sve slike računa u jednom ZIP-u. */
+        @JavascriptInterface public synchronized void backup(String name) {
+            try { Kopija.zip(getFilesDir(), exportFile()); }
+            catch (IOException e) { saved(false, name, "", ""); return; }
+            export(name, "application/zip");
+        }
+
+        @JavascriptInterface public void photo(String id, boolean camera) {
+            photoId = id;
+            if (!camera) { start(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), GALLERY); return; }
+            Slike.camera(Main.this).delete();
+            Uri u = Slike.uri(Slike.CAMERA);
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri("", u));
+            start(i, SHOT);
+        }
+
+        /** Briše slike koje nijedan trošak ne koristi, ali tek 30 dana poslije nastanka. */
+        @JavascriptInterface public void cleanPhotos(String used) {
+            Set<String> keep = new HashSet<>(Arrays.asList(used.split(",")));
+            File[] all = new File(getFilesDir(), Kopija.DIR).listFiles();
+            if (all != null) for (File f : all)
+                if (!keep.contains(f.getName().replace(".jpg", "")) && f.lastModified() < System.currentTimeMillis() - 30L * 86400000) f.delete();
         }
 
         @JavascriptInterface public void pick() {
@@ -99,14 +135,19 @@ public class Main extends Activity {
         }
     }
 
-    private void toDownloads(String name, String type, byte[] data) {
+    private void export(String name, String type) {
+        if (Build.VERSION.SDK_INT < 29) {
+            saveName = name; saveType = type;
+            start(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name), SAVE);
+            return;
+        }
         Uri u = null;
         try {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(MediaStore.MediaColumns.MIME_TYPE, type);
             u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            write(u, data);
+            write(u);
             saved(true, name, u.toString(), type);
         } catch (IOException | RuntimeException e) {
             if (u != null) try { getContentResolver().delete(u, null, null); } catch (RuntimeException x) { /* nema šta da se briše */ }
@@ -114,21 +155,37 @@ public class Main extends Activity {
         }
     }
 
-    private void write(Uri u, byte[] data) throws IOException {
-        try (OutputStream o = getContentResolver().openOutputStream(u)) {
+    private void write(Uri u) throws IOException {
+        try (InputStream in = new FileInputStream(exportFile()); OutputStream o = getContentResolver().openOutputStream(u)) {
             if (o == null) throw new IOException("nema fajla");
-            o.write(data);
+            Kopija.copy(in, o);
         }
+        exportFile().delete();
+    }
+
+    /** Smanjuje i ispravlja sliku na pozadinskoj niti, pa javlja stranici. */
+    private void photoDone(final Uri picked) {
+        final String id = photoId;
+        new Thread(new Runnable() { @Override public void run() {
+            boolean ok = false;
+            try {
+                if (picked != null) try (InputStream in = getContentResolver().openInputStream(picked); OutputStream o = new FileOutputStream(Slike.camera(Main.this))) { Kopija.copy(in, o); }
+                Slike.shrink(Slike.camera(Main.this), Slike.file(Main.this, id + ".jpg"));
+                ok = true;
+            } catch (IOException | RuntimeException | OutOfMemoryError e) { /* javlja se ispod */ }
+            Slike.camera(Main.this).delete();
+            js("uslikano(" + JSONObject.quote(id) + "," + ok + ")");
+        } }).start();
     }
 
     private void start(final Intent i, final int code) {
         runOnUiThread(new Runnable() { @Override public void run() {
-            try { startActivityForResult(i, code); } catch (RuntimeException e) { saved(false, "fajl", "", ""); }
+            try { startActivityForResult(i, code); } catch (RuntimeException e) { if (code == SHOT || code == GALLERY) js("uslikano('',false)"); else saved(false, "fajl", "", ""); }
         } });
     }
 
     private void js(final String code) {
-        runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript(code, null); } });
+        runOnUiThread(new Runnable() { @Override public void run() { if (ready) web.evaluateJavascript(code, null); else queue.add(code); } });
     }
 
     private void saved(boolean ok, String name, String uri, String type) {
@@ -136,18 +193,20 @@ public class Main extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent d) {
-        Uri u = result == RESULT_OK && d != null ? d.getData() : null;
+        final Uri u = result == RESULT_OK && d != null ? d.getData() : null;
         if (code == SAVE) {
-            byte[] data = pending; pending = null;
             if (u == null) { saved(false, "", "", ""); return; }
-            try { if (data == null) throw new IOException("prekinuto"); write(u, data); saved(true, "Radni sati", u.toString(), pendingMime); }
+            try { write(u); saved(true, saveName, u.toString(), saveType); }
             catch (IOException | RuntimeException e) { saved(false, "fajl", "", ""); }
         } else if (code == PICK && u != null) {
-            String t = "";
-            try (InputStream in = getContentResolver().openInputStream(u)) { t = new String(readAll(in), "UTF-8"); }
-            catch (IOException | RuntimeException e) { /* prazan tekst: app.js javlja grešku */ }
-            js("ucitano(" + JSONObject.quote(t) + ")");
-        }
+            new Thread(new Runnable() { @Override public void run() {
+                String t = "";
+                try (InputStream in = getContentResolver().openInputStream(u)) { t = Kopija.read(in, getFilesDir()); }
+                catch (IOException | RuntimeException e) { /* prazan tekst: app.js javlja grešku */ }
+                js("ucitano(" + JSONObject.quote(t) + ")");
+            } }).start();
+        } else if (code == SHOT && result == RESULT_OK) photoDone(null);
+        else if (code == GALLERY && u != null) photoDone(u);
     }
 
     @Override public void onBackPressed() {

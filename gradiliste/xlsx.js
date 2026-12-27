@@ -29,13 +29,13 @@ const XLSX = (() => {
   const side = ['left', 'right', 'top', 'bottom'].map(s => `<${s} style="thin"><color rgb="FFB5BABE"/></${s}>`).join('');
   const xf = (f, fl, b, nf, h) => `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"/></xf>`;
   /* Redoslijed stilova, koristi se kao broj u ćeliji */
-  const ST = { none: 0, title: 1, sub: 2, head: 3, headL: 4, headW: 5, text: 6, num: 7, numW: 8, money: 9, sumL: 10, sum: 11, sumM: 12, rate: 13 };
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0#"/></numFmts><fonts count="5">${font(11, 0, '1B1D1F')}${font(16, 1, '1B1D1F')}${font(11, 1, 'FFFFFF')}${font(11, 1, '1B1D1F')}${font(11, 0, '5C6268')}</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('24282B')}${fill('EFF1F2')}${fill('FFE48A')}${fill('5C6268')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${side}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">${[
+  const ST = { none: 0, title: 1, sub: 2, head: 3, headL: 4, headW: 5, text: 6, num: 7, numW: 8, money: 9, sumL: 10, sum: 11, sumM: 12, rate: 13, date: 14 };
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="165" formatCode="dd\\.mm\\.yyyy\\."/><numFmt numFmtId="164" formatCode="0.0#"/></numFmts><fonts count="5">${font(11, 0, '1B1D1F')}${font(16, 1, '1B1D1F')}${font(11, 1, 'FFFFFF')}${font(11, 1, '1B1D1F')}${font(11, 0, '5C6268')}</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('24282B')}${fill('EFF1F2')}${fill('FFE48A')}${fill('5C6268')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${side}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="15">${[
     xf(0, 0, 0, 0, 'general'), xf(1, 0, 0, 0, 'left'), xf(4, 0, 0, 0, 'left'), xf(2, 2, 1, 0, 'center'), xf(2, 2, 1, 0, 'left'), xf(2, 5, 1, 0, 'center'),
-    xf(0, 0, 1, 0, 'left'), xf(0, 0, 1, 0, 'center'), xf(0, 3, 1, 0, 'center'), xf(0, 0, 1, 4, 'right'), xf(3, 4, 1, 0, 'left'), xf(3, 4, 1, 0, 'center'), xf(3, 4, 1, 4, 'right'), xf(0, 0, 1, 164, 'right')].join('')}</cellXfs></styleSheet>`;
+    xf(0, 0, 1, 0, 'left'), xf(0, 0, 1, 0, 'center'), xf(0, 3, 1, 0, 'center'), xf(0, 0, 1, 4, 'right'), xf(3, 4, 1, 0, 'left'), xf(3, 4, 1, 0, 'center'), xf(3, 4, 1, 4, 'right'), xf(0, 0, 1, 164, 'right'), xf(0, 0, 1, 165, 'center')].join('')}</cellXfs></styleSheet>`;
 
-  /* rows: niz redova; ćelija = {v, s, f} (vrijednost, stil, formula). opt: {name, cols:[širine], freeze:'D5'} */
-  function build(rows, opt) {
+  /* listovi: [{rows, name, cols:[širine], freeze:'D5', portrait}]; ćelija u rows = {v, s, f} (vrijednost, stil, formula) */
+  function build(listovi) {
     const cell = (c, r, i) => {
       if (!c) return '';
       const ref = col(i + 1) + (r + 1), a = `<c r="${ref}" s="${c.s || 0}"`;
@@ -43,15 +43,18 @@ const XLSX = (() => {
       if (typeof c.v === 'number') return `${a}><v>${c.v}</v></c>`;
       return c.v == null || c.v === '' ? a + '/>' : `${a} t="inlineStr"><is><t xml:space="preserve">${esc(c.v)}</t></is></c>`;
     };
-    const m = /([A-Z]+)(\d+)/.exec(opt.freeze), xs = [...m[1]].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
     const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', T = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
-    const sheet = `${X}<worksheet xmlns="${M}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="${xs}" ySplit="${m[2] - 1}" topLeftCell="${opt.freeze}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/><cols>${opt.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((c, j) => cell(c, i, j)).join('')}</row>`).join('')}</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    const sheet = ({ rows, ...opt }) => {
+      const m = /([A-Z]+)(\d+)/.exec(opt.freeze), xs = [...m[1]].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+      const pane = `${xs ? `xSplit="${xs}" ` : ''}ySplit="${m[2] - 1}" topLeftCell="${opt.freeze}" activePane="${xs ? 'bottomRight' : 'bottomLeft'}" state="frozen"`;
+      return `${X}<worksheet xmlns="${M}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ${pane}/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/><cols>${opt.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((c, j) => cell(c, i, j)).join('')}</row>`).join('')}</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${opt.portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    };
     return zip([
-      ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${T}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/></Types>`],
+      ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${listovi.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/></Types>`],
       ['_rels/.rels', `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="${esc(opt.name)}" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
-      ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
-      ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', sheet]]);
+      ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${listovi.map((l, i) => `<sheet name="${esc(l.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}relationships">${listovi.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${listovi.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', styles], ...listovi.map((l, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(l)])]);
   }
   return { build, col, ST };
 })();
