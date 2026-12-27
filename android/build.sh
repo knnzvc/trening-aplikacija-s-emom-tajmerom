@@ -11,6 +11,8 @@ for w in 400 500 600 700; do for s in latin-ext latin; do
   r=$([ $s = latin ] && echo 'U+0000-00FF,U+2000-206F,U+2122,U+2190-21FF,U+2212' || echo 'U+0100-02BA,U+1E00-1E9F,U+20A0-20C0')
   echo "@font-face{font-family:'Fira Sans';font-weight:$w;src:url(fonts/fira-sans-$s-$w-normal.woff2) format('woff2');unicode-range:$r}"
 done; done > "$B/assets/fonts.css"
+cp "$B/npm/package/files/fira-sans-cyrillic-700-normal.woff2" "$B/assets/fonts/"
+echo "@font-face{font-family:'Fira Sans';font-weight:700;src:url(fonts/fira-sans-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0400-045F}" >> "$B/assets/fonts.css"
 sed 's#<link rel="stylesheet" href="https://fonts.googleapis[^>]*>#<link rel="stylesheet" href="fonts.css">#' ../index.html > "$B/assets/index.html"
 grep -q 'href="fonts.css"' "$B/assets/index.html"
 javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$B/cls" src/app/trening/emom/*.java
