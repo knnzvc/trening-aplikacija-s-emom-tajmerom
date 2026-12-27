@@ -68,6 +68,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 .item{border-bottom:1px solid var(--line)}.item li{margin:4px 0}.item ul{margin:0;padding:0;list-style:none;font-size:15px}
 .ed{background:var(--soft);border-radius:12px;padding:14px;display:grid;gap:10px}.ed label{font-size:14px;display:grid;gap:3px}.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
 .ttl{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.ttl>b{background:var(--c);color:#fff;border-radius:10px;width:52px;height:46px;display:grid;place-items:center;flex:none;font-size:18px}.ttl>div{flex:1}
+.ttl{flex-wrap:wrap}.ttl .days{flex:1 0 100%;padding:0}.ttl .days button{font-size:14px;place-items:center}
+.dd{width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:8px}.dd::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none;margin-top:-4px}
+#sheet{position:fixed;inset:0;z-index:15;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sheet>div{background:var(--bg);width:100%;max-width:560px;max-height:80%;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px;display:grid;gap:12px}.op{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.op .on{background:var(--c);color:#fff}
 .vod{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 32px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -75,6 +78,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 <div id="rest" hidden><i></i><div class="w"><b></b><span></span><button data-a="radd" data-v="-15" aria-label="Skrati 15 sekundi">−15</button><button data-a="radd" data-v="15" aria-label="Produži 15 sekundi">+15</button><button data-a="rend">Dalje</button></div></div>
 <nav><div class="w"><button data-a="tab" data-v="danas">Trening</button><button data-a="tab" data-v="napredak">Napredak</button><button data-a="tab" data-v="plan">Plan</button></div></nav>
 <div id="tm" role="dialog" aria-modal="true" aria-label="Tajmer" hidden></div>
+<div id="sheet" hidden></div>
 <div id="toast" role="status" hidden></div>
 <script src="plan.js"></script><script src="app.js"></script>
 </body></html>
