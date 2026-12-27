@@ -15,7 +15,10 @@ cp "$B/npm/package/files/fira-sans-cyrillic-700-normal.woff2" "$B/assets/fonts/"
 echo "@font-face{font-family:'Fira Sans';font-weight:700;src:url(fonts/fira-sans-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0400-045F}" >> "$B/assets/fonts.css"
 sed 's#<link rel="stylesheet" href="https://fonts.googleapis[^>]*>#<link rel="stylesheet" href="fonts.css">#' ../index.html > "$B/assets/index.html"
 grep -q 'href="fonts.css"' "$B/assets/index.html"
-javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$B/cls" src/app/trening/emom/*.java
+# MOJE = privatni početni podsjetnici (js fajl van repozitorija), nije obavezno
+if [ -n "${MOJE:-}" ]; then cp "$MOJE" "$B/assets/moje.js"; sed -i 's#<script src="plan.js">#<script src="moje.js"></script>&#' "$B/assets/index.html"; fi
+mkdir -p "$B/gen"; aapt package -f -m -J "$B/gen" -M AndroidManifest.xml -S res -I "$ANDROID_JAR"
+javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$B/cls" src/app/trening/emom/*.java "$B"/gen/app/trening/emom/*.java
 dalvik-exchange --dex --min-sdk-version=26 --output="$B/classes.dex" "$B/cls"
 aapt package -f -M AndroidManifest.xml -S res -A "$B/assets" -I "$ANDROID_JAR" -F "$B/u.apk"
 (cd "$B" && aapt add u.apk classes.dex >/dev/null)

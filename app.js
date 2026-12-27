@@ -12,14 +12,15 @@ const dt=d=>{d=new Date(d);return d.getDate()+'. '+(d.getMonth()+1)+'. '+d.getFu
 const mmss=s=>s>=60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):String(s);
 
 /* ---------- podaci: server + red čekanja na uređaju ---------- */
+const A5=self.Android;// most prema Android aplikaciji, na webu ne postoji
 const COL=['log','body','tests','plan','cfg','day'],srv=LS.get('cache')||{},ops=LS.get('ops')||[];
 let base=null,ready=false,offline=false,busy=false;
 COL.forEach(c=>srv[c]??={});
 const all=c=>{const o={...srv[c]};ops.forEach(p=>{if(p.c===c)p.d?o[p.id]=p.d:delete o[p.id]});return o};
-const put=(c,id,d)=>{const i=ops.findIndex(p=>p.c===c&&p.id===id);if(i>=0)ops.splice(i,1);ops.push({c,id,d:d&&cl(d)});LS.set('ops',ops);flush()};
+const put=(c,id,d)=>{const i=ops.findIndex(p=>p.c===c&&p.id===id);if(i>=0)ops.splice(i,1);ops.push({c,id,d:d&&cl(d),t:Date.now()});LS.set('ops',ops);flush();promjena()};
 const flush=async()=>{if(!base||busy)return;busy=true;try{while(ops.length){const p=ops[0],r=base(p.c).doc(p.id);p.d?await r.set(p.d):await r.delete();p.d?srv[p.c][p.id]=p.d:delete srv[p.c][p.id];const i=ops.indexOf(p);if(i>=0)ops.splice(i,1);LS.set('ops',ops);LS.set('cache',srv)}}catch(e){}busy=false;stat()};
 setInterval(flush,30000);addEventListener('online',flush);
-const stat=()=>{const e=$('#stat');if(e)e.textContent=offline?'Podaci se čuvaju samo na ovom uređaju.':ops.length?'Čeka na slanje: '+ops.length+'. Sačuvano je na ovom uređaju.':ready?'Sve je sačuvano na tvom nalogu.':'Povezujem se…'};
+const stat=()=>{const e=$('#stat');if(e)e.textContent=A5?(A5.driveInfo()?'Napredak se čuva na telefonu i na Google Driveu.':'Podaci su samo na ovom telefonu. Google Drive uključi u kartici Plan.'):offline?'Podaci se čuvaju samo na ovom uređaju.':ops.length?'Čeka na slanje: '+ops.length+'. Sačuvano je na ovom uređaju.':ready?'Sve je sačuvano na tvom nalogu.':'Povezujem se…'};
 const connect=async()=>{
  const use=async n=>{try{return await self.claude?.use?.(n)??null}catch{return null}};
  const[db,user]=await Promise.all([use('db'),use('user')]);let id=null;try{id=await user?.id()}catch{}
@@ -125,12 +126,12 @@ const danas=()=>{
  const bw=w&&build(w,len,home[w.id]),ks=bw?bw.blocks.flatMap(b=>b.ex.map(e=>e.kg)).filter(Boolean):[],bk=w&&(w.bell&&has(w.bell,I)?w.bell:fn(need((ks[0]||'').split('pa').at(-1))?.at(-1)||0));
  let h=w?`<div class="${w.id}"><section class="hero"><div class="w">${w.bell||home[w.id]?bell(bk):bar}<p>${d===t?'Danas':DANI[d]}${wk}</p><h1>${esc(w.name)}</h1><p>${esc(home[w.id]?'kuća':w.place)} · oko ${esc(w.min)} min${dn(w.id)?' · urađen ove sedmice':''}</p><button class="go" data-a="start" data-v="${w.id}">Počni trening</button></div></section>`:
  `<div class="${nx.id}"><section class="hero" style="background:var(--navy)"><div class="w">${bell('0')}<p>${d===t?'Danas':DANI[d]}${wk}</p><h1>Odmor</h1><p>${d===6?'Duža šetnja':'Šetnja'}. Sljedeći trening: ${esc(nx.name)}.</p><button class="go" data-a="day" data-v="${nx.day}">Pogledaj ${nx.id.toUpperCase()}</button></div></section>`;
- h+=chips+'<div class="w">';
+ h+=chips+'<div class="w">'+danasB();
  if(light())h+='<p class="up">Lakša sedmica: svaki blok ima krug manje, iste težine. Na kraju sedmice ponovi testove.</p>';
  if(w){h+=bellP()+`<div class="row"><div class="seg g" role="group" aria-label="Trajanje">${[[-1,'Kraće'],[0,'Po planu'],[1,'Duže']].map(([v,n])=>`<button data-a="len" data-v="${v}" class="${len===v?'on':''}" aria-pressed="${len===v}">${n}</button>`).join('')}</div>${w.blocks.some(b=>b.ex.some(e=>e.alt))?`<div class="seg g" role="group" aria-label="Mjesto">${[['','Park'],['1','Kod kuće']].map(([v,n])=>`<button data-a="home" data-v="${v}" data-w="${w.id}" class="${!!home[w.id]===!!v?'on':''}">${n}</button>`).join('')}</div>`:''}</div>`;
   const ns=bw.blocks.flatMap(b=>b.ex).filter(e=>e.sub).length;if(ns)h+=`<p class="up" style="margin-top:14px">Prilagođeno tvojim girjama, vježbi: ${ns}</p>`;h+=bw.blocks.map(b=>`<div class="blk"><h2>${esc(b.n)}${b.m==='set'?' · krugova: '+b.rounds:b.m==='emom'?' · '+b.rounds+' min':''}</h2></div>`+b.ex.map((e,i)=>`<div class="ex"><div class="hd">${code(b,i)?`<span class="code">${code(b,i)}</span>`:''}<h3>${esc(e.n)}</h3></div><div class="row"><span class="pill">${b.m==='emom'?'':nSets(b,e)+' × '}${esc(tgt(e))}</span><span class="pill s">${esc(kgT(e.kg))}</span></div>${why(e)}${hint(e)}</div>`).join('')).join('')}
  const dy=all('day')[key()]||{};
- h+=`<section class="sec"><h2>Danas uz trening</h2><div>${NAVIKE.map(([i,n])=>`<label class="chk"><input type="checkbox" id="h-${i}" data-hab="${i}" ${dy[i]?'checked':''}>${n}</label>`).join('')}</div></section>`;
+ h+=`<section class="sec"><h2>Danas uz trening</h2><div>${NAVIKE.filter(([i])=>i!=='kre').map(([i,n])=>`<label class="chk"><input type="checkbox" id="h-${i}" data-hab="${i}" ${dy[i]?'checked':''}>${n}</label>`).join('')}</div></section>`;
  if(t===0&&!all('body')[key()])h+='<section class="sec"><h2>Ponedjeljak je dan za mjerenje</h2>'+bodyF()+'</section>';
  return h+'<p id="stat" class="m" style="margin-top:28px"></p></div></div>'};
 const bodyF=()=>`<div class="row"><label class="g">Vaga (kg)<input id="b-kg" data-f inputmode="decimal" value="${esc(F['b-kg'])}"></label><label class="g">Struk (cm)<input id="b-st" data-f inputmode="decimal" value="${esc(F['b-st'])}"></label><button data-a="body" style="align-self:end">Upiši</button></div>`;
@@ -155,9 +156,61 @@ const napredak=()=>{const L=logs(),m=+new Date(mon()).setHours(0,0,0,0),names=[.
  <section class="w sec"><h2>Istorija</h2><div>${L.length?L.slice().reverse().map(l=>`<details class="item ${esc(l.wid)}"><summary><span class="code" style="margin-right:10px">${esc(l.wid.toUpperCase())}</span><span style="flex:1">${esc(l.name)}<br><small>${dt(l.at)}${l.dur?' · '+l.dur+' min':''}</small></span></summary>${lines(l)}<div class="row"><button class="lnk" data-a="edl" data-v="${esc(l.id)}">Ispravi</button><button class="lnk" data-a="dell" data-v="${esc(l.id)}">Obriši</button></div></details>`).join(''):'<p>Još nema sačuvanih treninga.</p>'}</div></section>`};
 const planV=()=>{if(ed)return edit();const P=plan(),D=id=>P.find(w=>w.id===id).day,gap=(a,b)=>{const d=Math.abs(D(a)-D(b));return Math.min(d,7-d)},bad=[['t1','t4'],['t2','t5']].filter(([a,b])=>gap(a,b)<2),s=all('cfg').main?.start||'';
  return`<div class="w sec"><h1>Plan</h1><div>${P.map(w=>`<div class="ttl ${w.id}"><b>${w.id.toUpperCase()}</b><div><h3>${esc(w.name)}</h3><small>${esc(w.place)} · ${esc(w.extra)}</small></div><button class="lnk" data-a="ed" data-v="${w.id}">Izmijeni</button><div class="days" role="group" aria-label="Dan za ${w.id.toUpperCase()}">${DAN.map((d,i)=>`<button id="pd-${w.id}-${i}" data-a="sd" data-v="${w.id}-${i}" class="${i===w.day?'done':'off'}" aria-pressed="${i===w.day}" aria-label="${DANI[i]}">${d}</button>`).join('')}</div></div>`).join('')}</div>${bad.map(([a,b])=>`<p class="up">${a.toUpperCase()} i ${b.toUpperCase()} razmakni bar 2 dana.</p>`).join('')}<small>Ako izabereš zauzet dan, treninzi zamijene mjesta.</small>
- <h2>Početak plana</h2><p>${s?'Plan počinje '+dt(fromKey(s)):'Još nije izabran.'}</p><div class="row">${[[0,'Ova sedmica'],[7,'Sljedeća sedmica']].map(([n,t])=>{const m=mon();m.setDate(m.getDate()+n);return`<button class="g ${s===key(m)?'pri':''}" data-a="st" data-v="${key(m)}">${t}, ${m.getDate()}. ${m.getMonth()+1}.</button>`}).join('')}</div><label>Drugi datum<input type="date" id="start" value="${esc(s)}"></label><small>Od ovog datuma se broji svaka četvrta, lakša sedmica. Ako je prazno, broji se od prvog treninga.</small><p id="stat" class="m"></p></div><section class="w sec"><h2>Vodič</h2><div class="vod">${VODIC.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</div></section>`};
+ <h2>Početak plana</h2><p>${s?'Plan počinje '+dt(fromKey(s)):'Još nije izabran.'}</p><div class="row">${[[0,'Ova sedmica'],[7,'Sljedeća sedmica']].map(([n,t])=>{const m=mon();m.setDate(m.getDate()+n);return`<button class="g ${s===key(m)?'pri':''}" data-a="st" data-v="${key(m)}">${t}, ${m.getDate()}. ${m.getMonth()+1}.</button>`}).join('')}</div><label>Drugi datum<input type="date" id="start" value="${esc(s)}"></label><small>Od ovog datuma se broji svaka četvrta, lakša sedmica. Ako je prazno, broji se od prvog treninga.</small><p id="stat" class="m"></p></div>${remV()}<section class="w sec"><h2>Vodič</h2><div class="vod">${VODIC.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</div></section>`};
 const fld=(l,p,v,n)=>`<label>${l}<input id="e-${p}" data-ed="${p}" ${n?'inputmode="numeric"':''} value="${esc(v)}"></label>`;
 const edit=()=>`<div class="w sec ${ed.id}"><h1>Izmjena ${ed.id.toUpperCase()}</h1>${fld('Naziv','name',ed.name)}${ed.blocks.map((b,bi)=>`<div class="blk"><h2>${esc(b.n)}</h2><div class="f3">${b.m!=='seq'?fld(b.m==='emom'?'Minuta':'Krugova','b.'+bi+'.rounds',b.rounds,1):''}${fld('Odmor (s)','b.'+bi+'.rest',b.rest,1)}</div></div>${b.ex.map((e,ei)=>{const p='x.'+bi+'.'+ei+'.';return`<div class="ed">${fld('Vježba',p+'n',e.n)}<div class="f3">${fld('Od',p+'lo',e.lo,1)}${fld('Do',p+'hi',e.hi,1)}<label>Mjera<button class="dd" id="u-${bi}-${ei}" data-a="unit" data-v="${bi}-${ei}">${e.u==='s'?'sekunde':'ponav.'}</button></label></div><div class="f3">${fld('Težina (kg)',p+'kg',e.kg)}${b.m==='seq'?fld('Serija',p+'sets',e.sets,1):''}</div>${fld('Uputa',p+'cue',e.cue)}<div class="row"><button class="lnk" data-a="mv" data-v="${bi}-${ei}" ${ei?'':'disabled'}>Pomjeri gore</button>${b.ex.length>1?`<button class="lnk" data-a="rx" data-v="${bi}-${ei}">Ukloni</button>`:''}</div></div>`}).join('')}${b.m==='emom'?'':`<button data-a="ax" data-v="${bi}">Dodaj vježbu</button>`}`).join('')}<div class="row"><button class="pri g" data-a="eds">Sačuvaj plan</button><button data-a="edx">Odustani</button></div>${all('plan')[ed.id]?.blocks?'<button class="lnk" data-a="edr">Vrati trening iz PDF-a</button>':''}</div>`;
+
+/* ---------- podsjetnici ---------- */
+const REM={tr:{on:1,t:['08:00','12:00','17:00']},kre:{on:1,t:['06:30']},sej:{on:1,min:10},inj:{on:0,name:'Lijek',every:5,start:'',t:['09:00','19:00']}};
+const rem=()=>{const m=self.MOJE||{},c=all('cfg').rem||{};return Object.fromEntries(Object.keys(REM).map(k=>[k,{...REM[k],...m[k],...c[k]}]))};
+const setR=(k,o)=>{const c=all('cfg').rem||{};put('cfg','rem',{...c,[k]:{...rem()[k],...o}})};
+const plusD=(k,n)=>{const d=fromKey(k);d.setDate(d.getDate()+n);return key(d)},razD=(a,b)=>Math.round((fromKey(b)-fromKey(a))/864e5);
+// zadnji i sljedeći termin lijeka u odnosu na dan
+const inj=(d=key())=>{const r=rem().inj;if(!r.on||!r.start)return null;const n=razD(r.start,d);if(n<0)return{r,last:null,next:r.start};const l=plusD(r.start,Math.floor(n/r.every)*r.every);return{r,last:l,next:plusD(l,r.every)}};
+const dogadjaji=()=>{const r=rem(),P=plan(),D=all('day'),o=[],t0=key(),m=+new Date(mon()).setHours(0,0,0,0),nx=plusD(key(mon()),7),L=logs().filter(l=>l.at>=m);
+ for(let i=0;i<60;i++){const d=plusD(t0,i),y=D[d]||{},w=P.find(w=>w.day===wd(fromKey(d)));
+  if(r.kre.on&&!y.kre)for(const t of r.kre.t)o.push({at:d+'T'+t,k:'kre',d,t:'Popij kreatin',x:'Jedna kesica, 3–5 g. Kad popiješ, označi kvačicom.',b:'Popio sam'});
+  if(r.tr.on&&w&&!(d<nx&&L.some(l=>l.wid===w.id)))for(const t of r.tr.t)o.push({at:d+'T'+t,k:'tr',d,t:`Danas: ${w.id.toUpperCase()} ${w.name}`,x:`${w.place} · oko ${w.min} min · ${w.blocks.map(b=>b.ex[0].n).slice(0,3).join(', ')}`});
+  if(r.inj.on&&r.inj.start&&razD(r.inj.start,d)>=0&&razD(r.inj.start,d)%r.inj.every===0&&!y.inj)for(const t of r.inj.t)o.push({at:d+'T'+t,k:'inj',d,t:r.inj.name,x:'Danas je termin. Kad primiš, označi kvačicom. Sljedeći: '+dt(fromKey(plusD(d,r.inj.every))),b:'Primljeno'});
+  if(r.sej.on&&y.sejAt&&!y.sej)o.push({at:y.sejAt,k:'sej',d,t:'Popij proteinski šejk',x:'Trening je gotov. Šejk se računa u dnevnih 170–190 g proteina.',b:'Popio sam'})}
+ return o};
+let rt=0,dtm=0;let testAt=0;const zakazi=()=>{if(A5&&Date.now()>testAt+5000)A5.raspored(JSON.stringify(dogadjaji()))};
+const promjena=()=>{if(!A5)return;clearTimeout(rt);rt=setTimeout(zakazi,300);clearTimeout(dtm);dtm=setTimeout(dsync,4000)};
+const uzmi=()=>{if(!A5)return;for(const x of JSON.parse(A5.uzmi()||'[]')){const[k,d]=x.split(':');put('day',d,{...all('day')[d],[k]:true})}};
+self.naPovratak=()=>{uzmi();zakazi();dsync();paint()};self.naPauzu=()=>{clearTimeout(rt);zakazi();dsync()};
+
+/* ---------- Google Drive: jedan fajl, za svaki zapis važi novija izmjena ---------- */
+let dz=0,dopet=0,dprvi=0,dst=LS.get('dst')||'';
+const setD=s=>{dst=s;LS.set('dst',s);const e=$('#dst');if(e)e.textContent=s;stat()};
+const dsync=()=>{if(!A5||!A5.driveInfo())return;if(dz){dopet=1;return}clearTimeout(dtm);dz=1;A5.driveCitaj()};
+const dkraj=()=>{dz=0;if(dopet){dopet=0;dsync()}};
+const spoji=R=>{let novo=0,treba=0;const K=new Map(ops.map(p=>[p.c+'/'+p.id,p]));for(const c of COL)for(const[id,v]of Object.entries(R[c]||{})){if(!v||typeof v!=='object')continue;const p=K.get(c+'/'+id);if(p&&(p.t||0)>=(v.t||0))continue;if(p)ops.splice(ops.indexOf(p),1);ops.push({c,id,d:v.d||null,t:v.t||0});novo=1}
+ for(const p of ops)if((R[p.c]?.[p.id]?.t??-1)<(p.t||0))treba=1;if(novo)LS.set('ops',ops);return{novo,treba}};
+const paket=()=>{const o={app:'trening-emom',v:1,data:{}};for(const p of ops)(o.data[p.c]??={})[p.id]={d:p.d||null,t:p.t||0};return JSON.stringify(o)};
+self.drive=(w,x)=>{
+ if(w==='greska'){toast(x);return}
+ if(w==='novi'||w==='postojeci'){dprvi=w;dz=0;setD('Povezujem…');if(!/google/.test(x))toast('Izabrani fajl nije na Google Driveu, nego na drugom mjestu.');dsync();draw();return}
+ if(w==='procitano'){if(x==null){setD('Drive trenutno nije dostupan. Pokušaću ponovo. Sve je sačuvano na telefonu.');dkraj();return}
+  let R=null;if(x.trim())try{const j=JSON.parse(x);if(j.app==='trening-emom'&&j.data)R=j.data}catch{}
+  if(!R&&dprvi==='postojeci'){dprvi=0;A5.driveOdvoji();dz=0;setD('');draw();toast('To nije fajl ove aplikacije, pa nisam ništa mijenjao.');return}
+  const s=spoji(R||{});if(s.novo){dprvi&&(dopet=0);zakazi();paint()}if(s.treba||!R)A5.drivePisi(paket());else{gotovoD();dkraj()}return}
+ if(w==='upisano'){if(x)gotovoD();else setD('Upis na Drive nije uspio. Pokušaću ponovo. Sve je sačuvano na telefonu.');dkraj()}};
+const gotovoD=()=>{dprvi=0;const d=new Date();setD('Zadnja sinhronizacija: '+dt(d)+' u '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))};
+
+const chk=(k,d,n,v)=>`<label class="chk"><input type="checkbox" id="h-${k}" data-hab="${k}" data-d="${d}" ${v?'checked':''}><span>${n}</span></label>`;
+const danasB=()=>{const t=key(),D=all('day'),y=D[t]||{},i=inj();let h=chk('kre',t,'Kreatin, 3–5 g',y.kre);
+ if(y.sejAt||y.sej||logs().some(l=>key(l.at)===t))h+=chk('sej',t,'Proteinski šejk poslije treninga',y.sej);
+ if(i){const ok=i.last&&D[i.last]?.inj;if(i.last&&(i.last===t||!ok))h+=chk('inj',i.last,esc(i.r.name)+(i.last===t?', danas':', nije označeno za '+dt(fromKey(i.last))),ok);h+=`<small>${esc(i.r.name)}, sljedeći termin: ${dt(fromKey(i.next))} (${DANI[wd(fromKey(i.next))].toLowerCase()})</small>`}
+ return`<section style="margin-bottom:14px">${h}</section>`};
+const vr=(k,r)=>`<div class="row">${r.t.map((t,i)=>`<span class="vr"><input type="time" id="rt-${k}-${i}" data-rt="${k}-${i}" value="${esc(t)}" aria-label="Vrijeme ${i+1}">${r.t.length>1?`<button data-a="rx1" data-v="${k}-${i}" aria-label="Ukloni ${esc(t)}">×</button>`:''}</span>`).join('')}<button class="lnk" data-a="ra" data-v="${k}">Dodaj vrijeme</button></div>`;
+const remV=()=>{const r=rem(),sw=(k,n)=>`<label class="chk"><input type="checkbox" id="ro-${k}" data-ro="${k}" ${r[k].on?'checked':''}><h3>${n}</h3></label>`;
+ return`<section class="w sec"><h2>Podsjetnici</h2>${A5?(A5.dozvola()?'':'<p class="up">Obavještenja su isključena za ovu aplikaciju.</p><button class="pri" data-a="npost">Uključi obavještenja</button>'):'<p class="m">Obavještenja stižu samo u Android aplikaciji.</p>'}
+ <div class="ed">${sw('tr','Trening po planu')}<small>Na dan treninga, dok ga ne sačuvaš.</small>${r.tr.on?vr('tr',r.tr):''}</div>
+ <div class="ed">${sw('kre','Kreatin, svaki dan')}${r.kre.on?vr('kre',r.kre):''}</div>
+ <div class="ed">${sw('sej','Proteinski šejk poslije treninga')}${r.sej.on?`<label>Koliko minuta poslije treninga<input id="r-min" data-rf="sej-min" inputmode="numeric" value="${esc(r.sej.min)}"></label>`:''}</div>
+ <div class="ed">${sw('inj','Lijek na svakih nekoliko dana')}${r.inj.on?`<label>Naziv u obavještenju<input id="r-name" data-rf="inj-name" value="${esc(r.inj.name)}"></label><div class="row"><label class="g">Svakih (dana)<input id="r-every" data-rf="inj-every" inputmode="numeric" value="${esc(r.inj.every)}"></label><label class="g">Počevši od<input type="date" id="r-start" data-rf="inj-start" value="${esc(r.inj.start)}"></label></div>${vr('inj',r.inj)}<small>Drugi podsjetnik istog dana stiže samo ako termin nije označen.</small>`:''}</div>
+ ${A5?'<button data-a="ntest">Pošalji probno obavještenje za 1 minut</button>':''}</section>
+ ${A5?`<section class="w sec"><h2>Google Drive</h2>${A5.driveInfo()?`<p id="dst">${esc(dst)}</p><div class="row"><button class="g" data-a="dnow">Sinhronizuj sada</button><button class="lnk" data-a="doff">Isključi</button></div><small>Fajl na Driveu ostaje i kad isključiš sinhronizaciju.</small>`:`<p>Napredak se sam čuva u jednom fajlu na tvom Driveu, poslije svake izmjene. U biraču izaberi Google Drive.</p><div class="row"><button class="pri g" data-a="dnew">Napravi fajl na Driveu</button><button class="g" data-a="dold">Imam fajl, poveži ga</button></div>`}</section>`:''}`};
 
 /* ---------- grafik ---------- */
 const chart=(id,D,u)=>{const s=$(id);if(!s)return;const W=s.clientWidth,H=210,l=44,r=16,t=26,b=28;if(!W)return;if(!D.length){s.innerHTML='<text x="0" y="40">Još nema podataka.</text>';return}
@@ -185,10 +238,13 @@ const A={
  bell(v){const b=cl(bells());b[v].on=!b[v].on;setB(b);draw()},ball(v){setB(bells().map(b=>({...b,on:!!v})));draw()},bed(){F.be=!F.be;draw()},
  badd(){const w=num(F['b-new']);if(!w||w>100){toast('Upiši težinu u kilogramima.');return}setB([...bells(),{w,on:true}]);delete F['b-new'];draw()},
  bdel(v){const o=bells();setB(o.filter((_,i)=>i!==+v));draw();toast('Girja je uklonjena sa spiska.',()=>setB(o))},
+ ra(v){const L=rem()[v].t;let t='12:00';for(let h=7;h<23&&L.includes(t);h++)t=String(h).padStart(2,'0')+':00';setR(v,{t:[...L,t].sort()});draw()},rx1(v){const[k,i]=v.split('-');setR(k,{t:rem()[k].t.filter((_,j)=>j!==+i)});draw()},
+ npost(){A5.postavke()},ntest(){const z=new Date(Date.now()+6e4),hm=String(z.getHours()).padStart(2,'0')+':'+String(z.getMinutes()).padStart(2,'0');clearTimeout(rt);A5.raspored(JSON.stringify([...dogadjaji(),{at:key(z)+'T'+hm,k:'test',d:key(z),t:'Probno obavještenje',x:'Radi. Ovako će stizati podsjetnici.'}]));toast('Zatvori aplikaciju i sačekaj do '+hm+'.');testAt=+z},
+ dnew(){A5.driveNovi()},dold(){A5.drivePostojeci()},dnow(){setD('Sinhronizujem…');dsync()},doff(){A5.driveOdvoji();setD('');draw();toast('Sinhronizacija je isključena.')},
  emom(v){emom(+v)},cd(v,b){rest(v*60,b.dataset.l);tickR()},
  radd(v){if(R){R.end+=v*1000;R.tot=Math.max(R.tot,(R.end-(R.pause||Date.now()))/1000);keep();tickR()}},rpause(){if(!R)return;if(R.pause){R.end+=Date.now()-R.pause;delete R.pause}else R.pause=Date.now();keep();tickR()},rend(){R=null;keep();tickR()},
  tstop(){adv()},tskip(){adv()},tend(){endT(false)},tpause(){if(T.pause){T.t0+=Date.now()-T.pause;T.pause=0}else T.pause=Date.now();keep();drawT()},
- fin(){const l=cl(act);if(!exOf(l).length){toast('Upiši bar jednu seriju pa završi.');return}const id=act.edit||'s'+Date.now(),now=Date.now();const doc={wid:l.wid,name:l.name,place:l.place||'',light:!!l.light,note:l.note||'',at:l.date&&l.date!==key(l.edit?l.at:now)?+fromKey(l.date):l.edit?l.at:now,dur:l.edit?l.dur||0:Math.min(180,Math.max(1,Math.round((now-l.at)/6e4))),blocks:l.blocks.map(b=>({...b,ex:b.ex.map(({cust,...e})=>e)}))};put('log',id,doc);learn(exOf(doc).filter(e=>!e.sub).map(e=>e.kg));act=null;R=null;keep();try{wl?.release()}catch{}sum=id;V='napredak';draw();top()},
+ fin(){const l=cl(act);if(!exOf(l).length){toast('Upiši bar jednu seriju pa završi.');return}const id=act.edit||'s'+Date.now(),now=Date.now();const doc={wid:l.wid,name:l.name,place:l.place||'',light:!!l.light,note:l.note||'',at:l.date&&l.date!==key(l.edit?l.at:now)?+fromKey(l.date):l.edit?l.at:now,dur:l.edit?l.dur||0:Math.min(180,Math.max(1,Math.round((now-l.at)/6e4))),blocks:l.blocks.map(b=>({...b,ex:b.ex.map(({cust,...e})=>e)}))};put('log',id,doc);if(!l.edit&&key(doc.at)===key(now)){const r=rem().sej,z=new Date(now+r.min*6e4),y=all('day')[key()]||{};if(r.on&&!y.sej)put('day',key(),{...y,sejAt:key(z)+'T'+String(z.getHours()).padStart(2,'0')+':'+String(z.getMinutes()).padStart(2,'0')});A5?.skloni('tr')}learn(exOf(doc).filter(e=>!e.sub).map(e=>e.kg));act=null;R=null;keep();try{wl?.release()}catch{}sum=id;V='napredak';draw();top()},
  drop(){const a=act;act=null;R=null;keep();draw();top();toast(a.edit?'Ispravka je odbačena.':'Trening je odbačen.',()=>{act=a;V='danas';keep()})},
  edl(v){if(act){toast('Prvo završi započeti trening.');return}const l=cl(all('log')[v]);act={...l,edit:v,warm:[]};V='danas';keep();draw();top()},
  dell(v){const d=all('log')[v];put('log',v,null);draw();toast('Trening je obrisan.',()=>put('log',v,d))},
@@ -207,12 +263,15 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset,v=t.value;
  else if(d.em){const[b,x,k]=d.em.split('-');act.blocks[b].ex[x][k]=num(v);keep()}else if(d.cust){const[b,x]=d.cust.split('-');const o=act.blocks[b].ex[x];o.kg=v.trim();delete o.sub;delete o.why;keep()}
  else if(d.act){act[d.act]=v;keep()}else if(d.ed){const p=d.ed.split('.');if(p[0]==='b')ed.blocks[p[1]][p[2]]=v;else if(p[0]==='x'){const x=ed.blocks[p[1]].ex[p[2]];x[p[3]]=v;if(/lo|hi|u/.test(p[3])){delete x.tgt;delete x.top;delete x.up;delete x.fail}if(p[3]==='kg'){delete x.kgt}}else ed[p[0]]=v}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
- if(d.warm){act.warm[d.warm][1]=+t.checked;keep()}else if(d.hab)put('day',key(),{...all('day')[key()],[d.hab]:t.checked});
+ if(d.warm){act.warm[d.warm][1]=+t.checked;keep()}else if(d.hab){const k=d.d||key();put('day',k,{...all('day')[k],[d.hab]:t.checked});if(t.checked)A5?.skloni(d.hab)}
+ else if(d.ro){const k=d.ro;setR(k,{on:+t.checked,...(k==='inj'&&t.checked&&!rem().inj.start?{start:key()}:{})});draw()}
+ else if(d.rt){const[k,i]=d.rt.split('-'),L=rem()[k].t.slice();if(t.value){L[i]=t.value;setR(k,{t:[...new Set(L)].sort()})}draw()}
+ else if(d.rf){const[k,f]=d.rf.split('-');let v=t.value.trim();if(f==='min')v=Math.min(180,Math.round(num(v)??10));if(f==='every')v=Math.min(365,Math.max(1,Math.round(num(v)||5)));if(v!=='')setR(k,{[f]:v});draw()}
  else if(t.id==='start')put('cfg','main',{start:t.value})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shCb)shut()});$('#sheet').onclick=e=>{if(e.target===e.currentTarget)shut()};
 // dugme Nazad u Android aplikaciji: true = obrađeno ovdje
 self.nazad=()=>{if(shCb)shut();else if(T)return true;else if(ed){ed=null;draw()}else if(V!=='danas')A.tab('danas');else return false;return true};
-const boot=s=>{if(s?.V){({V,sel,act,ed,T,R,F,len,home}=s)}draw();drawT();awake();connect();setTimeout(()=>{if(!ready)stat()},1e4)};
+const boot=s=>{uzmi();if(s?.V){({V,sel,act,ed,T,R,F,len,home}=s)}draw();drawT();awake();if(A5){offline=true;ready=true;if(self.MOJE?.inj&&!all('cfg').rem?.inj)setR('inj',{});draw();zakazi();dsync()}else connect();setTimeout(()=>{if(!ready)stat()},1e4)};
 const hot=self.claude?.hot;hot?.snapshot?.(()=>cl({V,sel,act,ed,T,R,F,len,home}));
 let up=0;const once=s=>{if(!up){up=1;boot(s)}};if(hot?.ready){hot.ready(once);setTimeout(once,1500)}else once(hot?.data);
 }

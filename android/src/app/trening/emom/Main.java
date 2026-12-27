@@ -1,16 +1,27 @@
 package app.trening.emom;
 
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.*;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.*;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Prikazuje stranicu iz paketa (assets). Ništa se ne učitava s interneta. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
     private WebView web;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private boolean ziv = true;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -36,7 +47,10 @@ public class Main extends Activity {
                 return !HOST.equals(r.getUrl().getHost());
             }
         });
+        web.addJavascriptInterface(new Most(), "Android");
         setContentView(web);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         web.loadUrl(BASE);
     }
 
@@ -51,5 +65,91 @@ public class Main extends Activity {
         });
     }
 
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    private void js(final String code) {
+        runOnUiThread(new Runnable() { @Override public void run() { if (ziv) web.evaluateJavascript(code, null); } });
+    }
+    private void drive(String what, String data) { js("self.drive&&drive(" + JSONObject.quote(what) + "," + (data == null ? "null" : JSONObject.quote(data)) + ")"); }
+    private SharedPreferences sp() { return Podsjetnik.sp(this); }
+
+    @Override protected void onResume() { super.onResume(); js("self.naPovratak&&naPovratak()"); }
+    @Override protected void onPause() { js("self.naPauzu&&naPauzu()"); super.onPause(); }
+    @Override public void onRequestPermissionsResult(int q, String[] p, int[] g) { js("self.naPovratak&&naPovratak()"); }
+
+    @Override protected void onActivityResult(int req, int res, Intent d) {
+        super.onActivityResult(req, res, d);
+        if (res != RESULT_OK || d == null || d.getData() == null) return;
+        Uri u = d.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            sp().edit().putString("uri", u.toString()).commit();
+            drive(req == 11 ? "novi" : "postojeci", u.getAuthority());
+        } catch (SecurityException e) { drive("greska", "Ovo mjesto ne dozvoljava stalni pristup. Izaberi Google Drive."); }
+    }
+
+    /** Funkcije koje stranica zove kao Android.xxx(). Učitava se samo stranica iz paketa. */
+    class Most {
+        @JavascriptInterface public void raspored(String json) {
+            synchronized (Podsjetnik.class) {
+                SharedPreferences s = sp();
+                SharedPreferences.Editor e = s.edit().putString("list", json);
+                if (!s.contains("last")) e.putLong("last", System.currentTimeMillis());
+                Set<String> done = Podsjetnik.set(Main.this, "done"), keep = new HashSet<>();
+                String old = java.time.LocalDate.now().minusDays(10).toString();
+                for (String k : done) if (k.substring(k.indexOf(':') + 1).compareTo(old) >= 0) keep.add(k);
+                e.putStringSet("done", keep).commit();
+            }
+            Podsjetnik.obradi(Main.this);
+        }
+        /** Šta je označeno dugmetom u obavještenju, kao ["kre:2026-12-28"]. */
+        @JavascriptInterface public String uzmi() {
+            synchronized (Podsjetnik.class) {
+                Set<String> p = Podsjetnik.set(Main.this, "pending");
+                sp().edit().remove("pending").commit();
+                return new JSONArray(p).toString();
+            }
+        }
+        @JavascriptInterface public void skloni(String k) { Podsjetnik.skloni(Main.this, k); }
+        @JavascriptInterface public boolean dozvola() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
+        @JavascriptInterface public void postavke() {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
+        @JavascriptInterface public String driveInfo() { String u = sp().getString("uri", ""); return u.isEmpty() ? "" : Uri.parse(u).getAuthority(); }
+        @JavascriptInterface public void driveNovi() { biraj(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "trening-napredak.json"), 11); }
+        @JavascriptInterface public void drivePostojeci() { biraj(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), 12); }
+        private void biraj(final Intent i, final int q) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivityForResult(i.addCategory(Intent.CATEGORY_OPENABLE), q); }
+                catch (ActivityNotFoundException e) { drive("greska", "Na telefonu nema birača fajlova."); }
+            }});
+        }
+        @JavascriptInterface public void driveOdvoji() {
+            String u = sp().getString("uri", "");
+            sp().edit().remove("uri").commit();
+            try { if (!u.isEmpty()) getContentResolver().releasePersistableUriPermission(Uri.parse(u), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); }
+            catch (SecurityException e) { /* dozvola je već ukinuta */ }
+        }
+        @JavascriptInterface public void driveCitaj() {
+            final String u = sp().getString("uri", "");
+            io.execute(new Runnable() { @Override public void run() {
+                try (InputStream in = getContentResolver().openInputStream(Uri.parse(u))) {
+                    if (in == null) throw new IOException("prazno");
+                    ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384];
+                    for (int n; (n = in.read(b)) > 0; ) { o.write(b, 0, n); if (o.size() > 20000000) throw new IOException("prevelik fajl"); }
+                    drive("procitano", o.toString("UTF-8"));
+                } catch (Exception e) { drive("procitano", null); }
+            }});
+        }
+        @JavascriptInterface public void drivePisi(final String text) {
+            final String u = sp().getString("uri", "");
+            io.execute(new Runnable() { @Override public void run() {
+                try (OutputStream out = getContentResolver().openOutputStream(Uri.parse(u), "wt")) {
+                    if (out == null) throw new IOException("nema pristupa");
+                    out.write(text.getBytes(StandardCharsets.UTF_8)); out.flush();
+                } catch (Exception e) { drive("upisano", null); return; }
+                drive("upisano", "ok");
+            }});
+        }
+    }
+
+    @Override protected void onDestroy() { ziv = false; io.shutdown(); web.destroy(); super.onDestroy(); }
 }
