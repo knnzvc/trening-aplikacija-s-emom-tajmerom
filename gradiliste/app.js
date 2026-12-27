@@ -204,7 +204,7 @@ function vDan() {
     /* Kvačica je desno od imena, pri desnom palcu. Dok se označava uvijek je zadnja, a kad se unose sati zadnji je broj sati. */
     const kv = `<button class="kv" data-a="tu" data-id="${r.id}" tabindex="-1" aria-hidden="true"><span class="box${on ? ' da' : ''}"></span></button>`;
     const zovi = r.tel && N && N.dial ? `<button class="zovi" data-a="zovi" data-id="${r.id}" data-f="z${r.id}" aria-label="Pozovi: ${esc(r.ime)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button>` : '';
-    return `<div class="rd${on ? ' tu' : ''}"><button class="who" role="checkbox" aria-checked="${on}" data-a="tu" data-id="${r.id}" data-f="w${r.id}"><span class="g">${esc(r.ime)}${gdje ? `<small>${znak(gdje)}</small>` : ''}${on && !sati && h != null ? `<small class="num">${fmt(h)} h</small>` : ''}</span></button>${zovi}
+    return `<div class="rd${on ? ' tu' : ''}"><button class="who" role="checkbox" aria-checked="${on}" data-a="tu" data-id="${r.id}" data-f="w${r.id}"><span class="g">${esc(r.ime)}${on ? `&nbsp;${CEKIC}` : ''}${gdje ? `<small>${znak(gdje)}</small>` : ''}${on && !sati && h != null ? `<small class="num">${fmt(h)} h</small>` : ''}</span></button>${zovi}
       ${!on ? kv : sati ? `${kv}<button class="h num${h == null ? '' : ' ima'}" data-a="unos" data-id="${r.id}" data-f="h${r.id}" aria-label="Sati: ${esc(r.ime)}">${h == null ? 'Sati' : `${fmt(h)} h`}</button>` : `<button class="h ma" data-a="mjesto" data-id="${r.id}" data-f="m${r.id}" aria-label="Mašina: ${esc(r.ime)}">Mašina</button>${kv}`}</div>`;
   };
   return `<div class="sec"><div class="sum num"><div><b>${tu.length}</b> od ${sp.length} na poslu</div>${uk ? `<div><b>${fmt(uk)}</b> sati</div>` : ''}</div>
@@ -234,6 +234,8 @@ const TEKST = {
   obroci: { ime: 'Obroci', javljeni: 'Obroci javljeni', javi: 'Javi broj obroka na Viber', uk: 'Ukupno obroka', poruka: 'Broj obroka za danas', prazno: 'Upiši broj obroka.' },
   vecere: { ime: 'Večere', javljeni: 'Večere javljene', javi: 'Javi broj večera na Viber', uk: 'Ukupno večera', poruka: 'Broj večera za danas', prazno: 'Upiši broj večera.' }
 };
+/* Ukršteni čekići, znak za rad kao na tahografu */
+const CEKIC = (c => `<svg class="cek" viewBox="0 0 24 24" aria-hidden="true">${c}<g transform="matrix(-1 0 0 1 24 0)">${c}</g></svg>`)('<g transform="rotate(45 12 12)"><path d="M10.9 5h2.2v18h-2.2zM6.5 1.5h11v5h-11z"/></g>');
 function dugmeObroci(vr = 'obroci') {
   const o = obrok(cur.d, mk(), vr), t = TEKST[vr], dt = new Date(cur.y, cur.m, cur.d); if ((!o.ljudi && !o.z) || dt > new Date(T.y, T.m, T.d)) return '';
   const salje = isT() && !(o.svjez && o.z.javljeno);
