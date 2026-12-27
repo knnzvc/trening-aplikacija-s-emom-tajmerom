@@ -71,7 +71,9 @@ public class Main extends Activity {
     @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); izObavjestenja(i); }
     private void izObavjestenja(Intent i) {
-        if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
+        String v = i.getStringExtra("vozilo");
+        if (v != null) js("self.otvoriVozilo&&otvoriVozilo(" + JSONObject.quote(v) + ")");
+        else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
         else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
     }
 

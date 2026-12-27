@@ -14,10 +14,11 @@ import org.json.*;
  * Dnevna obavještenja. 8:00 podsjetnik da se upiše ko je na poslu; 8:15 broj obroka za Viber;
  * 8:30 zadnja provjera: ponavlja dok obroci nisu javljeni za tačan broj ljudi, ili opominje da ništa nije upisano.
  * 17:20 podsjetnik za sate, ako ih neko od prisutnih na satnici još nema (dan počinje u 7:00 i traje bar 10 sati).
+ * 9:00 registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok se ne upiše novi datum.
  */
 public class Podsjetnik extends BroadcastReceiver {
-    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, VECE = 3;
+    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 17 * 60 + 20 };
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, DEVET = 3, VECE = 4;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -61,6 +62,35 @@ public class Podsjetnik extends BroadcastReceiver {
         return r;
     }
 
+    /** Dokle se stiglo s opominjanjem: "30", "25", "15", a od 7 dana svaki dan posebno; null dok je rano. */
+    static String nivo(long dana) {
+        return dana > 30 ? null : dana > 25 ? "30" : dana > 15 ? "25" : dana > 7 ? "15" : "dan " + dana;
+    }
+
+    static String kadIstice(long d) {
+        return d < 0 ? "registracija je istekla" : d == 0 ? "registracija ističe danas" : d == 1 ? "registracija ističe sutra"
+            : "registracija ističe za " + d + (d % 10 == 1 && d % 100 != 11 ? " dan" : " dana");
+    }
+
+    /** Auta koja se registruju: {id, naziv, istek (2027-01-15), dana do isteka}. */
+    static List<String[]> registracije(String podaci, Calendar danas) {
+        List<String[]> l = new ArrayList<>();
+        try {
+            JSONArray a = new JSONObject(podaci).optJSONArray("vozila");
+            Calendar u = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
+            u.clear(); u.set(danas.get(Calendar.YEAR), danas.get(Calendar.MONTH), danas.get(Calendar.DAY_OF_MONTH));
+            long sad = u.getTimeInMillis();
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject v = a.getJSONObject(i);
+                String t = v.optString("istek");
+                if (v.optBoolean("arhiva") || !v.optBoolean("reg") || !t.matches("\\d{4}-\\d\\d-\\d\\d")) continue;
+                u.clear(); u.set(Integer.parseInt(t.substring(0, 4)), Integer.parseInt(t.substring(5, 7)) - 1, Integer.parseInt(t.substring(8)));
+                l.add(new String[] { v.getString("id"), v.optString("naziv"), t, String.valueOf(Math.round((u.getTimeInMillis() - sad) / 864e5)) });
+            }
+        } catch (JSONException e) { /* nema podataka */ }
+        return l;
+    }
+
     static String datum(Calendar c) { return c.get(Calendar.DAY_OF_MONTH) + "." + (c.get(Calendar.MONTH) + 1) + "." + c.get(Calendar.YEAR) + "."; }
 
     /* ---- Android ---- */
@@ -69,10 +99,10 @@ public class Podsjetnik extends BroadcastReceiver {
     static boolean ukljucen(Context c) { return pref(c).getBoolean("ukljucen", true); }
     static NotificationManager nm(Context c) { return c.getSystemService(NotificationManager.class); }
 
-    static int[] danas(Context c) {
-        try { return prisutni(new String(new AtomicFile(new File(c.getFilesDir(), Kopija.DATA)).readFully(), "UTF-8"), Calendar.getInstance()); }
-        catch (IOException e) { return new int[] { 0, 0, -1 }; }
+    private static String podaci(Context c) {
+        try { return new String(new AtomicFile(new File(c.getFilesDir(), Kopija.DATA)).readFully(), "UTF-8"); } catch (IOException e) { return ""; }
     }
+    static int[] danas(Context c) { return prisutni(podaci(c), Calendar.getInstance()); }
 
     private static int poslano(Context c) {
         SharedPreferences p = pref(c);
@@ -97,7 +127,8 @@ public class Podsjetnik extends BroadcastReceiver {
                 PendingIntent.getBroadcast(c, 4, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", VECE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             return;
         }
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && !dan.equals(pref(c).getString("preskoci", ""))) {
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) registracije(c);
+        else if (ALARM.equals(i.getAction()) && ukljucen(c) && !dan.equals(pref(c).getString("preskoci", ""))) {
             int termin = i.getIntExtra("termin", 0), o;
             int[] n = danas(c);
             o = odluka(termin, n[0], n[1], n[2]);
@@ -115,6 +146,19 @@ public class Podsjetnik extends BroadcastReceiver {
 
     private static PendingIntent otvori(Context c, int kod, String sta) {
         return PendingIntent.getActivity(c, kod, new Intent(c, Main.class).putExtra(sta, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void registracije(Context c) {
+        for (String[] v : registracije(podaci(c), Calendar.getInstance())) {
+            long d = Long.parseLong(v[3]);
+            String n = nivo(d), kljuc = "reg_" + v[0], stanje = v[2] + "|" + n;
+            if (n == null || stanje.equals(pref(c).getString(kljuc, ""))) continue;
+            PendingIntent p = PendingIntent.getActivity(c, 6, new Intent(c, Main.class).setAction("vozilo:" + v[0]).putExtra("vozilo", v[0]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            String dat = Integer.parseInt(v[2].substring(8)) + "." + Integer.parseInt(v[2].substring(5, 7)) + "." + v[2].substring(0, 4) + ".";
+            nm(c).notify(v[0], REGISTRACIJA, gradi(c, v[1] + ": " + kadIstice(d), "Datum isteka: " + dat + " Kad je produžiš, dodirni i upiši novi datum.")
+                .setContentIntent(p).addAction(new Notification.Action.Builder(null, "Produžena je", p).build()).build());
+            pref(c).edit().putString(kljuc, stanje).apply();
+        }
     }
 
     static void sati(Context c) {
@@ -141,6 +185,12 @@ public class Podsjetnik extends BroadcastReceiver {
     /** Poslije svake izmjene: obavještenje koje još stoji mora imati tačan broj. */
     static void osvjezi(Context c) {
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
+            if (s.getId() == REGISTRACIJA) {
+                boolean stoji = false;
+                for (String[] v : registracije(podaci(c), Calendar.getInstance())) stoji |= v[0].equals(s.getTag()) && nivo(Long.parseLong(v[3])) != null;
+                if (!stoji) nm(c).cancel(s.getTag(), REGISTRACIJA);
+                continue;
+            }
             int[] p = danas(c);
             int n = p[0];
             if (s.getId() == SATI && p[1] == 0) nm(c).cancel(SATI);

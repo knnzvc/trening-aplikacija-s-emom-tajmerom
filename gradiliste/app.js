@@ -257,9 +257,10 @@ function registracija(v) {
 function vVozila() {
   const red = v => {
     const g = registracija(v), q = S.kvarovi.filter(x => x.vozilo === v.id && !x.popravljeno).length, ko = S.radnici.filter(r => !r.arhiva && r.vozilo === v.id).sort(poImenu).map(r => esc(r.ime)).join(', ');
-    return `<div class="li"><button class="who num" data-a="vozilo" data-id="${v.id}" data-f="v${v.id}"><span class="g">${esc(v.naziv)}<small>${[v.reg && v.tablica ? esc(v.tablica) : '', g ? `<span class="${g.hitno ? 'bad' : ''}">${g.tekst}</span>` : '', ko ? `radi: ${ko}` : '', q ? `<span class="bad">u kvaru: ${q}</span>` : ''].filter(Boolean).join('<br>')}</small></span></button></div>`;
+    return `<div class="li"><button class="who num" data-a="vozilo" data-id="${v.id}" data-f="v${v.id}"><span class="g">${esc(v.naziv)}<small>${[v.reg && v.tablica ? esc(v.tablica) : '', g ? `<span class="${g.hitno ? 'bad' : ''}">${g.tekst}</span>` : '', ko ? `radi: ${ko}` : '', q ? `<span class="bad">u kvaru: ${q}</span>` : ''].filter(Boolean).join('<br>')}</small></span></button>${g && g.hitno ? `<div class="row kv pr"><button data-a="produzi" data-id="${v.id}">Registracija je produžena</button></div>` : ''}</div>`;
   }, m = vozila('masina'), a = vozila('auto');
   return `<div class="sec"><button class="pri" data-a="novovozilo">Dodaj mašinu ili auto</button>${m.length || a.length ? '' : '<p class="m">Upiši radne mašine i auta. Za auta možeš pratiti registraciju, a mašinu izabrati kao radno mjesto radnika i uz nju upisivati kvarove.</p>'}</div>
+    ${a.some(v => v.reg) ? '<p class="m">Podsjetnik za registraciju stiže 30, 25, 15 i 7 dana prije isteka, a zatim svaki dan dok ne označiš da je produžena.</p>' : ''}
     ${m.length ? `<h2>Radne mašine</h2><div class="gr">${m.map(red).join('')}</div>` : ''}${a.length ? `<h2>Auta</h2><div class="gr">${a.map(red).join('')}</div>` : ''}`;
 }
 /* Kvarovi iz ovog mjeseca i raniji koji na početku mjeseca još nisu bili popravljeni */
@@ -291,7 +292,7 @@ function vKes() {
     <p class="m">Plate su poslije odbijanja banke i avansa.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p></div>`;
 }
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>17:20</b> upiši sate, ako nekome fale</p>
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>17:20</b> upiši sate, ako nekome fale</p>
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
     ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
@@ -438,6 +439,18 @@ function formaVozilo(id) {
   const f = dlg.querySelector('form'), osvjezi = () => { const a = f.vrsta.value === 'auto'; f.querySelectorAll('[data-v]').forEach(e => { e.hidden = !a || (e.dataset.v === 'reg' && f.reg.value !== 'da'); }); };
   f.oninput = () => { greska(''); osvjezi(); }; osvjezi(); if (!id) f.naziv.focus();
 }
+function formaProduzi(id) {
+  const v = vozilo(id), novi = `${+v.istek.slice(0, 4) + 1}${v.istek.slice(4).replace('-02-29', '-02-28')}`;
+  otvori(`<form novalidate><div><h2>Registracija produžena</h2><p class="num">${esc(v.naziv)}${v.tablica ? `, ${esc(v.tablica)}` : ''}<br>Dosadašnji istek: ${dmy(v.istek)}</p></div><label>Novi datum isteka<input name="istek" type="date" value="${novi}"></label><p class="bad" role="alert"></p>
+    <div class="row"><button type="button" data-a="zatvori">Zatvori</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+    if (!ISO.test(f.istek.value) || f.istek.value <= v.istek) { f.istek.focus(); return greska('Novi datum mora biti poslije dosadašnjeg isteka.'); }
+    const d = f.istek.value; zatvori(); saVracanjem(`${v.naziv}: registracija do ${dmy(d)}`, () => { vozilo(id).istek = d; });
+  });
+}
+self.otvoriVozilo = id => {
+  zatvori(); tab = 'vozila'; render(); scrollTo(0, 0);
+  const v = S.vozila.find(x => x.id === id && !x.arhiva); if (v && v.reg && v.istek) formaProduzi(id);
+};
 const kvarPoruka = q => { const v = vozilo(q.vozilo); return `KVAR, ${dmy(q.dan)}\n${v.vrsta === 'auto' ? 'Vozilo' : 'Mašina'}: ${v.naziv}\nKvar: ${q.opis}`; };
 function formaKvar(q) {
   const novi = !q.id, op = (t, l) => l.length ? `<optgroup label="${t}">${l.map(v => `<option value="${v.id}"${v.id === q.vozilo ? ' selected' : ''}>${esc(v.naziv)}</option>`).join('')}</optgroup>` : '', v0 = q.vozilo && vozilo(q.vozilo).arhiva ? [vozilo(q.vozilo)] : [];
@@ -686,6 +699,7 @@ const A = {
   novovozilo() { formaVozilo(); },
   vozilo(b) { formaVozilo(b.dataset.id); },
   brisivozilo(b) { zatvori(); saVracanjem(`${vozilo(b.dataset.id).naziv}: obrisano iz registra. Upisani kvarovi ostaju.`, () => { vozilo(b.dataset.id).arhiva = true; for (const r of S.radnici) if (r.vozilo === b.dataset.id) delete r.vozilo; }); },
+  produzi(b) { formaProduzi(b.dataset.id); },
   novikvar() { formaKvar({ dan: iso(cur.y, cur.m, cur.d) }); },
   kvar(b) { formaKvar(S.kvarovi.find(q => q.id === b.dataset.id)); },
   brisikvar(b) { zatvori(); saVracanjem('Kvar je obrisan.', () => { S.kvarovi = S.kvarovi.filter(q => q.id !== b.dataset.id); }); },
