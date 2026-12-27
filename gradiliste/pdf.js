@@ -2,7 +2,7 @@
 /* PDF za čitanje na telefonu: tri kolone ili spisak s opisom. Stranice se crtaju na platnu, pa rade sva slova bez ugrađenog fonta. */
 const PDF = (() => {
   const W = 360, K = 3, M = 18, X2 = 222, X3 = W - M;
-  const F = (w, s) => `${w} ${s}px Barlow, sans-serif`;
+  const F = (w, s) => `${w} ${s}px Arimo, Arial, sans-serif`;
 
   /* Dijeli ime u najviše dva reda */
   function redovi(x, t, sir) {
@@ -78,7 +78,7 @@ const PDF = (() => {
 
   async function build(d) {
     const slova = JSON.stringify(d) + 'Ukupno Strana od 0123456789 …';
-    await Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 17px Barlow`, slova))).catch(() => {});
+    await Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 17px Arimo`, slova))).catch(() => {});
     const PO_STRANI = d.poStrani || 22, dijelovi = []; for (let i = 0; d.redovi && i < d.redovi.length; i += PO_STRANI) dijelovi.push(d.redovi.slice(i, i + PO_STRANI));
     const str = d.stavke ? spisak(d) : dijelovi.map((p, i) => strana(d, p, i + 1, dijelovi.length));
     const enc = new TextEncoder(), out = [], poz = []; let n = 0;

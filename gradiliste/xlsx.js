@@ -24,7 +24,7 @@ const XLSX = (() => {
     return out;
   }
 
-  const font = (sz, b, c) => `<font>${b ? '<b/>' : ''}<sz val="${sz}"/><color rgb="FF${c}"/><name val="Calibri"/><family val="2"/></font>`;
+  const font = (sz, b, c) => `<font>${b ? '<b/>' : ''}<sz val="${sz}"/><color rgb="FF${c}"/><name val="Arial"/><family val="2"/></font>`;
   const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
   const side = ['left', 'right', 'top', 'bottom'].map(s => `<${s} style="thin"><color rgb="FFB5BABE"/></${s}>`).join('');
   const xf = (f, fl, b, nf, h) => `<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"/></xf>`;

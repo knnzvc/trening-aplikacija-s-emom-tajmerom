@@ -13,7 +13,7 @@ font(){ # paket, naziv, debljine
     echo "@font-face{font-family:'$2';font-weight:$w;src:url(fonts/$1-$s-$w-normal.woff2) format('woff2');unicode-range:$r}"
   done; done >> "$B/assets/fonts.css"
 }
-font barlow Barlow "400 500 600 700" 5.2.5
+font arimo Arimo "400 700" 6.0.1
 font great-vibes "Great Vibes" 400 5.2.5
 mkdir "$B/gen"; aapt package -f -M AndroidManifest.xml -S res -I "$ANDROID_JAR" -J "$B/gen"
 javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$B/cls" $(find "$B/gen" -name R.java) src/app/gradiliste/sati/*.java
