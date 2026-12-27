@@ -10,7 +10,7 @@
    mjesta:{'27':{id:kod}} u mjesecu = gdje je radnik bio tog dana; kod je 'v:<id vozila>', 't:<tekst>' ili ''. Upisuje se kad se označi na poslu.
    korekcija:{id:±sati} u mjesecu = razlika koja se dodaje na zbir sati po danima.
    kisa:{'27':true} u mjesecu = kišni dan, prisutnima se upisuje po 1 sat.
-   zadaci (TO DO): {id, tekst, dan:'2026-12-27' kad je upisan, uradjeno:'' ili datum}; nezavršen se sam prenosi u naredne dane.
+   zadaci (TO DO): {id, tekst, dan:'2026-12-27' kad je upisan, uradjeno:'' ili datum, kad: vrijeme završetka u ms}; nezavršen se sam prenosi u naredne dane, završen se briše poslije 24 h.
    avansi: {id, radnik, iznos, broj, rata, uzet:'2026-12', od:'2026-12', izmjene:{'2027-01':iznos}}; otplata se uvijek računa iz mjeseci.
    Radnik koji je u dani[d] bio je na poslu; null znači da mu sati još nisu upisani. */
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg'), KEY = 'radni-sati';
@@ -34,7 +34,7 @@ const radnika = n => rijec(n, 'radnik', 'radnika', 'radnika');
 
 const prazno = () => ({ v: 2, radnici: [], mjeseci: {}, avansi: [], redovni: [], vozila: [], kvarovi: [], zadaci: [], valuta: 'KM', potpis: 'Kneževič', slika: '' });
 const ISO = /^\d{4}-\d\d-\d\d$/;
-const valid = d => d && (d.zadaci || []).every(z => z && /^\w+$/.test(z.id) && typeof z.tekst === 'string' && ISO.test(z.dan) && (!z.uradjeno || ISO.test(z.uradjeno))) && [...(d.vozila || []), ...(d.kvarovi || [])].every(x => x && /^\w+$/.test(x.id)) && (d.kvarovi || []).every(q => ISO.test(q.dan) && typeof q.opis === 'string' && (!q.popravljeno || ISO.test(q.popravljeno)))
+const valid = d => d && (d.zadaci || []).every(z => z && /^\w+$/.test(z.id) && typeof z.tekst === 'string' && ISO.test(z.dan) && (!z.uradjeno || ISO.test(z.uradjeno)) && (z.kad == null || Number.isFinite(z.kad))) && [...(d.vozila || []), ...(d.kvarovi || [])].every(x => x && /^\w+$/.test(x.id)) && (d.kvarovi || []).every(q => ISO.test(q.dan) && typeof q.opis === 'string' && (!q.popravljeno || ISO.test(q.popravljeno)))
   && (d.vozila || []).every(v => typeof v.naziv === 'string' && (!v.istek || ISO.test(v.istek))) && Array.isArray(d.radnici) && d.mjeseci && typeof d.mjeseci === 'object' && d.radnici.every(r => r && typeof r.id === 'string' && typeof r.ime === 'string')
   && Object.entries(d.mjeseci).every(([k, m]) => /^\d{4}-\d\d$/.test(k) && m && m.spisak && m.dani
     && Object.values(m.dnevnik || {}).every(x => typeof x === 'string') && Object.values(m.mjesta || {}).every(d => d && Object.values(d).every(x => typeof x === 'string')) && Object.values(m.korekcija || {}).every(x => typeof x === 'number')
@@ -301,15 +301,21 @@ function vGorivo() {
     ${dani.map(d => { const x = g.l.filter(y => y.dan === d); return `<div class="dt num"><b>${danNaziv(d)}</b><span>${fmt(x.reduce((s, y) => s + y.litara, 0))} l</span></div>
       ${x.map(y => `<div class="li"><button class="who num" data-a="gorivo" data-id="${y.id}" data-f="g${y.id}"><span class="g">${esc(radnik(y.radnik).ime)}</span><b>${fmt(y.litara)} l</b></button></div>`).join('')}`; }).join('')}`;
 }
+/* Zadaci završeni prije 24 h se brišu. Prije verzije 3.5 pamtio se samo dan, pa se računa od kraja tog dana. */
+const krajZadatka = z => { const [y, m, d] = z.uradjeno.split('-'); return z.kad ?? +new Date(y, m - 1, +d + 1); };
+function ocistiZadatke() {
+  if (losi || dlg.open) return;
+  const l = S.zadaci.filter(z => !z.uradjeno || Date.now() - krajZadatka(z) < 864e5); if (l.length === S.zadaci.length) return;
+  S.zadaci = l; save(); if (tab === 'todo' && !$('#novizad').t.value.trim()) render();
+}
 const otvoreni = () => S.zadaci.filter(z => !z.uradjeno);
 function vZadaci() {
-  const danas = iso(T.y, T.m, T.d), o = otvoreni(), g = S.zadaci.filter(z => z.uradjeno === danas), prije = S.zadaci.filter(z => z.uradjeno && z.uradjeno !== danas).sort((a, b) => a.uradjeno < b.uradjeno ? 1 : -1);
+  const danas = iso(T.y, T.m, T.d), o = otvoreni(), g = S.zadaci.filter(z => z.uradjeno).sort((a, b) => krajZadatka(b) - krajZadatka(a));
   const red = z => `<div class="rd zd${z.uradjeno ? ' gotov' : ' tu'}"><button class="who" role="checkbox" aria-checked="${!!z.uradjeno}" data-a="zavrsen" data-id="${z.id}" data-f="zz${z.id}"><span class="box"></span><span class="g"><s>${esc(z.tekst)}</s>${z.uradjeno ? z.uradjeno === danas ? '' : `<small>završeno ${dmy(z.uradjeno)}</small>` : z.dan < danas ? `<small>preneseno, od ${dmy(z.dan)}</small>` : ''}</span></button><button class="h ma" data-a="zadatak" data-id="${z.id}" data-f="zi${z.id}" aria-label="Izmijeni: ${esc(z.tekst)}">Izmijeni</button></div>`;
   return `<form class="sec" id="novizad" novalidate><label>Novi zadatak<span class="uz"><input name="t" maxlength="300" autocomplete="off" autocapitalize="sentences" placeholder="npr. naručiti armaturu" data-f="nz"><button class="pri">Dodaj</button></span></label></form>
     ${o.length ? `<h2 class="zn">Nezavršeno (${o.length})</h2><div class="rds">${o.map(red).join('')}</div>` : `<p class="m">${g.length ? 'Sve je završeno.' : 'Nema nezavršenih zadataka.'}</p>`}
-    ${g.length ? `<h2 class="ne">Završeno danas (${g.length})</h2><div class="rds">${g.map(red).join('')}</div>` : ''}
-    ${prije.length ? `<details><summary>Završeno ranije (${prije.length})</summary><div class="rds">${prije.map(red).join('')}</div></details>` : ''}
-    <p class="m zn2">Dodirni krug kad je zadatak završen. Nezavršeni se sami prenose u sljedeći dan.${N && N.reminders ? ' Podsjetnik stiže na svaki puni sat, od 8:00 do 17:00.' : ''}</p>`;
+    ${g.length ? `<h2 class="ne">Završeno (${g.length})</h2><div class="rds">${g.map(red).join('')}</div>` : ''}
+    <p class="m zn2">Dodirni krug kad je zadatak završen. Završeni se sami brišu poslije 24 sata, a nezavršeni prenose u sljedeći dan.${N && N.reminders ? ' Podsjetnik stiže na svaki puni sat, od 8:00 do 17:00.' : ''}</p>`;
 }
 /* Registracija: {tekst, hitno} */
 function registracija(v) {
@@ -908,7 +914,7 @@ const A = {
   idi(b) { cur.d = +b.dataset.v; tab = 'dan'; zatvori(); render(); scrollTo(0, 0); },
   zatvori,
   prenesi() { izmjena(() => { const p = S.mjeseci[prosli()].spisak, m = mjW(); m.preneseno = true; for (const id in p) if (!radnik(id).arhiva && !(id in m.spisak)) uMjesec(m, id, p[id]); }); toast(`Spisak je prebačen u ${MJ[cur.m].toLowerCase()}.`); },
-  zavrsen(b) { const z = S.zadaci.find(x => x.id === b.dataset.id); izmjena(() => { z.uradjeno = z.uradjeno ? '' : iso(T.y, T.m, T.d); }); zvuk(z.uradjeno ? 'da' : 'ne'); },
+  zavrsen(b) { const z = S.zadaci.find(x => x.id === b.dataset.id); izmjena(() => { z.uradjeno = z.uradjeno ? '' : iso(T.y, T.m, T.d); if (z.uradjeno) z.kad = Date.now(); else delete z.kad; }); zvuk(z.uradjeno ? 'da' : 'ne'); },
   zadatak(b) { formaZadatak(b.dataset.id); },
   brisizadatak(b) { zatvori(); saVracanjem('Zadatak je obrisan.', () => { S.zadaci = S.zadaci.filter(z => z.id !== b.dataset.id); }); },
   tu(b) {
@@ -1050,6 +1056,7 @@ for (const a of ['uredi', 'banka', 'avans', 'noviavans', 'rata', 'trosak', 'zad'
 let izvana = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { zakljucaj(); izvana = Date.now() - vani < 10000; vani = 0; return; }
+  ocistiZadatke();
   const bio = isT(), zad = $('#novizad'), obav = izObav; T = danas(); izObav = false;
   if ((dlg.open && dlg.querySelector('form,canvas')) || (zad && zad.t.value.trim())) return;
   if (obav && performance.now() - obav < 5000) return; // dodir na obavještenje je već otvorio svoju karticu
@@ -1058,10 +1065,10 @@ document.addEventListener('visibilitychange', () => {
 });
 /* Kad dođe vrijeme za kišni dan ili sate, otvoren ekran se sam promijeni */
 const kojeDoba = () => [nudiSate(), nudiKisu()].join();
-setInterval(() => { if (tab !== 'dan' || dlg.open || document.hidden) return; const x = kojeDoba(); if (x !== doba) render(); }, 20000);
+setInterval(() => { ocistiZadatke(); if (tab !== 'dan' || dlg.open || document.hidden) return; const x = kojeDoba(); if (x !== doba) render(); }, 20000);
 self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (tab !== 'dan') { tab = 'dan'; render(); return true; } return false; };
 const nacrt = S.nacrt; if (nacrt && /^\d{4}-\d\d$/.test(nacrt.k)) { cur = { y: +nacrt.k.slice(0, 4), m: nacrt.k.slice(5) - 1, d: 1 }; if (mk() === mk(T.y, T.m)) cur.d = T.d; tab = 'troskovi'; }
-render();
+ocistiZadatke(); render();
 if (tab === 'troskovi') formaTrosak(nacrt.t);
 /* Slike koje više ničemu ne pripadaju Android briše tek poslije 30 dana */
 if (N && N.cleanPhotos && !losi) N.cleanPhotos([...Object.values(S.mjeseci).flatMap(m => m.troskovi || []), nacrt ? nacrt.t : {}].map(t => t.slika).filter(Boolean).join(','));
