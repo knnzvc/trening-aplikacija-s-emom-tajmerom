@@ -120,6 +120,7 @@ function saVracanjem(txt, f) { const prije = JSON.stringify(S); f(); if (save())
 function izmjena(f) { $('#toast').hidden = true; f(); save(); render(); }
 
 function render() {
+  if (tab !== 'kes') kesVidi = false;
   const fokus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
   const poDanu = tab === 'dan', dt = new Date(cur.y, cur.m, cur.d);
   $('#top').className = poDanu ? 'zuto' : '';
@@ -340,7 +341,13 @@ function kes(k = mk()) {
   const plate = zb('isp'), plate2 = zb('isp2'), tr2 = r2(uDrugu(tr));
   return { o, plate, red, tr, uk: r2(plate + tr), plate2, tr2, uk2: r2(plate2 + tr2) };
 }
+/* Iznosi se vide tek poslije otiska ili šifre, dok se ne izađe iz kartice */
+let kesVidi = false;
+function vKesSkriven() {
+  return `<div class="sec"><div class="kes"><p>Ukupno keša za preuzeti</p><b aria-label="Iznos je sakriven">••••••</b></div><button class="pri veliko" data-a="prikazikes">PRIKAŽI</button><p class="m">Iznosi se prikažu poslije otiska prsta ili šifre. Kad izađeš iz kartice, ponovo se sakriju.</p></div>`;
+}
 function vKes() {
+  if (!kesVidi) return vKesSkriven();
   const x = kes(), dva = dvije(), KM = (a, b) => money(uEuru() ? b : a), E = (a, b) => money(uEuru() ? a : b), v1 = uEuru() ? 'KM' : esc(S.valuta);
   const red = (t, a, b, kl = '') => `<tr class="${kl}"><th scope="row">${t}</th><td>${KM(a, b)}</td>${dva ? `<td>${E(a, b)}</td>` : ''}</tr>`;
   const fali = x.o.reduce((s, r) => s + r.fali, 0), bez = x.o.filter(r => r.satnica == null && r.fiksno == null).length, minus = x.o.filter(r => r.ost < 0).length;
@@ -349,7 +356,7 @@ function vKes() {
       ${red('Plate u kešu', x.plate, x.plate2)}${red('Troškovi', x.tr, x.tr2)}${red('Ukupno', x.uk, x.uk2, 'jak')}</tbody></table>
     ${fali || bez ? `<p class="bad">Iznos za plate još nije potpun: ${[fali ? `na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} nisu upisani sati` : '', bez ? `bez satnice ${radnika(bez)}` : ''].filter(Boolean).join(', ')}.</p>` : ''}
     ${minus ? `<p class="m">Na banku je više od zarade: ${radnika(minus)}. Njihov minus ne umanjuje keš za ostale.</p>` : ''}
-    <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p></div>`;
+    <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button data-a="sakrijkes">Sakrij iznose</button></div>`;
 }
 function podsjetnici(st) {
   return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka</p>
@@ -644,12 +651,13 @@ self.otisak = ishod => {
   const p = poslijeOtiska; poslijeOtiska = null; if (!p) return;
   if (ishod === 'da') return p.gotovo();
   if (ishod === 'nema') return traziSifru(p.naslov, `${p.tekst} Otisak prsta na ovom telefonu nije dostupan, pa upiši šifru.`, p.dugme, p.gotovo);
+  if (ishod === 'sifra' || (ishod === 'zakljucano' && p.iliSifra)) return traziSifru(p.naslov, p.tekst, p.dugme, p.gotovo);
   if (ishod === 'zakljucano') toast('Previše pokušaja. Sačekaj malo, otključaj telefon otiskom ili PIN-om i pokušaj ponovo.');
 };
-/* Otisak prsta, a šifra samo ako ga telefon nema. p: {opis (u prozoru za otisak), naslov, tekst, dugme, gotovo} */
+/* Otisak prsta, a šifra samo ako ga telefon nema. p: {opis (u prozoru za otisak), naslov, tekst, dugme, iliSifra (nudi šifru i kad otisak postoji), gotovo} */
 function potvrdi(p) {
   poslijeOtiska = p;
-  if (N && N.fingerprint) drugaApp().fingerprint(p.opis); else self.otisak('nema');
+  if (N && N.fingerprint) drugaApp().fingerprint(p.opis, !!p.iliSifra); else self.otisak('nema');
 }
 const udjiUVise = gotovo => potvrdi({ opis: 'Otvaranje kartice s tri tačke', naslov: 'Zaštićena kartica', tekst: '', dugme: 'Otvori', gotovo });
 function obrisiTrosak(id) {
@@ -974,6 +982,8 @@ const A = {
   brisizad(b) { zatvori(); saVracanjem('Zaduženje je obrisano.', () => { const m = mjW(); m.zaduzenja = m.zaduzenja.filter(t => t.id !== b.dataset.id); }); },
   racun(b) { racun(b.dataset.id); },
   brisitrosak(b) { obrisiTrosak(b.dataset.id); },
+  prikazikes() { potvrdi({ opis: 'Prikaz iznosa u kartici Keš', naslov: 'Prikaži iznose', tekst: '', dugme: 'Prikaži', iliSifra: true, gotovo() { kesVidi = true; render(); } }); },
+  sakrijkes() { kesVidi = false; render(); },
   brisisvetroskove: obrisiSveTroskove,
   svi() { izmjena(() => { const m = mjW(); for (const id in m.spisak) if (!(id in (m.dani[cur.d] || {}))) naPosao(m, cur.d, id); }); zvuk('da'); },
   novi() { formaRadnik(); },
