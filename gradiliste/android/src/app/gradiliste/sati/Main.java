@@ -124,6 +124,15 @@ public class Main extends Activity {
             export(name, "application/zip");
         }
 
+        /** Ishod stiže u otisak() u app.js. */
+        @JavascriptInterface public void fingerprint(final String tekst) {
+            if (Build.VERSION.SDK_INT < 28) { js("otisak('nema')"); return; }
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { Otisak.trazi(Main.this, tekst, new Otisak.Javi() { @Override public void ishod(String s) { js("otisak(" + JSONObject.quote(s) + ")"); } }); }
+                catch (RuntimeException e) { js("otisak('nema')"); }
+            } });
+        }
+
         @JavascriptInterface public String autoState() { return AutoKopija.stanje(Main.this); }
         @JavascriptInterface public void autoNow() { autoKopija(true); }
         @JavascriptInterface public void autoOff() { AutoKopija.iskljuci(Main.this, null); }

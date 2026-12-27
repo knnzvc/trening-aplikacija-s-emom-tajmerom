@@ -206,7 +206,7 @@ function vTroskovi() {
     <div class="row"><button class="pri" data-a="novitrosak">Dodaj trošak</button><button data-a="novozad">Zaduži novac</button></div>${dani.length ? '<button data-a="excel">Preuzmi Excel tabelu</button>' : `<p class="m">Za ${MJ[cur.m].toLowerCase()} još nema troškova. „Zaduži novac“ je za keš koji dobiješ na ruke; od njega se troškovi odbijaju. Uz svaki trošak možeš uslikati račun.</p>`}</div>
     ${dani.map(d => { const x = l.filter(t => t.dan === d); return `<div class="dt num"><b>${d}. ${MJ[cur.m].toLowerCase()}, ${DAN[new Date(cur.y, cur.m, d).getDay()]}</b>${x.length ? `<span>${money(zbirT(x))} ${V}</span>` : ''}</div>
       ${z.filter(t => t.dan === d).map(t => `<div class="li"><button class="who num" data-a="zad" data-id="${t.id}" data-f="z${t.id}"><span class="g">Zaduženo${t.opis ? `<small>${esc(t.opis)}</small>` : ''}</span><b>+${money(t.iznos)} ${V}</b></button></div>`).join('')}
-      ${x.map(t => `<div class="li duo"><button class="who num" data-a="trosak" data-id="${t.id}" data-f="t${t.id}"><span class="g">${esc(t.opis || 'Bez opisa')}</span><b>${money(t.iznos)} ${V}</b></button>${t.slika ? `<button class="sl" data-a="racun" data-id="${t.id}" aria-label="Pogledaj račun: ${esc(t.opis || 'Bez opisa')}"><img src="racun/${t.slika}.jpg" alt="" loading="lazy"></button>` : ''}</div>`).join('')}`; }).join('')}`;
+      ${x.map(t => `<div class="li duo"><button class="who num" data-a="trosak" data-id="${t.id}" data-f="t${t.id}"><span class="g">${esc(t.opis || 'Bez opisa')}</span><b>${money(t.iznos)} ${V}</b></button>${t.slika ? `<button class="sl" data-a="racun" data-id="${t.id}" aria-label="Pogledaj račun: ${esc(t.opis || 'Bez opisa')}"><img src="racun/${t.slika}.jpg" alt="" loading="lazy"></button>` : ''}</div>`).join('')}`; }).join('')}${l.length ? '<div class="sec sve"><button data-a="brisisvetroskove">Obriši sve troškove</button></div>' : ''}`;
 }
 function vSpisak() {
   const m = mj(), sp = S.radnici.filter(r => !r.arhiva || r.id in m.spisak).sort(poImenu), n = Object.keys(m.spisak).length;
@@ -378,7 +378,7 @@ self.autoGotovo = odmah => {
   const a = JSON.parse(N.autoState()); toast(a.greska ? 'Kopija nije uspjela. Pogledaj šta treba u kartici •••.' : a.drive ? 'Kopija je predata Google Driveu.' : 'Kopija je sačuvana.');
 };
 self.autoOdbijeno = () => otvori('<div class="f"><h2>Ovdje ne može automatski</h2><p>Izabrano mjesto ne dozvoljava aplikaciji da sama mijenja fajl. Izaberi Google Drive. Ako ni s njim ne radi, koristi dugme „Sačuvaj kopiju“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
-self.otvoriKopiju = () => { if (dlg.open) return; izObavjestenja('vise'); const e = $('#auto'); if (e) e.scrollIntoView(); };
+self.otvoriKopiju = () => { if (dlg.open) return; izObavjestenja('dan'); udjiUVise(() => { tab = 'vise'; render(); const e = $('#auto'); if (e) e.scrollIntoView(); }); };
 function vVise() {
   return `<div class="sec"><h2>Potpis</h2><p class="m">Potpis stoji na dnu svakog ekrana.</p><label>Ime u potpisu<input id="potpis" maxlength="40" value="${esc(S.potpis)}" autocomplete="off"></label>
     <div class="row"><button data-a="crtaj">${S.slika ? 'Potpiši se ponovo' : 'Potpiši se prstom'}</button>${S.slika ? '<button data-a="bezslike">Ukloni crtani potpis</button>' : ''}</div></div>
@@ -630,6 +630,36 @@ function formaZad(t) {
 }
 /* Skica se čuva prije otvaranja kamere, jer Android tada zna ugasiti aplikaciju */
 let forma = null;
+/* Šifra se ugrađuje pri pravljenju APK-a (sifra.js), nije u repozitoriju */
+function traziSifru(naslov, tekst, dugme, gotovo) {
+  otvori(`<form novalidate><div><h2>${naslov}</h2><p class="num">${tekst}</p></div><label>Šifra<input name="s" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><p class="bad" role="alert"></p>
+    <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">${dugme}</button></div></form>`, f => {
+    if (!self.SIFRA || f.s.value.trim() !== self.SIFRA) { f.s.value = ''; f.s.focus(); return greska('Šifra nije tačna.'); }
+    zatvori(); gotovo();
+  });
+  dlg.querySelector('input').focus();
+}
+let poslijeOtiska = null;
+self.otisak = ishod => {
+  const p = poslijeOtiska; poslijeOtiska = null; if (!p) return;
+  if (ishod === 'da') return p.gotovo();
+  if (ishod === 'nema') return traziSifru(p.naslov, `${p.tekst} Otisak prsta na ovom telefonu nije dostupan, pa upiši šifru.`, p.dugme, p.gotovo);
+  if (ishod === 'zakljucano') toast('Previše pokušaja. Sačekaj malo, otključaj telefon otiskom ili PIN-om i pokušaj ponovo.');
+};
+/* Otisak prsta, a šifra samo ako ga telefon nema. p: {opis (u prozoru za otisak), naslov, tekst, dugme, gotovo} */
+function potvrdi(p) {
+  poslijeOtiska = p;
+  if (N && N.fingerprint) drugaApp().fingerprint(p.opis); else self.otisak('nema');
+}
+const udjiUVise = gotovo => potvrdi({ opis: 'Otvaranje kartice s tri tačke', naslov: 'Zaštićena kartica', tekst: '', dugme: 'Otvori', gotovo });
+function obrisiTrosak(id) {
+  const k = mk(), t = troskovi(k).find(x => x.id === id), tekst = `${t.opis || 'Bez opisa'}, ${money(t.iznos)} ${S.valuta}`;
+  potvrdi({ opis: `Brisanje troška: ${tekst}`, naslov: 'Obrisati trošak?', tekst: `${esc(tekst)}.`, dugme: 'Obriši', gotovo() { zatvori(); saVracanjem('Trošak je obrisan.', () => { const m = mjW(k); m.troskovi = m.troskovi.filter(x => x.id !== id); }); } });
+}
+function obrisiSveTroskove() {
+  const k = mk(), l = troskovi(k); if (!l.length) return;
+  traziSifru('Obrisati sve troškove?', `<b>${naziv(k)}.</b>: ${rijec(l.length, 'trošak', 'troška', 'troškova')}, ${money(zbirT(l))} ${esc(S.valuta)}. Zaduženi novac i drugi mjeseci ostaju.`, 'Obriši sve', () => saVracanjem(`Obrisani su svi troškovi za ${MJ[k.slice(5) - 1].toLowerCase()}.`, () => { mjW(k).troskovi = []; }));
+}
 function formaTrosak(t) {
   const novi = !t.id, V = esc(S.valuta);
   otvori(`<form novalidate><h2>${novi ? 'Novi trošak' : 'Izmijeni trošak'}</h2>
@@ -841,7 +871,10 @@ function zvuk(koji) {
 
 /* ---- Radnje ---- */
 const A = {
-  tab(b) { tab = b.dataset.v; render(); scrollTo(0, 0); },
+  tab(b) {
+    const v = b.dataset.v, idi = () => { tab = v; render(); scrollTo(0, 0); };
+    if (v === 'vise' && tab !== 'vise') udjiUVise(idi); else idi();
+  },
   pomak(b) {
     const v = +b.dataset.v, x = tab === 'dan' ? new Date(cur.y, cur.m, cur.d + v) : new Date(cur.y, cur.m + v, 1);
     cur = { y: x.getFullYear(), m: x.getMonth(), d: x.getDate() };
@@ -940,7 +973,8 @@ const A = {
   zad(b) { formaZad(zaduzenja().find(t => t.id === b.dataset.id)); },
   brisizad(b) { zatvori(); saVracanjem('Zaduženje je obrisano.', () => { const m = mjW(); m.zaduzenja = m.zaduzenja.filter(t => t.id !== b.dataset.id); }); },
   racun(b) { racun(b.dataset.id); },
-  brisitrosak(b) { zatvori(); saVracanjem('Trošak je obrisan.', () => { const m = mjW(); m.troskovi = m.troskovi.filter(t => t.id !== b.dataset.id); }); },
+  brisitrosak(b) { obrisiTrosak(b.dataset.id); },
+  brisisvetroskove: obrisiSveTroskove,
   svi() { izmjena(() => { const m = mjW(); for (const id in m.spisak) if (!(id in (m.dani[cur.d] || {}))) naPosao(m, cur.d, id); }); zvuk('da'); },
   novi() { formaRadnik(); },
   uredi(b) { formaRadnik(b.dataset.id); },
