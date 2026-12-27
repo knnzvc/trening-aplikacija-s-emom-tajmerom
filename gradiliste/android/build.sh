@@ -2,11 +2,13 @@
 # Pravi potpisan APK. Treba: aapt, zipalign, apksigner, dalvik-exchange (Ubuntu paketi), JDK, npm.
 # ANDROID_JAR = android.jar (API 34), KEYSTORE = ključ za potpis (ne ide u repozitorij), KEYPASS = lozinka
 # SIFRA = šifra za brisanje svih troškova, samo cifre (ne ide u repozitorij)
+# AUTOR = red ispod potpisa na dnu ekrana, npr. ime i telefon; može i bez njega (ne ide u repozitorij)
 set -euo pipefail
 cd "$(dirname "$0")"; : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}" "${SIFRA:?}"
 B=build; rm -rf "$B"; mkdir -p "$B"/{cls,assets/fonts,npm}
 cp ../index.html ../app.js ../xlsx.js ../pdf.js "$B/assets/"
 [[ $SIFRA =~ ^[0-9]+$ ]]; echo "self.SIFRA='$SIFRA';" > "$B/assets/sifra.js"
+printf '%s' "${AUTOR:-}" | python3 -c 'import json,sys; print("self.AUTOR=" + json.dumps(sys.stdin.read()) + ";")' >> "$B/assets/sifra.js"
 font(){ # paket, naziv, debljine
   mkdir "$B/npm/$1"; (cd "$B/npm/$1" && npm pack --silent "@fontsource/$1@$4" >/dev/null && tar xzf ./*.tgz)
   for w in $3; do for s in latin-ext latin; do

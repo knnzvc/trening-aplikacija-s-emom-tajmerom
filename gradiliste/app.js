@@ -131,7 +131,7 @@ function render() {
   $('#nav').innerHTML = [['dan', 'RADE DANAS'], ['todo', `TO DO${otvoreni().length ? ` (${otvoreni().length})` : ''}`], ['spisak', 'Radnici'], ['dnevnik', 'Dnevnik'], ['gorivo', 'Gorivo'], ['vozila', 'Vozila'], ['kvarovi', 'Kvarovi'], ['troskovi', 'Troškovi'], ['mjesec', 'Mjesec'], ['kes', 'Keš'], ['vise', '•••']]
     .map(([k, t]) => `<button data-a="tab" data-v="${k}" data-f="t${k}" class="${{ dan: 'dn', vise: 'vs' }[k] || ''}${tab === k ? ' on' : ''}"${tab === k ? ' aria-current="page"' : ''}${k === 'vise' ? ' aria-label="Više"' : ''}>${t}</button>`).join('');
   app.innerHTML = { dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: vTroskovi, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, vise: vVise }[tab]() +
-    `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}</div>`;
+    `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}${self.AUTOR ? `<small class="autor">${esc(self.AUTOR)}</small>` : ''}</div>`;
   if (fokus) { const e = document.querySelector(`[data-f="${CSS.escape(fokus)}"]`); if (e) e.focus({ preventScroll: true }); }
 }
 
@@ -651,7 +651,7 @@ function formaZad(t) {
 }
 /* Skica se čuva prije otvaranja kamere, jer Android tada zna ugasiti aplikaciju */
 let forma = null;
-/* Šifra se ugrađuje pri pravljenju APK-a (sifra.js), nije u repozitoriju */
+/* Šifra i AUTOR (red ispod potpisa) se ugrađuju pri pravljenju APK-a (sifra.js), nisu u repozitoriju */
 function traziSifru(naslov, tekst, dugme, gotovo) {
   otvori(`<form novalidate><div><h2>${naslov}</h2><p class="num">${tekst}</p></div><label>Šifra<input name="s" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><p class="bad" role="alert"></p>
     <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">${dugme}</button></div></form>`, f => {
