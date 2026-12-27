@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="bs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kneževič</title>
-<meta name="claude:search" content="Aplikacija za trening s girjama i u parku: pet treninga sedmično, superset blokovi, pauze, minutni krugovi (EMOM) i mjerenje držanja. Korisnik bilježi težine, ponavljanja i sekunde, prati napredak, testove, vagu i struk. Svaki trening ima svoju boju: crvenu, plavu, zelenu, narandžastu ili ljubičastu. Workout tracker, kettlebell log, interval timer.">
+<meta name="claude:search" content="Aplikacija za trening s girjama i u parku: pet treninga sedmično, superset blokovi, pauze, minutni krugovi (EMOM) i mjerenje držanja. Korisnik označi girje koje ima pri ruci i dobije prilagođene vježbe, bilježi težine, ponavljanja i sekunde, prati napredak, testove, vagu i struk. Svaki trening ima svoju boju: crvenu, plavu, zelenu, narandžastu ili ljubičastu. Workout tracker, kettlebell log, interval timer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#12161e);--ink:light-dark(#161c28,#eef1f6);--mut:light-dark(#5a6272,#a3acbd);--line:light-dark(#dfe2e8,#2d3442);--soft:light-dark(#f1f2f5,#1d232f);--navy:#171e2d;
@@ -73,6 +73,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 .ttl{flex-wrap:wrap}.ttl .days{flex:1 0 100%;padding:0}.ttl .days button{font-size:14px;place-items:center}
 .dd{width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:8px}.dd::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none;margin-top:-4px}
 #sheet{position:fixed;inset:0;z-index:15;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sheet>div{background:var(--bg);width:100%;max-width:560px;max-height:80%;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px;display:grid;gap:12px}.op{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.op .on{background:var(--c);color:#fff}
+.bl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}.bl button{min-width:52px;min-height:52px;border-radius:50%;padding:4px;background:var(--bg);color:var(--mut);border:2px dashed var(--mut);font-size:18px}.bl .on{background:var(--c);color:#fff;border:2px solid var(--c)}.blk .lnk{padding-left:0;margin-right:10px}
 .vod{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 32px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>

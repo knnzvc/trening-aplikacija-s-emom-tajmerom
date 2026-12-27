@@ -76,3 +76,36 @@ const VODIC=[
 ['Kreatin','Jedna kesica (3–5 g) dnevno. Zadržava 1–2 kg vode u mišićima, zato uz vagu mjeri i struk.'],
 ['Mjerenje','Ponedjeljkom ujutro, prije jela: vaga i struk u visini pupka.'],
 ['San','7–8 sati. Manjak sna diže glad i usporava oporavak.']];
+
+/* ---------- prilagođavanje girjama koje su trenutno pri ruci ----------
+   pair: 'eq' = dvije iste, 'any' = dvije slične; heavy: smije najviše 15 % teže od plana; max: gornja granica u kg;
+   two = bolja zamjena s dvije girje, one = zamjena s jednom, bw = bez girje; fix = broj ponavljanja se ne mijenja */
+const GIRJE=[8,14,18,18,28,32];
+const BOK={n:'Bočni plank',u:'s',lo:20,hi:30,side:'po strani',seq2:1,kg:'',cue:'Lakat ispod ramena, tijelo u ravnoj liniji, kukovi visoko.'};
+const STISAK={n:'Stisak peškira',u:'s',lo:20,hi:30,kg:'',cue:'Smotaj peškir i stiskaj ga objema rukama što jače možeš.'};
+const RUKSAK={n:'Veslanje ruksakom',lo:12,hi:15,side:'po ruci',kg:'',cue:'Napuni ruksak knjigama ili flašama vode. Leđa ravna, lakat vuci ka kuku, zadrži 1 s.'};
+const SPORO={n:'Sklekovi sa sporim spuštanjem',fail:1,lo:8,hi:15,kg:'',cue:'Spuštanje 3 s, tijelo ravno, laktovi oko 45°.'};
+const ZAM={
+'Floor press jednom rukom':{heavy:1,two:{n:'Floor press s dvije girje',kg:'2 × 18',lo:12,hi:15,cue:'Spuštanje 3 s, nadlaktice kratko stanu na pod.'},bw:SPORO},
+'Floor press s dvije girje':{pair:'eq',one:{n:'Floor press jednom rukom',kg:'28',lo:6,hi:8,side:'po ruci',cue:'Lakat oko 45° od tijela, spuštanje 3 s, bez odbijanja.'},bw:SPORO},
+'Veslanje jednom rukom':{heavy:1,bw:RUKSAK},
+'Veslanje u pretklonu s dvije girje':{pair:'eq',one:{n:'Veslanje jednom rukom',kg:'28',lo:8,hi:10,side:'po ruci',cue:'Leđa ravna, lakat vuci ka kuku, zadrži 1 s.'},bw:RUKSAK},
+'Veslanje s laktom u stranu':{bw:{n:'Y-T-W na stomaku',lo:18,hi:18,tgt:'6 + 6 + 6',kg:'',cue:'Lezi na stomak, palčevi gore. Podigni ruke u Y, pa T, pa W, svaki put zadrži 1 s.'}},
+'Sklekovi na ručkama girji, noge na stolici':{handles:1,bw:{n:'Sklekovi, noge na stolici',fail:1,lo:10,hi:15,kg:'',cue:'Dlanovi na podu, spuštanje 3 s, tijelo ravno.'}},
+'Stisak-potisak s poda':{max:28,bw:{n:'Uski sklekovi',fail:1,lo:8,hi:12,kg:'',cue:'Dlanovi ispod prsa, laktovi uz tijelo, spuštanje 3 s.'}},
+'Strict press jednom rukom':{bw:{n:'Pike sklekovi',lo:6,hi:10,kg:'',cue:'Kukovi visoko, tijelo u obliku slova V, tjemenom prema podu između šaka.'}},
+'Ekstenzija vrata s harnessom':{fix:1,bw:{n:'Vrat izometrija',u:'s',lo:10,hi:10,tgt:'10 s u 4 smjera',seq:['Naprijed','Nazad','Lijevo','Desno'],kg:'',cue:'Dlanom pritisni glavu naprijed, nazad, lijevo i desno. Glava se ne miče, oko 70 % snage.'}},
+'Swing dvoručni':{heavy:1,bw:{n:'Most za gluteus',lo:15,hi:15,kg:'',cue:'Na leđima, stopala na podu. Podigni kukove i gore jako stisni gluteus 1 s.'}},
+'Bugarski čučanj':{bw:{n:'Bugarski čučanj',lo:10,hi:15,side:'po nozi',kg:'',cue:'Zadnja noga na stolici. Spuštanje 3 s, pauza 1 s dolje, koljeno prati prste.'}},
+'Rumunsko mrtvo dizanje':{pair:'any',one:{n:'Rumunsko mrtvo dizanje',kg:'32',lo:12,hi:15,cue:'Jedna girja u obje ruke. Kukovi nazad, leđa ravna, spuštanje 3 s.'},bw:{n:'Rumunsko mrtvo na jednoj nozi',lo:8,hi:12,side:'po nozi',kg:'',cue:'Kuk nazad, leđa ravna, spuštanje 3 s. Drži se za zid ako gubiš ravnotežu.'}},
+'Goblet čučanj':{heavy:1,bw:{n:'Čučanj sa sporim spuštanjem',lo:15,hi:20,kg:'',cue:'Spuštanje 3 s, pauza 1 s dolje, prsa gore.'}},
+'Farmerski hod':{pair:'any',one:{n:'Nošenje u jednoj ruci',u:'s',lo:30,hi:40,side:'po strani',seq2:1,kg:'32',cue:'Hodaj uspravno, ne naginji se ni prema girji ni od nje.'},bw:STISAK},
+'Držanje girji u mjestu':{pair:'any',one:{n:'Držanje girje jednom rukom',u:'s',lo:30,hi:45,side:'po strani',seq2:1,kg:'32',cue:'Stoj uspravno, ramena ravno, stisni ručku.'},bw:STISAK},
+'Držanje girje na peškiru':{heavy:1,bw:STISAK},
+'Nošenje u jednoj ruci':{heavy:1,bw:BOK},
+'Držanje girje jednom rukom':{heavy:1,bw:STISAK},
+'Dead bug s girjom':{bw:{n:'Dead bug',lo:8,hi:10,side:'po strani',kg:'',cue:'Donja leđa na podu. Polako opruži suprotnu ruku i nogu i vrati.'}},
+'Tursko ustajanje':{fix:1,bw:BOK},
+'Kompleks: 2 clean + 1 press + 3 prednja čučnja':{pair:'eq',fix:1,one:{n:'Kompleks jednom rukom: 2 clean + 1 press + 3 čučnja',kg:'18',lo:1,hi:1,tgt:'1 krug svake minute',cue:'Jedna girja, svake minute promijeni ruku.'},bw:{n:'8 čučnjeva + 6 sklekova',lo:1,hi:1,tgt:'1 krug svake minute',kg:'',cue:'Ravnomjeran tempo, čista forma.'}},
+'Kompleks jednom rukom: 2 clean + 1 press + 3 čučnja':{fix:1,bw:{n:'8 čučnjeva + 6 sklekova',lo:1,hi:1,tgt:'1 krug svake minute',kg:'',cue:'Ravnomjeran tempo, čista forma.'}},
+'Snatch':{bw:{n:'Planinar',lo:12,hi:12,side:'po nozi',kg:'',cue:'Položaj skleka, naizmjenično privlači koljena prema prsima.'}}};
