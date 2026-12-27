@@ -1,12 +1,12 @@
 'use strict';
 /* Podaci: radnici = baza; mjeseci['2026-12'] = {spisak:{id:satnica|null}, dani:{'27':{id:sati|null}}, banka:{id:iznos}, fiksno:{id:plata},
      troskovi:[{id, dan, opis, iznos, slika}], zaduzenja:[{id, dan, opis, iznos}],
-     obroci:{'27':{ljudi, uk, posni, javljeno}}, dnevnik:{'27':tekst}, gorivo:[{id, dan, radnik, litara}]}; slika je ime fajla racuni/<slika>.jpg na telefonu
+     obroci:{'27':{ljudi, uk, posni, javljeno}}, vecere:{isto kao obroci}, dnevnik:{'27':tekst}, gorivo:[{id, dan, radnik, litara}]}; slika je ime fajla racuni/<slika>.jpg na telefonu
    Radnik na fiksnoj plati ima fiksno i bankaF u bazi; u mjesecu mu je plata u fiksno, a sati ne utiču na zaradu.
    Blagajna = sva zaduženja - svi troškovi do kraja mjeseca; nema veze sa satima i zaradama.
    redovni: [{od:'2026-12', iznos}] = stalni iznos koji se u kartici Keš dodaje na plate, važi od tog mjeseca dok se ne upiše novi iznos.
    vozila: {id, naziv, vrsta:'masina'|'auto', reg (registruje se), tablica, istek:'2027-03-15'}; radnik ima vozilo (id) i mjesto (tekst), nezavisno jedno od drugog.
-   mjesta: spisak radnih mjesta (tekstovi) koji se nude radnicima; uređuje se u kartici •••.
+   mjesta i gradovi: spisak radnih mjesta i mjesta odakle su radnici (tekstovi); uređuju se u kartici •••. Radnik ima i odakle (tekst) i spava:true ako noći na gradilištu.
    kvarovi: {id, vozilo, dan:'2026-12-27', opis, popravljeno:'' ili datum}; otvoren kvar se vidi i u narednim mjesecima.
    mjesta:{'27':{id:kod}} u mjesecu = gdje je radnik bio tog dana; kod je 'v:<id vozila>', 't:<tekst>' ili ''. Upisuje se kad se označi na poslu.
    korekcija:{id:±sati} u mjesecu = razlika koja se dodaje na zbir sati po danima.
@@ -33,16 +33,16 @@ const broj = s => {
 const rijec = (n, jedan, dva, pet) => { const a = n % 10, b = n % 100; return n + ' ' + (a === 1 && b !== 11 ? jedan : a > 1 && a < 5 && (b < 12 || b > 14) ? dva : pet); };
 const radnika = n => rijec(n, 'radnik', 'radnika', 'radnika');
 
-const prazno = () => ({ v: 2, radnici: [], mjeseci: {}, avansi: [], redovni: [], vozila: [], kvarovi: [], zadaci: [], mjesta: [], valuta: 'KM', potpis: 'Kneževič', slika: '' });
+const prazno = () => ({ v: 2, radnici: [], mjeseci: {}, avansi: [], redovni: [], vozila: [], kvarovi: [], zadaci: [], mjesta: [], gradovi: [], valuta: 'KM', potpis: 'Kneževič', slika: '' });
 const ISO = /^\d{4}-\d\d-\d\d$/;
-const valid = d => d && (d.mjesta == null || (Array.isArray(d.mjesta) && d.mjesta.every(x => typeof x === 'string'))) && (d.zadaci || []).every(z => z && /^\w+$/.test(z.id) && typeof z.tekst === 'string' && ISO.test(z.dan) && (!z.uradjeno || ISO.test(z.uradjeno)) && (z.kad == null || Number.isFinite(z.kad))) && [...(d.vozila || []), ...(d.kvarovi || [])].every(x => x && /^\w+$/.test(x.id)) && (d.kvarovi || []).every(q => ISO.test(q.dan) && typeof q.opis === 'string' && (!q.popravljeno || ISO.test(q.popravljeno)))
+const valid = d => d && [d.mjesta, d.gradovi].every(l => l == null || (Array.isArray(l) && l.every(x => typeof x === 'string'))) && (d.zadaci || []).every(z => z && /^\w+$/.test(z.id) && typeof z.tekst === 'string' && ISO.test(z.dan) && (!z.uradjeno || ISO.test(z.uradjeno)) && (z.kad == null || Number.isFinite(z.kad))) && [...(d.vozila || []), ...(d.kvarovi || [])].every(x => x && /^\w+$/.test(x.id)) && (d.kvarovi || []).every(q => ISO.test(q.dan) && typeof q.opis === 'string' && (!q.popravljeno || ISO.test(q.popravljeno)))
   && (d.vozila || []).every(v => typeof v.naziv === 'string' && (!v.istek || ISO.test(v.istek))) && Array.isArray(d.radnici) && d.mjeseci && typeof d.mjeseci === 'object' && d.radnici.every(r => r && typeof r.id === 'string' && typeof r.ime === 'string')
   && Object.entries(d.mjeseci).every(([k, m]) => /^\d{4}-\d\d$/.test(k) && m && m.spisak && m.dani
     && Object.values(m.dnevnik || {}).every(x => typeof x === 'string') && Object.values(m.mjesta || {}).every(d => d && Object.values(d).every(x => typeof x === 'string')) && Object.values(m.korekcija || {}).every(x => typeof x === 'number')
     && Array.isArray(m.gorivo || []) && (m.gorivo || []).every(g => g && /^\w+$/.test(g.id) && typeof g.radnik === 'string' && typeof g.litara === 'number' && g.dan > 0)
     && [m.troskovi || [], m.zaduzenja || []].every(l => Array.isArray(l) && l.every(t => t && /^\w+$/.test(t.id) && typeof t.iznos === 'number' && t.dan > 0 && /^\w*$/.test(t.slika || ''))));
 /* Verzija 1 je imala € kao početnu valutu; satnice su u KM */
-const ucitaj = d => { const x = Object.assign(prazno(), d); if (x.v < 2) { x.v = 2; x.valuta = 'KM'; } if (!Array.isArray(x.avansi)) x.avansi = []; for (const p of ['redovni', 'vozila', 'kvarovi', 'zadaci']) if (!Array.isArray(x[p])) x[p] = []; if (!Array.isArray(d.mjesta)) x.mjesta = [...new Set((Array.isArray(x.radnici) ? x.radnici : []).map(r => r && r.mjesto).filter(Boolean))]; return x; };
+const ucitaj = d => { const x = Object.assign(prazno(), d); if (x.v < 2) { x.v = 2; x.valuta = 'KM'; } if (!Array.isArray(x.avansi)) x.avansi = []; for (const p of ['redovni', 'vozila', 'kvarovi', 'zadaci', 'gradovi']) if (!Array.isArray(x[p])) x[p] = []; if (!Array.isArray(d.mjesta)) x.mjesta = [...new Set((Array.isArray(x.radnici) ? x.radnici : []).map(r => r && r.mjesto).filter(Boolean))]; return x; };
 const N = self.Native;
 /* Poziv koji otvara drugu aplikaciju; povratak iz nje nije novo otvaranje */
 let vani = 0; const drugaApp = () => { vani = Date.now(); return N; };
@@ -89,19 +89,24 @@ function upisiMjesto(m, d, id, x = kod(radnik(id))) { m.mjesta = m.mjesta || {};
 function naPosao(m, d, id) { (m.dani[d] = m.dani[d] || {})[id] = (m.kisa || {})[d] ? 1 : null; upisiMjesto(m, d, id); }
 function saPosla(m, d, id) { delete m.dani[d][id]; if (m.mjesta && m.mjesta[d]) delete m.mjesta[d][id]; }
 /* Promjena stalnog mjesta važi i za današnji dan, ako je radnik danas na poslu */
-const mjesta = () => [...S.mjesta].sort((a, b) => a.localeCompare(b, 'hr'));
-const uSpisku = t => S.mjesta.find(x => x.toLowerCase() === t.toLowerCase());
-function novoMjesto(t) { const ima = uSpisku(t); if (!ima) S.mjesta.push(t); return ima || t; }
-/* p: {v} i/ili {t}; prazan tekst briše */
+const SPISKOVI = {
+  mjesta: { polje: 'mjesto', naslov: 'Radna mjesta', novo: 'Novo radno mjesto', npr: 'npr. zidar', izmijeni: 'Izmijeni radno mjesto', bez: 'Bez radnog mjesta', opis: 'Upiši ih ovdje, pa ih u kartici Radnici izaberi pored imena. Mašina se bira posebno, ispod radnog mjesta.' },
+  gradovi: { polje: 'odakle', naslov: 'Odakle su radnici', novo: 'Novo mjesto', npr: 'npr. Doboj', izmijeni: 'Izmijeni mjesto', bez: 'Bez upisanog mjesta', opis: 'Upiši gradove i mjesta, pa ih u kartici Radnici izaberi pod „Odakle su i ko spava“.' }
+};
+const mjesta = (sp = 'mjesta') => [...S[sp]].sort((a, b) => a.localeCompare(b, 'hr'));
+const uSpisku = (t, sp = 'mjesta') => S[sp].find(x => x.toLowerCase() === t.toLowerCase());
+function novoMjesto(t, sp = 'mjesta') { const ima = uSpisku(t, sp); if (!ima) S[sp].push(t); return ima || t; }
+/* p: {v}, {t} i/ili {o} (odakle); prazan tekst briše */
 function dodijeli(id, p) {
   const r = radnik(id);
   if ('v' in p) { if (p.v) r.vozilo = p.v; else delete r.vozilo; }
+  if ('o' in p) { if (p.o) r.odakle = p.o; else delete r.odakle; }
   if ('t' in p) { if (p.t) r.mjesto = p.t; else delete r.mjesto; }
   mjestoDanas(id);
 }
 const opcija = (x, k, t) => `<option value="${esc(k)}"${k === x ? ' selected' : ''}>${esc(t)}</option>`;
-function opcijeMjesta(t, prazna) {
-  const m = mjesta(); if (t && !m.includes(t)) m.unshift(t);
+function opcijeMjesta(t, prazna, sp = 'mjesta') {
+  const m = mjesta(sp); if (t && !m.includes(t)) m.unshift(t);
   return opcija(t || '', '', prazna) + (m.map(x => opcija(t, x, x)).join('') || '<option disabled>Upiši ih u kartici •••</option>');
 }
 function opcijeMasina(v, prazna) {
@@ -196,28 +201,34 @@ function vDan() {
     ${sati && tu.length ? '' : `<button data-a="svi"${van.length ? '' : ' disabled'}>${van.length ? 'Označi sve' : 'Svi su označeni'}</button>`}
     ${isT() ? '' : '<button data-a="danas">Idi na danas</button>'}</div>
     ${sati && tu.length ? `<div class="rds">${tu.map(red).join('')}</div>${van.length ? `<h2 class="ne">Nisu na poslu</h2><div class="rds">${van.map(red).join('')}</div>` : ''}` : `<div class="rds">${sp.map(red).join('')}</div>`}
-    ${(o => o ? `<div class="sec">${o}</div>` : '')(dugmeObroci())}${danT()}`;
+    ${(o => o ? `<div class="sec">${o}</div>` : '')((naVeceri(cur.d).length ? `<p class="num">Na večeri i spavanju: <b>${naVeceri(cur.d).length}</b></p>` : '') + dugmeObroci() + dugmeObroci('vecere'))}${danT()}`;
 }
 /* Obroci: po jedan za svakog na poslu i 1 više (do 10 ljudi) ili 2 više. Isto pravilo ima Podsjetnik.java. */
 const dodatak = n => n ? n > 10 ? 2 : 1 : 0;
-function obrok(dan, k = mk()) {
-  const ljudi = Object.keys(mj(k).dani[dan] || {}).length, z = (mj(k).obroci || {})[dan];
-  return { ljudi, z, posni: z ? z.posni : 0, uk: z ? Math.max(0, z.uk + ljudi - z.ljudi) : ljudi + dodatak(ljudi), svjez: !!z && z.ljudi === ljudi };
+/* Večera: samo oni koji spavaju na gradilištu i taj dan rade, bez dodatka */
+const naVeceri = (dan, k = mk()) => Object.keys(mj(k).dani[dan] || {}).filter(id => radnik(id).spava);
+function obrok(dan, k = mk(), vr = 'obroci') {
+  const vec = vr === 'vecere', ljudi = vec ? naVeceri(dan, k).length : Object.keys(mj(k).dani[dan] || {}).length, z = (mj(k)[vr] || {})[dan];
+  return { ljudi, z, posni: z ? z.posni : 0, uk: z ? Math.max(0, z.uk + ljudi - z.ljudi) : ljudi + (vec ? 0 : dodatak(ljudi)), svjez: !!z && z.ljudi === ljudi };
 }
 /* Za PDF: upisani broj, a za dane bez upisa računato po broju ljudi */
 function obrociMjeseca(k = mk()) {
   const y = +k.slice(0, 4), m = k.slice(5) - 1, kraj = k < mk(T.y, T.m) ? 31 : k > mk(T.y, T.m) ? 0 : T.d;
   return Array.from({ length: dana(y, m) }, (_, i) => ({ dan: i + 1, ...obrok(i + 1, k) })).map(o => ({ ...o, uk: o.z ? o.z.uk : o.dan <= kraj ? o.uk : 0 })).filter(o => o.uk);
 }
-function dugmeObroci() {
-  const o = obrok(cur.d), dt = new Date(cur.y, cur.m, cur.d); if ((!o.ljudi && !o.z) || dt > new Date(T.y, T.m, T.d)) return '';
-  return `<button data-a="obroci">${!isT() ? `Obroci: ${o.z ? o.z.uk : o.uk}` : o.svjez && o.z.javljeno ? `Obroci javljeni: ${o.uk}` : `Javi broj obroka na Viber (${o.uk})`}</button>`;
+const TEKST = {
+  obroci: { ime: 'Obroci', javljeni: 'Obroci javljeni', javi: 'Javi broj obroka na Viber', uk: 'Ukupno obroka', poruka: 'Broj obroka za danas', prazno: 'Upiši broj obroka.' },
+  vecere: { ime: 'Večere', javljeni: 'Večere javljene', javi: 'Javi broj večera na Viber', uk: 'Ukupno večera', poruka: 'Broj večera za danas', prazno: 'Upiši broj večera.' }
+};
+function dugmeObroci(vr = 'obroci') {
+  const o = obrok(cur.d, mk(), vr), t = TEKST[vr], dt = new Date(cur.y, cur.m, cur.d); if ((!o.ljudi && !o.z) || dt > new Date(T.y, T.m, T.d)) return '';
+  return `<button data-a="${vr}">${!isT() ? `${t.ime}: ${o.z ? o.z.uk : o.uk}` : o.svjez && o.z.javljeno ? `${t.javljeni}: ${o.uk}` : `${t.javi} (${o.uk})`}</button>`;
 }
-function formaObroci() {
-  const o = obrok(cur.d), dan = cur.d, dat = `${cur.d}.${cur.m + 1}.${cur.y}.`, salje = isT() && N && N.viber;
+function formaObroci(vr = 'obroci') {
+  const o = obrok(cur.d, mk(), vr), t = TEKST[vr], dan = cur.d, dat = `${cur.d}.${cur.m + 1}.${cur.y}.`, salje = isT() && N && N.viber;
   const polje = (n, t, v) => `<div class="kor"><label for="k-${n}">${t}</label><div><button type="button" data-k="${n}" data-d="-1" aria-label="${t}: manje">−</button><input id="k-${n}" name="${n}" inputmode="numeric" autocomplete="off" value="${esc(v)}"><button type="button" data-k="${n}" data-d="1" aria-label="${t}: više">+</button></div></div>`;
-  otvori(`<form novalidate><div><h2>Obroci, ${dat}</h2><p class="m">${o.ljudi} na poslu${o.uk > o.ljudi ? `, i ${o.uk - o.ljudi} više za one koji jedu više` : ''}</p></div>
-    ${polje('uk', 'Ukupno obroka', o.uk)}${polje('posni', 'Od toga posnih', o.posni)}<p class="bad" role="alert"></p>
+  otvori(`<form novalidate><div><h2>${t.ime}, ${dat}</h2><p class="m">${vr === 'vecere' ? `Rade i spavaju na gradilištu: ${o.ljudi}<br>${naVeceri(dan).map(radnik).sort(poImenu).map(r => esc(r.ime)).join(', ')}` : `${o.ljudi} na poslu`}${vr === 'obroci' && o.uk > o.ljudi ? `, i ${o.uk - o.ljudi} više za one koji jedu više` : ''}</p></div>
+    ${polje('uk', t.uk, o.uk)}${polje('posni', 'Od toga posnih', o.posni)}<p class="bad" role="alert"></p>
     ${salje ? '<button class="pri" value="v">Otvori Viber</button>' : ''}<div class="row"><button type="button" data-a="zatvori">Zatvori</button><button value="s"${salje ? '' : ' class="pri"'}>${salje ? 'Sačuvaj bez slanja' : 'Sačuvaj'}</button></div></form>`, () => {});
   const f = dlg.querySelector('form'), br = e => /^\d{1,3}$/.test(e.value.trim()) ? +e.value : null;
   f.onclick = e => {
@@ -226,10 +237,10 @@ function formaObroci() {
   };
   f.onsubmit = e => {
     e.preventDefault(); const uk = br(f.uk), posni = br(f.posni), v = (e.submitter ? e.submitter.value : 's') === 'v';
-    if (uk == null) { f.uk.focus(); return greska('Upiši broj obroka.'); }
+    if (uk == null) { f.uk.focus(); return greska(t.prazno); }
     if (posni == null || posni > uk) { f.posni.focus(); return greska('Posnih ne može biti više nego ukupno.'); }
-    izmjena(() => { const m = mjW(); (m.obroci = m.obroci || {})[dan] = { ljudi: o.ljudi, uk, posni, javljeno: v || !!(o.svjez && o.z.javljeno && o.z.uk === uk && o.z.posni === posni) }; });
-    zatvori(); if (v) drugaApp().viber(`Broj obroka za danas, ${dat}: ${uk}${posni ? `, od toga posnih: ${posni}` : ''}`);
+    izmjena(() => { const m = mjW(); (m[vr] = m[vr] || {})[dan] = { ljudi: o.ljudi, uk, posni, javljeno: v || !!(o.svjez && o.z.javljeno && o.z.uk === uk && o.z.posni === posni) }; });
+    zatvori(); if (v) drugaApp().viber(`${t.poruka}, ${dat}: ${uk}${posni ? `, od toga posnih: ${posni}` : ''}`);
   };
 }
 function danT() {
@@ -251,8 +262,8 @@ function vSpisak() {
   const sat = r => { const x = r.id in m.spisak ? (m.fiksno || {})[r.id] : r.fiksno; if (x != null) return `fiksna plata ${iznos(x)} ${esc(S.valuta)}`; const s = r.id in m.spisak ? m.spisak[r.id] : r.satnica; return s == null ? '<span class="bad">satnica nije upisana</span>' : `${iznosS(s)} ${esc(S.valuta)} na sat`; };
   const dug = r => { const d = avansi(r.id).dug; return d ? `<br>duguje avans ${iznos(d)} ${esc(S.valuta)}` : ''; };
   return `<div class="sec">${prenos()}<div><h2>${sp.length ? `${radnika(n)} u spisku` : 'Upiši prvog radnika'}</h2><p class="m">${sp.length ? `Kvačica znači da radnik radi u mjesecu ${MJ[cur.m].toLowerCase()}.` : 'Radnik ostaje u bazi i za naredne mjesece.'}</p></div>
-    <button class="pri" data-a="novi">Dodaj radnika</button>${sp.length ? dugmeIznosi() : ''}</div>
-    <div>${sp.map(r => `<div class="li duo"><button class="who" role="checkbox" aria-checked="${r.id in m.spisak}" data-a="uspisku" data-id="${r.id}" data-f="s${r.id}"><span class="box"></span><span class="g">${esc(r.ime)}<small class="num">${sat(r)}${dug(r)}</small></span></button><div class="rk">${[['t', 'Radno mjesto', r.mjesto, opcijeMjesta(r.mjesto, 'Radno mjesto')], ['v', 'Mašina', r.vozilo, opcijeMasina(r.vozilo, 'Mašina')]].map(([p, n, x, o]) => `<select class="rms${x ? '' : ' m'}" data-p="${p}" data-id="${r.id}" data-f="r${p}${r.id}" aria-label="${n}: ${esc(r.ime)}">${o}</select>`).join('')}<button class="ed" data-a="uredi" data-id="${r.id}" aria-label="Izmijeni: ${esc(r.ime)}">Izmijeni</button></div></div>`).join('')}</div>`;
+    <button class="pri" data-a="novi">Dodaj radnika</button>${sp.length ? `<button data-a="spavanje">Odakle su i ko spava (${sp.filter(r => r.id in m.spisak && r.spava).length})</button>${dugmeIznosi()}` : ''}</div>
+    <div>${sp.map(r => `<div class="li duo"><button class="who" role="checkbox" aria-checked="${r.id in m.spisak}" data-a="uspisku" data-id="${r.id}" data-f="s${r.id}"><span class="box"></span><span class="g">${esc(r.ime)}<small class="num">${sat(r)}${dug(r)}${r.odakle ? `<br>${esc(r.odakle)}` : ''}${r.spava ? '<br>spava na gradilištu' : ''}</small></span></button><div class="rk">${[['t', 'Radno mjesto', r.mjesto, opcijeMjesta(r.mjesto, 'Radno mjesto')], ['v', 'Mašina', r.vozilo, opcijeMasina(r.vozilo, 'Mašina')]].map(([p, n, x, o]) => `<select class="rms${x ? '' : ' m'}" data-p="${p}" data-id="${r.id}" data-f="r${p}${r.id}" aria-label="${n}: ${esc(r.ime)}">${o}</select>`).join('')}<button class="ed" data-a="uredi" data-id="${r.id}" aria-label="Izmijeni: ${esc(r.ime)}">Izmijeni</button></div></div>`).join('')}</div>`;
 }
 /* Zarada i banka za mjesec; banka je undefined dok se ne upiše */
 const KURS = 1.95583; // KM za 1 € (zakonski fiksan kurs)
@@ -404,7 +415,7 @@ function vKes() {
     <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button data-a="sakrij">Sakrij iznose</button></div>`;
 }
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka</p>
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka</p>
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
     ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
@@ -416,6 +427,7 @@ const izObavjestenja = t => { izObav = performance.now(); T = danas(); cur = { .
 self.otvoriZadatke = () => { if (!dlg.open) izObavjestenja('todo'); };
 self.otvoriDnevnik = () => { if (dlg.open) return; izObavjestenja('dnevnik'); formaDnevnik(T.d); };
 self.otvoriDan = () => { if (dlg.open) return; T = danas(); cur = { ...T }; tab = 'dan'; render(); scrollTo(0, 0); };
+self.otvoriVecere = () => { zatvori(); self.otvoriDan(); if (obrok(cur.d, mk(), 'vecere').ljudi) formaObroci('vecere'); };
 self.otvoriObroke = () => { zatvori(); self.otvoriDan(); if (obrok(cur.d).ljudi) formaObroci(); };
 let autoRadi = false;
 function autoKopija() {
@@ -431,24 +443,35 @@ self.autoGotovo = odmah => {
 };
 self.autoOdbijeno = () => otvori('<div class="f"><h2>Ovdje ne može automatski</h2><p>Izabrano mjesto ne dozvoljava aplikaciji da sama mijenja fajl. Izaberi Google Drive. Ako ni s njim ne radi, koristi dugme „Sačuvaj kopiju“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
 self.otvoriKopiju = () => { if (dlg.open) return; izObavjestenja('dan'); udjiUVise(() => { tab = 'vise'; render(); const e = $('#auto'); if (e) e.scrollIntoView(); }); };
-function radnaMjesta() {
-  return `<div class="sec"><h2>Radna mjesta</h2><p class="m">Upiši ih ovdje, pa ih u kartici Radnici izaberi pored imena. Mašina se bira posebno, ispod radnog mjesta.</p>
-    <form id="novomj" class="f" novalidate><label>Novo radno mjesto<span class="uz"><input name="t" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="npr. zidar" data-f="nm"><button class="pri">Dodaj</button></span></label></form>
-    ${S.mjesta.length ? `<div>${mjesta().map(t => { const n = S.radnici.filter(r => !r.arhiva && r.mjesto === t).length; return `<div class="li duo"><div class="who"><span class="g">${esc(t)}${n ? `<small class="num">${radnika(n)}</small>` : ''}</span></div><button class="ed" data-a="uredimjesto" data-v="${esc(t)}" aria-label="Izmijeni: ${esc(t)}">Izmijeni</button></div>`; }).join('')}</div>` : ''}</div>`;
+/* Odakle je ko i ko noći na gradilištu; čuva se odmah */
+function formaSpavanje() {
+  const l = S.radnici.filter(r => !r.arhiva && r.id in mj().spisak).sort(poImenu), y = dlg.open && dlg.querySelector('.spav') ? dlg.scrollTop : 0, sp = l.filter(r => r.spava).length;
+  const po = mjesta('gradovi').map(g => [g, l.filter(r => r.odakle === g).length]).filter(x => x[1]).map(([g, n]) => `${esc(g)} ${n}`).join(', ');
+  otvori(`<div class="f spav"><div><h2>Odakle su i ko spava</h2><p class="num">Spava na gradilištu: <b>${sp}</b> od ${l.length}${po ? `<br>${po}` : ''}</p><p class="m">${l.length ? 'Kvačica desno znači da radnik spava na gradilištu. Kad taj dan radi, računa se i za večeru.' : 'U ovom mjesecu još nema radnika u spisku.'}</p></div>
+    <div class="rds">${l.map(r => `<div class="rd${r.spava ? ' tu' : ''}"><div class="g"><b>${esc(r.ime)}</b><select class="rms${r.odakle ? '' : ' m'}" data-p="o" data-id="${r.id}" aria-label="Odakle je: ${esc(r.ime)}">${opcijeMjesta(r.odakle, 'Odakle je', 'gradovi')}</select></div><button class="kv" role="checkbox" aria-checked="${!!r.spava}" aria-label="Spava na gradilištu: ${esc(r.ime)}" data-a="spava" data-id="${r.id}"><span class="box"></span></button></div>`).join('')}</div>
+    <button class="pri dno" data-a="zatvori">Gotovo</button></div>`);
+  dlg.scrollTop = y;
 }
-function formaRadnoMjesto(t) {
-  otvori(`<form novalidate><h2>Izmijeni radno mjesto</h2><label>Naziv<input name="t" maxlength="60" autocomplete="off" value="${esc(t)}"></label><p class="bad" role="alert"></p>
-    <button class="pri">Sačuvaj</button><div class="row"><button type="button" data-a="brisimjesto" data-v="${esc(t)}">Obriši</button><button type="button" data-a="zatvori">Zatvori</button></div></form>`, f => {
-    const n = f.t.value.trim().replace(/\s+/g, ' '), ima = uSpisku(n);
-    if (!n) { f.t.focus(); return greska('Upiši naziv.'); } if (ima && ima !== t) { f.t.focus(); return greska('To radno mjesto već postoji.'); }
+function spisakMjesta(sp) {
+  const p = SPISKOVI[sp];
+  return `<div class="sec"><h2>${p.naslov}</h2><p class="m">${p.opis}</p>
+    <form id="novo-${sp}" data-sp="${sp}" class="f" novalidate><label>${p.novo}<span class="uz"><input name="t" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="${p.npr}" data-f="nm${sp}"><button class="pri">Dodaj</button></span></label></form>
+    ${S[sp].length ? `<div>${mjesta(sp).map(t => { const n = S.radnici.filter(r => !r.arhiva && r[p.polje] === t).length; return `<div class="li duo"><div class="who"><span class="g">${esc(t)}${n ? `<small class="num">${radnika(n)}</small>` : ''}</span></div><button class="ed" data-a="uredimjesto" data-sp="${sp}" data-v="${esc(t)}" aria-label="Izmijeni: ${esc(t)}">Izmijeni</button></div>`; }).join('')}</div>` : ''}</div>`;
+}
+function formaRadnoMjesto(t, sp) {
+  const p = SPISKOVI[sp];
+  otvori(`<form novalidate><h2>${p.izmijeni}</h2><label>Naziv<input name="t" maxlength="60" autocomplete="off" value="${esc(t)}"></label><p class="bad" role="alert"></p>
+    <button class="pri">Sačuvaj</button><div class="row"><button type="button" data-a="brisimjesto" data-sp="${sp}" data-v="${esc(t)}">Obriši</button><button type="button" data-a="zatvori">Zatvori</button></div></form>`, f => {
+    const n = f.t.value.trim().replace(/\s+/g, ' '), ima = uSpisku(n, sp);
+    if (!n) { f.t.focus(); return greska('Upiši naziv.'); } if (ima && ima !== t) { f.t.focus(); return greska('To mjesto već postoji u spisku.'); }
     izmjena(() => { // novi naziv dobiju i radnici i ranije upisani dani
-      S.mjesta = S.mjesta.map(x => x === t ? n : x); for (const r of S.radnici) if (r.mjesto === t) r.mjesto = n;
-      for (const m of Object.values(S.mjeseci)) for (const d of Object.values(m.mjesta || {})) for (const id in d) { const x = raz(d[id]); if (x.t === t) d[id] = spoji(x.v, n); }
+      S[sp] = S[sp].map(x => x === t ? n : x); for (const r of S.radnici) if (r[p.polje] === t) r[p.polje] = n;
+      if (sp === 'mjesta') for (const m of Object.values(S.mjeseci)) for (const d of Object.values(m.mjesta || {})) for (const id in d) { const x = raz(d[id]); if (x.t === t) d[id] = spoji(x.v, n); }
     }); zatvori();
   });
 }
 function vVise() {
-  return `${radnaMjesta()}<div class="sec"><h2>Potpis</h2><p class="m">Potpis stoji na dnu svakog ekrana.</p><label>Ime u potpisu<input id="potpis" maxlength="40" value="${esc(S.potpis)}" autocomplete="off"></label>
+  return `${spisakMjesta('mjesta')}${spisakMjesta('gradovi')}<div class="sec"><h2>Potpis</h2><p class="m">Potpis stoji na dnu svakog ekrana.</p><label>Ime u potpisu<input id="potpis" maxlength="40" value="${esc(S.potpis)}" autocomplete="off"></label>
     <div class="row"><button data-a="crtaj">${S.slika ? 'Potpiši se ponovo' : 'Potpiši se prstom'}</button>${S.slika ? '<button data-a="bezslike">Ukloni crtani potpis</button>' : ''}</div></div>
     <div class="sec"><h2>Valuta satnice</h2><label>Valuta<select id="valuta">${['KM', 'BAM', '€', 'RSD', 'CHF', '$'].map(v => `<option${v === S.valuta ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
     <div class="sec"><h2>Zvuk</h2><button class="who" role="checkbox" aria-checked="${S.zvuk !== false}" data-a="zvuk" data-f="zvuk"><span class="box"></span><span class="g">Zvučna potvrda pri označavanju<small>Glasnoća je ista kao za muziku i video.</small></span></button></div>
@@ -478,6 +501,8 @@ function formaRadnik(id, dodan, tip) {
     <label>Radno mjesto<select name="rm">${opcijeMjesta(r.mjesto, 'Nije upisano')}<option value="+">Drugo, upiši</option></select></label>
     <label id="rmt">Naziv radnog mjesta<input name="rmt" maxlength="60" autocomplete="off" placeholder="npr. zidar"></label>
     <label>Mašina ili auto<select name="vz">${opcijeMasina(r.vozilo, 'Bez mašine')}</select></label>
+    <label>Odakle je<select name="od">${opcijeMjesta(r.odakle, 'Nije upisano', 'gradovi')}</select></label>
+    <fieldset class="tip"><legend>Gdje spava</legend><label><input type="radio" name="sp" value=""${r.spava ? '' : ' checked'}>Ide kući</label><label><input type="radio" name="sp" value="1"${r.spava ? ' checked' : ''}>Na gradilištu</label></fieldset>
     <fieldset class="tip"><legend>Kako je plaćen</legend><label><input type="radio" name="tip" value="s"${fik ? '' : ' checked'}>Po satu</label><label><input type="radio" name="tip" value="f"${fik ? ' checked' : ''}>Fiksna plata</label></fieldset>
     <label data-t="s">Satnica (${V})<input name="sat" inputmode="decimal" value="${s == null ? '' : fsat(s)}" autocomplete="off" placeholder="npr. 12,5"></label>
     <label data-t="f">Mjesečna plata (${V})<input name="plata" inputmode="decimal" value="${fi == null ? '' : fmt(fi)}" autocomplete="off" placeholder="npr. 2500"></label>
@@ -499,7 +524,8 @@ function formaRadnik(id, dodan, tip) {
       if (!x) S.radnici.push(x = { id: noviId() });
       x.ime = ime; delete x.arhiva;
       const rmt = f.rmt.value.trim().replace(/\s+/g, ' ');
-      dodijeli(x.id, { v: f.vz.value, t: f.rm.value !== '+' ? f.rm.value : rmt ? novoMjesto(rmt) : '' });
+      if (f.sp.value) x.spava = true; else delete x.spava;
+      dodijeli(x.id, { o: f.od.value, v: f.vz.value, t: f.rm.value !== '+' ? f.rm.value : rmt ? novoMjesto(rmt) : '' });
       const kasnije = Object.keys(S.mjeseci).some(k => k > mk() && x.id in S.mjeseci[k].spisak);
       if (!u || !kasnije) { x.satnica = sat; if (fx) { x.fiksno = plata; x.bankaF = nab; } else { delete x.fiksno; delete x.bankaF; } }
       if (id && !u) return;
@@ -957,10 +983,10 @@ const A = {
   zatvori,
   prenesi() { izmjena(() => { const p = S.mjeseci[prosli()].spisak, m = mjW(); m.preneseno = true; for (const id in p) if (!radnik(id).arhiva && !(id in m.spisak)) uMjesec(m, id, p[id]); }); toast(`Spisak je prebačen u ${MJ[cur.m].toLowerCase()}.`); },
   zavrsen(b) { const z = S.zadaci.find(x => x.id === b.dataset.id); izmjena(() => { z.uradjeno = z.uradjeno ? '' : iso(T.y, T.m, T.d); if (z.uradjeno) z.kad = Date.now(); else delete z.kad; }); zvuk(z.uradjeno ? 'da' : 'ne'); },
-  uredimjesto(b) { formaRadnoMjesto(b.dataset.v); },
+  uredimjesto(b) { formaRadnoMjesto(b.dataset.v, b.dataset.sp); },
   brisimjesto(b) {
-    const t = b.dataset.v, l = S.radnici.filter(r => r.mjesto === t), n = l.filter(r => !r.arhiva).length; zatvori();
-    saVracanjem(`${t}: obrisano iz spiska.${n ? ` Bez radnog mjesta ${n === 1 ? 'ostaje' : 'ostaju'}: ${radnika(n)}.` : ''}`, () => { S.mjesta = S.mjesta.filter(x => x !== t); for (const r of l) delete r.mjesto; });
+    const t = b.dataset.v, sp = b.dataset.sp, { polje, bez } = SPISKOVI[sp], l = S.radnici.filter(r => r[polje] === t), n = l.filter(r => !r.arhiva).length; zatvori();
+    saVracanjem(`${t}: obrisano iz spiska.${n ? ` ${bez} ${n === 1 ? 'ostaje' : 'ostaju'}: ${radnika(n)}.` : ''}`, () => { S[sp] = S[sp].filter(x => x !== t); for (const r of l) delete r[polje]; });
   },
   zadatak(b) { formaZadatak(b.dataset.id); },
   brisizadatak(b) { zatvori(); saVracanjem('Zadatak je obrisan.', () => { S.zadaci = S.zadaci.filter(z => z.id !== b.dataset.id); }); },
@@ -1032,6 +1058,9 @@ const A = {
     b.disabled = false;
   },
   obroci() { formaObroci(); },
+  vecere() { formaObroci('vecere'); },
+  spavanje: formaSpavanje,
+  spava(b) { const r = radnik(b.dataset.id); izmjena(() => { if (r.spava) delete r.spava; else r.spava = true; }); zvuk(r.spava ? 'da' : 'ne'); formaSpavanje(); },
   async pdfobroci(b) {
     const k = mk(), l = obrociMjeseca(k), zb = f => String(l.reduce((s, o) => s + f(o), 0)); b.disabled = true;
     try {
@@ -1090,10 +1119,11 @@ const A = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b); });
 document.addEventListener('submit', e => {
-  if (e.target.id === 'novomj') {
+  const sp = e.target.dataset.sp;
+  if (sp) {
     e.preventDefault(); const i = e.target.t, t = i.value.trim().replace(/\s+/g, ' '); i.focus(); if (!t) return;
-    if (uSpisku(t)) return toast(`${uSpisku(t)}: već je u spisku.`);
-    izmjena(() => novoMjesto(t)); return zvuk('da');
+    if (uSpisku(t, sp)) return toast(`${uSpisku(t, sp)}: već je u spisku.`);
+    izmjena(() => novoMjesto(t, sp)); return zvuk('da');
   }
   if (e.target.id !== 'novizad') return;
   e.preventDefault(); const i = e.target.t, t = i.value.trim().replace(/\s+/g, ' '); i.focus(); if (!t) return;
@@ -1101,7 +1131,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'potpis') izmjena(() => { S.potpis = e.target.value.trim(); });
-  if (e.target.matches('.rms')) { izmjena(() => dodijeli(e.target.dataset.id, { [e.target.dataset.p]: e.target.value })); zvuk('da'); }
+  if (e.target.matches('.rms')) { izmjena(() => dodijeli(e.target.dataset.id, { [e.target.dataset.p]: e.target.value })); zvuk('da'); if (dlg.open && dlg.querySelector('.spav')) formaSpavanje(); }
   if (e.target.id === 'valuta') izmjena(() => { S.valuta = e.target.value; });
 });
 for (const a of ['uredi', 'banka', 'avans', 'noviavans', 'rata', 'trosak', 'zad', 'racun', 'excel', 'pdf']) { const f = A[a]; A[a] = b => otkljucaj(() => f(b)); } // ZAKLJUCANO

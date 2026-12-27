@@ -14,12 +14,13 @@ import org.json.*;
  * Dnevna obavještenja. 8:00 podsjetnik da se upiše ko je na poslu; 8:15 broj obroka za Viber;
  * 8:30 zadnja provjera: ponavlja dok obroci nisu javljeni za tačan broj ljudi, ili opominje da ništa nije upisano.
  * 17:20 podsjetnik za sate, ako ih neko od prisutnih na satnici još nema (dan počinje u 7:00 i traje bar 10 sati).
+ * 15:00 broj večera za Viber (rade i spavaju na gradilištu); 15:30 ponavlja ako nije javljen za tačan broj ljudi.
  * 10:00 dnevnik radova, ako za danas još nije upisan. TO DO: na puni sat od 8:00 do 17:00 dok ima nezavršenih zadataka.
  * 9:00 registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok se ne upiše novi datum.
  */
 public class Podsjetnik extends BroadcastReceiver {
-    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 16 * 60, 17 * 60, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, DEVET = 3, DESET = 4, VECE = 12;
+    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20 };
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -82,6 +83,24 @@ public class Podsjetnik extends BroadcastReceiver {
         } catch (JSONException e) { /* nema podataka */ }
         return r;
     }
+
+    /** {koliko prisutnih tog dana spava na gradilištu, za koliko su ljudi večere javljene (-1 nisu)}. */
+    static int[] vecere(String podaci, Calendar dan) {
+        int[] r = { 0, -1 };
+        try {
+            JSONObject s = new JSONObject(podaci), m = s.getJSONObject("mjeseci").optJSONObject(String.format(Locale.US, "%04d-%02d", dan.get(Calendar.YEAR), dan.get(Calendar.MONTH) + 1));
+            if (m == null) return r;
+            String broj = String.valueOf(dan.get(Calendar.DAY_OF_MONTH));
+            JSONObject d = m.getJSONObject("dani").optJSONObject(broj), o = m.optJSONObject("vecere");
+            if (o != null) o = o.optJSONObject(broj);
+            if (o != null && o.optBoolean("javljeno")) r[1] = o.optInt("ljudi", -1);
+            JSONArray l = s.optJSONArray("radnici");
+            for (int i = 0; d != null && l != null && i < l.length(); i++) if (l.getJSONObject(i).optBoolean("spava") && d.has(l.getJSONObject(i).getString("id"))) r[0]++;
+        } catch (JSONException e) { /* nema podataka */ }
+        return r;
+    }
+
+    static boolean trebaVecera(int[] v) { return v[0] > 0 && v[0] != v[1]; }
 
     /** Dokle se stiglo s opominjanjem: "30", "25", "15", a od 7 dana svaki dan posebno; null dok je rano. */
     static String nivo(long dana) {
@@ -155,6 +174,7 @@ public class Podsjetnik extends BroadcastReceiver {
             o = odluka(termin, n[0], n[1], n[2]);
             if (o == UPISI) upisi(c, termin); else if (o == OBROCI) obroci(c, n[0], false); else if (o == SATI) sati(c);
             if (termin == DESET && !imaDnevnik(podaci(c), Calendar.getInstance())) dnevnik(c);
+            if (termin == TRI || termin == TRI_I_PO) vecere(c, false);
             if (puniSat(termin)) zadaci(c, false);
         }
         zakazi(c); // i poslije paljenja telefona, nove verzije ili promjene sata
@@ -190,6 +210,12 @@ public class Podsjetnik extends BroadcastReceiver {
 
     private static void dnevnik(Context c) {
         nm(c).notify(DNEVNIK, gradi(c, "Upiši u dnevnik šta se radi", "Dodirni i opiši današnje radove.").setContentIntent(otvori(c, 8, "dnevnik")).build());
+    }
+
+    private static void vecere(Context c, boolean tiho) {
+        int[] v = vecere(podaci(c), Calendar.getInstance());
+        if (!trebaVecera(v)) { nm(c).cancel(VECERE); return; }
+        nm(c).notify(VECERE, gradi(c, "Javi broj večera: " + v[0], "Rade i spavaju na gradilištu. Dodirni i otvori Viber.").setOnlyAlertOnce(tiho).setContentIntent(otvori(c, 10, "vecere")).build());
     }
 
     /** Jedno obavještenje za sve nezavršene; svaki sat zamijeni prethodno. */
@@ -232,6 +258,7 @@ public class Podsjetnik extends BroadcastReceiver {
                 if (!stoji) nm(c).cancel(s.getTag(), REGISTRACIJA);
                 continue;
             }
+            if (s.getId() == VECERE) { vecere(c, true); continue; }
             if (s.getId() == ZADACI) { zadaci(c, true); continue; }
             if (s.getId() == DNEVNIK) { if (imaDnevnik(podaci(c), Calendar.getInstance())) nm(c).cancel(DNEVNIK); continue; }
             int[] p = danas(c);
