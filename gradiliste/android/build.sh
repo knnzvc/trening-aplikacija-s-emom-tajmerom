@@ -20,4 +20,4 @@ dalvik-exchange --dex --min-sdk-version=26 --output="$B/classes.dex" "$B/cls"
 aapt package -f -M AndroidManifest.xml -S res -A "$B/assets" -I "$ANDROID_JAR" -F "$B/u.apk"
 (cd "$B" && aapt add u.apk classes.dex >/dev/null)
 zipalign -f 4 "$B/u.apk" "$B/a.apk"
-apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYPASS --out "$B/radni-sati.apk" "$B/a.apk"
+apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYPASS --out "$B/drvo-export.apk" "$B/a.apk"

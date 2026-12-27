@@ -447,10 +447,10 @@ const A = {
     saVracanjem(`${radnik(id).ime}: obrisan iz baze.${ima ? ' Upisani sati ostaju.' : ''}${dug ? ` Duguje avans ${money(dug)} ${S.valuta}.` : ''}`, () => { radnik(id).arhiva = true; if (!ima && S.mjeseci[mk()]) delete mj().spisak[id]; });
   },
   kalendar(b) { kalendar(b.dataset.id); },
-  excel() { preuzmi(`Radni-sati-${mk()}.xlsx`, excel(), XM); },
+  excel() { preuzmi(`Drvo-Export-${mk()}.xlsx`, excel(), XM); },
   crtaj, bezslike() { saVracanjem('Crtani potpis je uklonjen.', () => { S.slika = ''; }); },
   kopija() {
-    const ime = `Radni-sati-kopija-${T.y}-${p2(T.m + 1)}-${p2(T.d)}`;
+    const ime = `Drvo-Export-kopija-${T.y}-${p2(T.m + 1)}-${p2(T.d)}`;
     if (N && N.backup) { if (save()) N.backup(ime + '.zip'); return; }
     preuzmi(ime + '.json', new TextEncoder().encode(JSON.stringify(S)), 'application/json');
   },
