@@ -5,21 +5,23 @@ import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.util.AtomicFile;
 import android.util.Base64;
 import android.webkit.*;
 import java.io.*;
 import java.util.*;
-import org.json.JSONObject;
+import org.json.*;
 
 /** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Aplikacija nema pristup internetu. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
-    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6;
+    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7;
     private WebView web;
     private boolean ready;
     private final List<String> queue = new ArrayList<>();
@@ -68,7 +70,21 @@ public class Main extends Activity {
             requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 5);
     }
 
-    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { js("self.osvjezi&&osvjezi()"); }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code != IMENIK) { js("self.osvjezi&&osvjezi()"); return; }
+        if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) citajImenik(); else js("imenik(null)");
+    }
+
+    /** Imena i brojevi iz imenika idu samo stranici u aplikaciji. */
+    private void citajImenik() {
+        new Thread(new Runnable() { @Override public void run() {
+            JSONArray l = new JSONArray();
+            try (Cursor c = getContentResolver().query(Phone.CONTENT_URI, new String[] { Phone.DISPLAY_NAME, Phone.NUMBER }, null, null, null)) {
+                while (c != null && c.moveToNext()) if (c.getString(0) != null && c.getString(1) != null) l.put(new JSONObject().put("ime", c.getString(0)).put("broj", c.getString(1).trim()));
+            } catch (JSONException | RuntimeException e) { /* pokaže se koliko je pročitano */ }
+            js("imenik(" + l + ")");
+        } }).start();
+    }
     @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
     @Override protected void onStart() { super.onStart(); autoKopija(false); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); izObavjestenja(i); }
@@ -175,6 +191,17 @@ public class Main extends Activity {
         @JavascriptInterface public void testReminder() { Podsjetnik.obroci(Main.this, Podsjetnik.danas(Main.this)[0], false); }
         @JavascriptInterface public void notificationSettings() { startActivity(Podsjetnik.postavke(Main.this)); }
         @JavascriptInterface public void viber(String text) { startActivity(Podsjetnik.viber(Main.this, text)); }
+
+        /** Ishod stiže u imenik() u app.js. */
+        @JavascriptInterface public void contacts() {
+            if (checkSelfPermission("android.permission.READ_CONTACTS") == PackageManager.PERMISSION_GRANTED) citajImenik();
+            else runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { "android.permission.READ_CONTACTS" }, IMENIK); } });
+        }
+
+        /** Otvara brojčanik s upisanim brojem; poziv kreće tek kad korisnik dodirne zelenu slušalicu. */
+        @JavascriptInterface public void dial(String broj) {
+            try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", broj, null))); } catch (RuntimeException e) { js("nemaPoziva()"); }
+        }
 
         @JavascriptInterface public void pick() {
             start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK);
