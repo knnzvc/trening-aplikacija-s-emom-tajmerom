@@ -113,7 +113,7 @@ function vDan() {
     <button class="${prosli() ? '' : 'pri'}" data-a="tab" data-v="spisak">Otvori spisak radnika</button></div>${danT()}`;
   const tu = sp.filter(r => r.id in d), fali = tu.filter(r => d[r.id] == null && r.fiksno == null).length, uk = tu.reduce((s, r) => s + (d[r.id] || 0), 0);
   return `<div class="sec"><div class="sum num"><div><b>${tu.length}</b> od ${sp.length} na poslu</div><div><b>${fmt(uk)}</b> sati</div></div>
-    <div class="row">${tu.length < sp.length ? '<button data-a="svi">Označi sve</button>' : ''}${fali ? `<button class="pri" data-a="svima10">Upiši 10 sati${fali === tu.length && fali === sp.length ? ' svima' : ` za preostale (${fali})`}</button>` : ''}${isT() ? '' : '<button data-a="danas">Idi na danas</button>'}</div></div>
+    <div class="row">${tu.length < sp.length ? '<button data-a="svi">Označi sve</button>' : ''}${fali ? `<button class="pri" data-a="svima10">Upiši 10 sati${fali === tu.length && fali === sp.length ? ' svima' : ` za preostale (${fali})`}</button>` : ''}${isT() ? '' : '<button data-a="danas">Idi na danas</button>'}</div>${isT() && tu.length && N && N.meals ? `<button data-a="obroci">Javi broj obroka na Viber (${tu.length})</button>` : ''}</div>
     <div>${sp.map(r => {
       const on = r.id in d, h = d[r.id], dr = h != null && !SATI.includes(h);
       return `<div class="li"><button class="who" role="checkbox" aria-checked="${on}" data-a="tu" data-id="${r.id}" data-f="w${r.id}"><span class="box"></span><span class="g">${esc(r.ime)}${on && h == null ? `<small>${r.fiksno == null ? 'izaberi broj sati' : 'fiksna plata, sati nisu obavezni'}</small>` : ''}</span>${h != null ? `<b class="num">${fmt(h)} h</b>` : ''}</button>
@@ -197,10 +197,20 @@ function vKes() {
     ${minus ? `<p class="m">Na banku je više od zarade: ${radnika(minus)}. Njihov minus ne umanjuje keš za ostale.</p>` : ''}
     <p class="m">Plate su poslije odbijanja banke i avansa.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p></div>`;
 }
+function podsjetnici(st) {
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka, dodir otvara Viber<br><b>8:30</b> još jednom, ako u 8:15 niko nije bio upisan ili se broj promijenio<br><b>17:20</b> upiši sate, ako nekome fale</p>
+    ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
+    <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
+    ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
+}
+/* Poziva Android: povratak u aplikaciju i dodir na podsjetnik */
+self.osvjezi = () => { if (tab === 'vise' && !dlg.open && document.activeElement.tagName !== 'INPUT') render(); };
+self.otvoriDan = () => { if (dlg.open) return; T = danas(); cur = { ...T }; tab = 'dan'; render(); scrollTo(0, 0); };
 function vVise() {
   return `<div class="sec"><h2>Potpis</h2><p class="m">Potpis stoji na dnu svakog ekrana.</p><label>Ime u potpisu<input id="potpis" maxlength="40" value="${esc(S.potpis)}" autocomplete="off"></label>
     <div class="row"><button data-a="crtaj">${S.slika ? 'Potpiši se ponovo' : 'Potpiši se prstom'}</button>${S.slika ? '<button data-a="bezslike">Ukloni crtani potpis</button>' : ''}</div></div>
     <div class="sec"><h2>Valuta satnice</h2><label>Valuta<select id="valuta">${['KM', 'BAM', '€', 'RSD', 'CHF', '$'].map(v => `<option${v === S.valuta ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    ${N && N.reminders ? podsjetnici(N.reminders()) : ''}
     <div class="sec"><h2>Početno stanje plata</h2><p class="num">Plate u kartici Keš svaki mjesec kreću od <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>, a na to se dodaju plate radnika u kešu.</p><button data-a="redovni">Promijeni početno stanje</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
     <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>`;
@@ -481,6 +491,10 @@ const A = {
   brisiavans(b) { zatvori(); saVracanjem(`${radnik(b.dataset.id).ime}: avans je obrisan iz svih mjeseci.`, () => { S.avansi = S.avansi.filter(a => a.id !== b.dataset.v); }); },
   novitrosak() { formaTrosak({ dan: cur.d }); },
   trosak(b) { formaTrosak(troskovi().find(t => t.id === b.dataset.id)); },
+  obroci() { N.meals(Object.keys(mj().dani[cur.d] || {}).length); },
+  podsjetnik() { N.setReminders(N.reminders() === 'ne'); render(); },
+  dozvoli() { N.notificationSettings(); },
+  proba() { N.testReminder(); toast('Poslano. Pogledaj obavještenja na vrhu telefona.'); },
   redovni() { formaRedovni(); },
   novozad() { formaZad({ dan: cur.d }); },
   zad(b) { formaZad(zaduzenja().find(t => t.id === b.dataset.id)); },

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -56,7 +57,18 @@ public class Main extends Activity {
         });
         setContentView(web);
         web.loadUrl(BASE);
+        Podsjetnik.zakazi(this);
+        if (state == null && Podsjetnik.ukljucen(this)) traziDozvolu();
     }
+
+    private void traziDozvolu() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 5);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { js("self.osvjezi&&osvjezi()"); }
+    @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()"); }
 
     static String mime(String f) {
         return f.endsWith(".html") ? "text/html" : f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css"
@@ -80,8 +92,10 @@ public class Main extends Activity {
 
         @JavascriptInterface public synchronized boolean save(String t) {
             FileOutputStream o = null;
-            try { o = file.startWrite(); o.write(t.getBytes("UTF-8")); file.finishWrite(o); return true; }
+            try { o = file.startWrite(); o.write(t.getBytes("UTF-8")); file.finishWrite(o); }
             catch (IOException e) { if (o != null) file.failWrite(o); return false; }
+            try { Podsjetnik.osvjezi(Main.this); } catch (RuntimeException e) { /* obavještenje ne smije pokvariti čuvanje */ }
+            return true;
         }
 
         @JavascriptInterface public void saveFile(String name, String type, String b64) {
@@ -115,6 +129,21 @@ public class Main extends Activity {
             if (all != null) for (File f : all)
                 if (!keep.contains(f.getName().replace(".jpg", "")) && f.lastModified() < System.currentTimeMillis() - 30L * 86400000) f.delete();
         }
+
+        /** "da", "ne" ili "zabranjeno" (uključeno, ali Android ne da obavještenja). */
+        @JavascriptInterface public String reminders() {
+            return !Podsjetnik.ukljucen(Main.this) ? "ne" : Podsjetnik.nm(Main.this).areNotificationsEnabled() ? "da" : "zabranjeno";
+        }
+
+        @JavascriptInterface public void setReminders(boolean on) {
+            Podsjetnik.pref(Main.this).edit().putBoolean("ukljucen", on).commit();
+            Podsjetnik.zakazi(Main.this);
+            if (on) runOnUiThread(new Runnable() { @Override public void run() { traziDozvolu(); } });
+        }
+
+        @JavascriptInterface public void testReminder() { Podsjetnik.obroci(Main.this, Podsjetnik.danas(Main.this)[0], false); }
+        @JavascriptInterface public void notificationSettings() { startActivity(Podsjetnik.postavke(Main.this)); }
+        @JavascriptInterface public void meals(int n) { startActivity(Podsjetnik.viber(Main.this, n)); }
 
         @JavascriptInterface public void pick() {
             start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK);
