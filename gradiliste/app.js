@@ -167,7 +167,7 @@ function vMjesec() {
   const fali = sum('fali'), bez = z.filter(r => r.satnica == null).length, bb = z.filter(r => r.banka == null).length;
   return `<div class="sec"><dl class="uk num"><dt>Ukupno sati</dt><dd>${fmt(sum('sati'))}</dd><dt>Zarađeno</dt><dd>${money(sum('zar'))} ${V}</dd><dt>Na banku</dt><dd>${money(sum('banka'))} ${V}</dd>${sum('rata') || sum('dug') ? `<dt>Rate avansa</dt><dd>${money(sum('rata'))} ${V}</dd>` : ''}<dt><b>Ostaje za isplatu</b></dt><dd><b>${money(sum('ost'))} ${V}</b></dd></dl>
     ${fali ? `<p class="bad">Na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} radnik je označen na poslu, a sati nisu upisani. U tabeli tu stoji znak „?“.</p>` : ''}${bez ? `<p class="bad">Bez satnice: ${radnika(bez)}.</p>` : ''}${bb ? `<p class="m">Iznos za banku nije upisan: ${radnika(bb)}.</p>` : ''}
-    <button class="pri" data-a="excel">Preuzmi Excel tabelu</button></div>
+    <button class="pri" data-a="pdf">Preuzmi PDF za isplatu</button><button data-a="excel">Preuzmi Excel tabelu</button></div>
     <div>${z.map(r => `<div class="li"><button class="who num" data-a="kalendar" data-id="${r.id}" data-f="k${r.id}"><span class="g">${esc(r.ime)}<small>${rijec(r.dan, 'dan', 'dana', 'dana')}${r.satnica == null ? ', <span class="bad">nema satnice</span>' : `, ${fsat(r.satnica)} ${V} na sat = ${money(r.zar)} ${V}`}${r.fali ? ` <span class="bad">fale sati: ${r.fali}</span>` : ''}</small></span><b>${fmt(r.sati)} h</b></button>
       <div class="bk num"><div><button data-a="banka" data-id="${r.id}" data-f="b${r.id}" aria-label="Na banku: ${esc(r.ime)}">${r.banka == null ? 'Upiši za banku' : `Na banku: ${money(r.banka)} ${V}`}</button><button data-a="avans" data-id="${r.id}" data-f="a${r.id}" aria-label="Avans: ${esc(r.ime)}">${r.rata ? `Rata avansa: ${money(r.rata)} ${V}` : 'Avans'}</button></div><span${r.ost < 0 ? ' class="bad"' : ''}>${r.ost < 0 ? 'Na banku je više od zarade' : 'Ostaje'}<b>${money(r.ost)} ${V}</b>${r.dug ? `<small>još duguje avans<br>${money(r.dug)} ${V}</small>` : ''}</span></div></div>`).join('')}</div>`;
 }
@@ -379,6 +379,7 @@ function excel(k = mk()) {
   if (sp.length) listovi.unshift({ rows, name: naziv(k), freeze: 'D5', cols: [7, Math.max(24, Math.min(40, Math.max(...sp.map(r => r.ime.length)) + 3)), 13, ...D.map(() => 5), 13, 13, 15, 15, 17, 24, 24] });
   return XLSX.build(listovi);
 }
+const PM = 'application/pdf';
 const XM = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 function preuzmi(ime, bytes, mime) {
   if (N) { let b = ''; for (let i = 0; i < bytes.length; i += 8192) b += String.fromCharCode(...bytes.subarray(i, i + 8192)); return N.saveFile(ime, mime, btoa(b)); }
@@ -388,9 +389,9 @@ function preuzmi(ime, bytes, mime) {
 /* Android javlja da je fajl sačuvan */
 self.sacuvano = (ok, ime, uri, mime) => {
   if (!ok) return toast(ime ? 'Fajl nije sačuvan. Pokušaj ponovo.' : 'Čuvanje je prekinuto.');
-  otvori(`<div class="f"><h2>Sačuvano</h2><p style="overflow-wrap:anywhere"><b>${esc(ime)}</b><br>Fajl je na telefonu${/downloads/.test(uri) ? ', u folderu Preuzimanja (Download)' : ''}.</p><button class="pri" id="salji">Pošalji (Viber, mejl…)</button>${mime === XM ? '<button id="vidi">Otvori tabelu</button>' : ''}<button data-a="zatvori">Zatvori</button></div>`);
+  otvori(`<div class="f"><h2>Sačuvano</h2><p style="overflow-wrap:anywhere"><b>${esc(ime)}</b><br>Fajl je na telefonu${/downloads/.test(uri) ? ', u folderu Preuzimanja (Download)' : ''}.</p><button class="pri" id="salji">Pošalji (Viber, mejl…)</button>${mime === XM || mime === PM ? `<button id="vidi">${mime === PM ? 'Otvori PDF' : 'Otvori tabelu'}</button>` : ''}<button data-a="zatvori">Zatvori</button></div>`);
   $('#salji').onclick = () => N.share(uri, mime);
-  if ($('#vidi')) $('#vidi').onclick = () => { if (!N.open(uri, mime)) dlg.querySelector('p').innerHTML = '<span class="bad">Na telefonu nema aplikacije za Excel tabele. Instaliraj Microsoft Excel ili Google tabele, ili je pošalji na računar.</span>'; };
+  if ($('#vidi')) $('#vidi').onclick = () => { if (!N.open(uri, mime)) dlg.querySelector('p').innerHTML = `<span class="bad">${mime === PM ? 'Na telefonu nema aplikacije za PDF. Instaliraj Google Drive ili Adobe Reader.' : 'Na telefonu nema aplikacije za Excel tabele. Instaliraj Microsoft Excel ili Google tabele, ili je pošalji na računar.'}</span>`; };
 };
 self.ucitano = t => {
   let d; try { d = JSON.parse(t); } catch (e) { /* nije JSON */ }
@@ -447,6 +448,14 @@ const A = {
     saVracanjem(`${radnik(id).ime}: obrisan iz baze.${ima ? ' Upisani sati ostaju.' : ''}${dug ? ` Duguje avans ${money(dug)} ${S.valuta}.` : ''}`, () => { radnik(id).arhiva = true; if (!ima && S.mjeseci[mk()]) delete mj().spisak[id]; });
   },
   kalendar(b) { kalendar(b.dataset.id); },
+  async pdf(b) {
+    const k = mk(), l = obracun(k), zb = p => r2(l.reduce((s, r) => s + (r[p] || 0), 0)); b.disabled = true;
+    try {
+      preuzmi(`Drvo-Export-isplata-${k}.pdf`, await PDF.build({ naslov: 'Isplata radnika', podnaslov: `${naziv(k)}., ${radnika(l.length)}`, valuta: S.valuta, sati: fmt(zb('sati')), iznos: money(zb('ost')),
+        redovi: l.map(r => ({ ime: r.ime, sati: fmt(r.sati), iznos: r.satnica == null ? 'nema satnice' : money(r.ost), minus: r.ost < 0 || r.satnica == null })) }), PM);
+    } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
+    b.disabled = false;
+  },
   excel() { preuzmi(`Drvo-Export-${mk()}.xlsx`, excel(), XM); },
   crtaj, bezslike() { saVracanjem('Crtani potpis je uklonjen.', () => { S.slika = ''; }); },
   kopija() {

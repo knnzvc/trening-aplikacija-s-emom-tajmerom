@@ -1,0 +1,65 @@
+'use strict';
+/* PDF za čitanje na telefonu: ime, sati, za isplatu. Stranice se crtaju na platnu, pa rade sva slova bez ugrađenog fonta. */
+const PDF = (() => {
+  const W = 360, K = 3, M = 18, PO_STRANI = 22, X2 = 222, X3 = W - M;
+  const F = (w, s) => `${w} ${s}px Barlow, sans-serif`;
+
+  /* Dijeli ime u najviše dva reda */
+  function redovi(x, t, sir) {
+    if (x.measureText(t).width <= sir) return [t];
+    let a = ''; const r = t.split(' ');
+    while (r.length > 1 && x.measureText((a + ' ' + r[0]).trim()).width <= sir) a = (a + ' ' + r.shift()).trim();
+    let b = r.join(' '); const cijelo = b;
+    while (b && x.measureText(b + (b === cijelo ? '' : '…')).width > sir) b = b.slice(0, -1);
+    return [a, b + (b === cijelo ? '' : '…')].filter(Boolean);
+  }
+
+  /* d: {naslov, podnaslov, valuta, redovi:[{ime, sati, iznos, minus}], sati, iznos} */
+  function strana(d, dio, br, od) {
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    x.font = F(600, 17); const imena = dio.map(r => redovi(x, r.ime, X2 - 46 - M)), vis = imena.map(i => i.length > 1 ? 54 : 40);
+    const zadnja = br === od, H = 122 + vis.reduce((a, b) => a + b, 0) + (zadnja ? 64 : 0) + (od > 1 ? 26 : 0) + 18;
+    c.width = W * K; c.height = H * K; x.scale(K, K); x.textBaseline = 'middle';
+    const t = (s, X, y, font, boja, desno) => { x.font = font; x.fillStyle = boja; x.textAlign = desno ? 'right' : 'left'; x.fillText(s, X, y); };
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#24282b'; x.fillRect(0, 0, W, 78);
+    t(d.naslov, M, 30, F(700, 24), '#fff'); t(d.podnaslov, M, 57, F(500, 15), '#d0d4d7');
+    t('Ime i prezime', M, 101, F(600, 14), '#5c6268'); t('Sati', X2, 101, F(600, 14), '#5c6268', true); t(`Za isplatu (${d.valuta})`, X3, 101, F(600, 14), '#5c6268', true);
+    let y = 118;
+    dio.forEach((r, i) => {
+      const h = vis[i]; x.fillStyle = i % 2 ? '#fff' : '#f3f4f5'; x.fillRect(0, y, W, h);
+      imena[i].forEach((s, j) => t(s, M, y + h / 2 + (imena[i].length > 1 ? j * 20 - 10 : 0), F(600, 17), '#1b1d1f'));
+      t(r.sati, X2, y + h / 2, F(500, 17), '#1b1d1f', true); t(r.iznos, X3, y + h / 2, F(700, 18), r.minus ? '#a3260f' : '#1b1d1f', true); y += h;
+    });
+    if (zadnja) {
+      x.fillStyle = '#ffc400'; x.fillRect(0, y + 8, W, 48);
+      t('Ukupno', M, y + 32, F(700, 18), '#1b1d1f'); t(d.sati, X2, y + 32, F(700, 17), '#1b1d1f', true); t(d.iznos, X3, y + 32, F(700, 19), '#1b1d1f', true);
+    }
+    if (od > 1) t(`Strana ${br} od ${od}`, X3, H - 18, F(500, 13), '#5c6268', true);
+    return { c, H, jpg: Uint8Array.from(atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), s => s.charCodeAt(0)) };
+  }
+
+  async function build(d) {
+    const slova = JSON.stringify(d) + 'Ime i prezime Sati Za isplatu Ukupno Strana …';
+    await Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 17px Barlow`, slova))).catch(() => {});
+    const dijelovi = []; for (let i = 0; i < d.redovi.length; i += PO_STRANI) dijelovi.push(d.redovi.slice(i, i + PO_STRANI));
+    const str = dijelovi.map((p, i) => strana(d, p, i + 1, dijelovi.length));
+    const enc = new TextEncoder(), out = [], poz = []; let n = 0;
+    const pisi = b => { b = typeof b === 'string' ? enc.encode(b) : b; out.push(b); n += b.length; };
+    const obj = (i, ...delovi) => { poz[i] = n; pisi(`${i} 0 obj\n`); delovi.forEach(pisi); pisi('\nendobj\n'); };
+    pisi('%PDF-1.4\n%\u00e2\u00e3\n');
+    obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+    obj(2, `<</Type/Pages/Count ${str.length}/Kids[${str.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
+    str.forEach((s, i) => {
+      const p = 3 + i * 3, cmd = `q ${W} 0 0 ${s.H} 0 0 cm /I Do Q`;
+      obj(p, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${s.H}]/Resources<</XObject<</I ${p + 1} 0 R>>>>/Contents ${p + 2} 0 R>>`);
+      obj(p + 1, `<</Type/XObject/Subtype/Image/Width ${s.c.width}/Height ${s.c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${s.jpg.length}>>stream\n`, s.jpg, '\nendstream');
+      obj(p + 2, `<</Length ${cmd.length}>>stream\n${cmd}\nendstream`);
+    });
+    const xref = n;
+    pisi(`xref\n0 ${poz.length}\n0000000000 65535 f \n${poz.slice(1).map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${poz.length}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+    const sve = new Uint8Array(n); let o = 0; for (const b of out) { sve.set(b, o); o += b.length; }
+    return sve;
+  }
+  return { build };
+})();
