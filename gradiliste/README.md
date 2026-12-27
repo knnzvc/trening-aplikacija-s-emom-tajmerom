@@ -1,0 +1,7 @@
+# Radni sati
+
+Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa satnicama, spisak za svaki mjesec, dnevni upis prisustva i sati, mjesečna Excel tabela. Radi bez interneta; podaci su samo na telefonu.
+
+- `index.html`, `app.js` – ekran i logika
+- `xlsx.js` – pravljenje Excel fajla
+- `android/build.sh` – pravi potpisan APK (na vrhu piše šta treba). Nova verzija mora biti potpisana istim ključem i imati veći `versionCode`.

@@ -1,4 +1,5 @@
 android/build/
+gradiliste/android/build/
 *.apk
 *.keystore
 *.jks
