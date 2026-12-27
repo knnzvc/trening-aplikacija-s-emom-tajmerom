@@ -54,6 +54,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px 0 10px 8px;text-ali
 .rd .h.ma{min-width:0;padding:4px 8px}.kv{flex:none;background:none;border-radius:0;min-width:46px;min-height:66px;padding:0;display:grid;place-items:center}.kv .box{width:36px;height:36px}.rd:not(.tu) .kv .box{background:var(--bg)}
 .rk{flex:none;width:46%;display:grid;gap:6px;padding:8px 0 8px 8px}.rk select{min-height:46px;padding:6px 8px;font-size:16px;text-overflow:ellipsis}.rk .ed{min-height:42px;font-size:15px}h3{font-size:16px;margin:0}select.m{color:var(--mut)}
 .spav .rd{padding:8px 8px 8px 12px}.spav .g{flex:1;display:grid;gap:6px;overflow-wrap:anywhere}
+#pozdrav{position:fixed;inset:0;z-index:50;background:var(--y);display:grid;place-items:center;padding:28px;text-align:center;pointer-events:none;animation:poz .7s linear both}#pozdrav b{font-size:36px;line-height:1.2;color:#1b1d1f;overflow-wrap:anywhere;max-width:100%;animation:pozt .2s ease-out both}
+@keyframes poz{0%,71.4%{opacity:1}100%{opacity:0}}@keyframes pozt{from{opacity:0;transform:translateY(24px) scale(.85)}}
+@media(prefers-reduced-motion:reduce){#pozdrav b{animation:none}}
 .sve{padding-top:40px}
 .izb{border-top:1px solid var(--line)}.izb .who{border-bottom:1px solid var(--line);min-height:54px}td.ko{white-space:normal}
 .duo{display:flex;align-items:center}.duo .who{flex:1}.duo>.ed{flex:none;font-size:15px}
