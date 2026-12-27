@@ -257,7 +257,7 @@ function registracija(v) {
 function vVozila() {
   const red = v => {
     const g = registracija(v), q = S.kvarovi.filter(x => x.vozilo === v.id && !x.popravljeno).length, ko = S.radnici.filter(r => !r.arhiva && r.vozilo === v.id).sort(poImenu).map(r => esc(r.ime)).join(', ');
-    return `<div class="li"><button class="who num" data-a="vozilo" data-id="${v.id}" data-f="v${v.id}"><span class="g">${esc(v.naziv)}<small>${[v.reg && v.tablica ? esc(v.tablica) : '', g ? `<span class="${g.hitno ? 'bad' : ''}">${g.tekst}</span>` : '', ko ? `radi: ${ko}` : '', q ? `<span class="bad">u kvaru: ${q}</span>` : ''].filter(Boolean).join('<br>')}</small></span></button>${g && g.hitno ? `<div class="row kv pr"><button data-a="produzi" data-id="${v.id}">Registracija je produžena</button></div>` : ''}</div>`;
+    return `<div class="li"><button class="who num" data-a="vozilo" data-id="${v.id}" data-f="v${v.id}"><span class="g">${esc(v.naziv)}<small>${[v.reg && v.tablica ? esc(v.tablica) : '', g ? `<span class="${g.hitno ? 'bad' : ''}">${g.tekst}</span>` : '', ko ? `radi: ${ko}` : '', q ? `<span class="bad">u kvaru: ${q}</span>` : ''].filter(Boolean).join('<br>')}</small></span></button><div class="row kv pr"><button data-a="posada" data-id="${v.id}" data-f="o${v.id}" aria-label="${ko ? 'Promijeni radnika' : 'Dodijeli radnika'}: ${esc(v.naziv)}">${ko ? 'Promijeni radnika' : 'Dodijeli radnika'}</button>${g && g.hitno ? `<button data-a="produzi" data-id="${v.id}">Registracija je produžena</button>` : ''}</div></div>`;
   }, m = vozila('masina'), a = vozila('auto');
   return `<div class="sec"><button class="pri" data-a="novovozilo">Dodaj mašinu ili auto</button>${m.length || a.length ? '' : '<p class="m">Upiši radne mašine i auta. Za auta možeš pratiti registraciju, a mašinu izabrati kao radno mjesto radnika i uz nju upisivati kvarove.</p>'}</div>
     ${a.some(v => v.reg) ? '<p class="m">Podsjetnik za registraciju stiže 30, 25, 15 i 7 dana prije isteka, a zatim svaki dan dok ne označiš da je produžena.</p>' : ''}
@@ -438,6 +438,13 @@ function formaVozilo(id) {
   });
   const f = dlg.querySelector('form'), osvjezi = () => { const a = f.vrsta.value === 'auto'; f.querySelectorAll('[data-v]').forEach(e => { e.hidden = !a || (e.dataset.v === 'reg' && f.reg.value !== 'da'); }); };
   f.oninput = () => { greska(''); osvjezi(); }; osvjezi(); if (!id) f.naziv.focus();
+}
+/* Ko radi na mašini: dodir odmah povezuje; radnik može biti samo na jednoj */
+function formaPosada(id) {
+  const l = S.radnici.filter(r => !r.arhiva).sort(poImenu), y = dlg.open ? dlg.scrollTop : 0;
+  otvori(`<div class="f"><div><h2>${esc(vozilo(id).naziv)}</h2><p class="m">${l.length ? 'Označi ko radi na ovome. Čuva se odmah.' : 'Još nema radnika. Dodaj ih u kartici Radnici.'}</p></div>
+    <div>${l.map(r => { const m = mjesto(r); return `<div class="li"><button class="who" role="checkbox" aria-checked="${r.vozilo === id}" data-a="povezi" data-id="${r.id}" data-v="${id}" data-f="u${r.id}"><span class="box"></span><span class="g">${esc(r.ime)}${m && r.vozilo !== id ? `<small>sada: ${esc(m)}</small>` : ''}</span></button></div>`; }).join('')}</div><button class="pri dno" data-a="zatvori">Gotovo</button></div>`);
+  dlg.scrollTop = y;
 }
 function formaProduzi(id) {
   const v = vozilo(id), novi = `${+v.istek.slice(0, 4) + 1}${v.istek.slice(4).replace('-02-29', '-02-28')}`;
@@ -699,6 +706,12 @@ const A = {
   novovozilo() { formaVozilo(); },
   vozilo(b) { formaVozilo(b.dataset.id); },
   brisivozilo(b) { zatvori(); saVracanjem(`${vozilo(b.dataset.id).naziv}: obrisano iz registra. Upisani kvarovi ostaju.`, () => { vozilo(b.dataset.id).arhiva = true; for (const r of S.radnici) if (r.vozilo === b.dataset.id) delete r.vozilo; }); },
+  posada(b) { formaPosada(b.dataset.id); },
+  povezi(b) {
+    const { id, v } = b.dataset;
+    izmjena(() => { const r = radnik(id), bio = r.vozilo === v; delete r.vozilo; if (!bio) { r.vozilo = v; delete r.mjesto; } });
+    formaPosada(v); const e = dlg.querySelector(`[data-id="${CSS.escape(id)}"]`); if (e) e.focus({ preventScroll: true });
+  },
   produzi(b) { formaProduzi(b.dataset.id); },
   novikvar() { formaKvar({ dan: iso(cur.y, cur.m, cur.d) }); },
   kvar(b) { formaKvar(S.kvarovi.find(q => q.id === b.dataset.id)); },
