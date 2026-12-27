@@ -1,4 +1,4 @@
-# Drvo Export
+# Gradilište
 
 Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa satnicama ili fiksnom platom, spisak za svaki mjesec, dnevni upis prisustva i sati, iznos za banku koji se odbija od zarade, avans na rate, troškovi po danima sa slikom računa, blagajna (zaduženi keš minus troškovi), ukupan keš za preuzimanje u KM i EUR, dnevnik radova, gorivo po radniku, registar vozila s registracijom, kvarovi mašina, ko je bio na kojoj mašini po danima, kišni dani, TO DO lista, mjesečna Excel tabela. Svaki dan podsjeća na upis radnika i sati i šalje broj obroka za Viber (`Podsjetnik.java`). Aplikacija nema pristup internetu; podaci su na telefonu, a dnevnu kopiju u izabrani fajl na Google Driveu pravi `AutoKopija.java` preko aplikacije Drive.
 

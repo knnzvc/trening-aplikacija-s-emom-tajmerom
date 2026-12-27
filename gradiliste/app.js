@@ -937,7 +937,7 @@ const A = {
   autoiskljuci() { N.autoOff(); render(); toast('Automatska kopija je isključena. Fajl na Driveu ostaje.'); },
   zvuk() { izmjena(() => { S.zvuk = S.zvuk === false; }); zvuk('da'); },
   podanima(b) { pregledMasine(b.dataset.id); },
-  xmasine() { preuzmi(`Drvo-Export-masine-${mk()}.xlsx`, masineX(), XM); },
+  xmasine() { preuzmi(`Gradiliste-masine-${mk()}.xlsx`, masineX(), XM); },
   koriguj(b) { formaKorekcija(b.dataset.id); },
   banka(b) { formaBanka(b.dataset.id); },
   avans(b) { pregledAvansa(b.dataset.id); },
@@ -961,25 +961,25 @@ const A = {
   brisikvar(b) { zatvori(); saVracanjem('Kvar je obrisan.', () => { S.kvarovi = S.kvarovi.filter(q => q.id !== b.dataset.id); }); },
   popravljeno(b) { izmjena(() => { const q = S.kvarovi.find(x => x.id === b.dataset.id), d = iso(T.y, T.m, T.d); q.popravljeno = q.popravljeno ? '' : d < q.dan ? q.dan : d; }); },
   kvarviber(b) { drugaApp().viber(kvarPoruka(S.kvarovi.find(q => q.id === b.dataset.id))); },
-  xkvar() { preuzmi(`Drvo-Export-kvarovi-${mk()}.xlsx`, kvarX(), XM); },
+  xkvar() { preuzmi(`Gradiliste-kvarovi-${mk()}.xlsx`, kvarX(), XM); },
   async pdfkvar(b) {
     const k = mk(), l = kvaroviPoVozilu(k), o = l.filter(q => !q.popravljeno).length; b.disabled = true;
     try {
-      preuzmi(`Drvo-Export-kvarovi-${k}.pdf`, await PDF.build({ naslov: 'Kvarovi', podnaslov: `${naziv(k)}., popravljeno ${l.length - o}, u kvaru ${o}`,
+      preuzmi(`Gradiliste-kvarovi-${k}.pdf`, await PDF.build({ naslov: 'Kvarovi', podnaslov: `${naziv(k)}., popravljeno ${l.length - o}, u kvaru ${o}`,
         stavke: l.map(q => ({ ime: q.naziv, tekst: q.opis, stanje: q.popravljeno ? `od ${dmy(q.dan)}, popravljeno ${dmy(q.popravljeno)}` : `od ${dmy(q.dan)}, još u kvaru`, ok: !!q.popravljeno })) }), PM);
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
     b.disabled = false;
   },
   dnevnik(b) { formaDnevnik(+b.dataset.v); },
-  xdnevnik() { preuzmi(`Drvo-Export-dnevnik-${mk()}.xlsx`, dnevnikX(), XM); },
+  xdnevnik() { preuzmi(`Gradiliste-dnevnik-${mk()}.xlsx`, dnevnikX(), XM); },
   novogorivo() { formaGorivo({ dan: cur.d }); },
   gorivo(b) { formaGorivo(mj().gorivo.find(g => g.id === b.dataset.id)); },
   brisigorivo(b) { zatvori(); saVracanjem('Upis goriva je obrisan.', () => { const m = mjW(); m.gorivo = m.gorivo.filter(g => g.id !== b.dataset.id); }); },
-  xgorivo() { preuzmi(`Drvo-Export-gorivo-${mk()}.xlsx`, gorivoX(), XM); },
+  xgorivo() { preuzmi(`Gradiliste-gorivo-${mk()}.xlsx`, gorivoX(), XM); },
   async pdfgorivo(b) {
     const k = mk(), g = gorivo(k); b.disabled = true;
     try {
-      preuzmi(`Drvo-Export-gorivo-${k}.pdf`, await PDF.build({ naslov: 'Potrošnja goriva', podnaslov: `${naziv(k)}., ${radnika(g.po.length)}`, glave: ['Radnik', 'Sipanja', 'Litara'], sati: String(g.l.length), iznos: fmt(g.uk),
+      preuzmi(`Gradiliste-gorivo-${k}.pdf`, await PDF.build({ naslov: 'Potrošnja goriva', podnaslov: `${naziv(k)}., ${radnika(g.po.length)}`, glave: ['Radnik', 'Sipanja', 'Litara'], sati: String(g.l.length), iznos: fmt(g.uk),
         redovi: g.po.map(p => ({ ime: p.ime, sati: String(p.puta), iznos: fmt(p.litara) })) }), PM);
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
     b.disabled = false;
@@ -988,7 +988,7 @@ const A = {
   async pdfobroci(b) {
     const k = mk(), l = obrociMjeseca(k), zb = f => String(l.reduce((s, o) => s + f(o), 0)); b.disabled = true;
     try {
-      preuzmi(`Drvo-Export-obroci-${k}.pdf`, await PDF.build({ naslov: 'Poručeni obroci', podnaslov: `${naziv(k)}., ${rijec(l.length, 'dan', 'dana', 'dana')}`, glave: ['Dan', 'Obroka', 'Od toga posnih'], poStrani: 31, red: 34, jak: true,
+      preuzmi(`Gradiliste-obroci-${k}.pdf`, await PDF.build({ naslov: 'Poručeni obroci', podnaslov: `${naziv(k)}., ${rijec(l.length, 'dan', 'dana', 'dana')}`, glave: ['Dan', 'Obroka', 'Od toga posnih'], poStrani: 31, red: 34, jak: true,
         sati: zb(o => o.uk), iznos: zb(o => o.posni), napomena: l.some(o => !o.z) ? '* po broju ljudi, nije upisano u aplikaciji' : '',
         redovi: l.map(o => ({ ime: `${o.dan}.${+k.slice(5)}. ${DAN[new Date(k.slice(0, 4), k.slice(5) - 1, o.dan).getDay()]}`, sati: (o.z ? '' : '* ') + o.uk, iznos: String(o.posni) })) }), PM);
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
@@ -1024,15 +1024,15 @@ const A = {
   async pdf(b) {
     const k = mk(), l = obracun(k), zb = p => r2(l.reduce((s, r) => s + (r[p] || 0), 0)); b.disabled = true;
     try {
-      preuzmi(`Drvo-Export-isplata-${k}.pdf`, await PDF.build({ naslov: 'Isplata radnika', glave: dvije() ? ['Ime i prezime', 'Sati', prva(), druga()] : ['Ime i prezime', 'Sati', `Za isplatu (${S.valuta})`], napomena: 'Isplata je zaokružena na veći cijeli broj.', podnaslov: `${naziv(k)}., ${radnika(l.length)}`, sati: fmt(zb('sati')), iznos: cijeli(zb('isp')), iznos2: cijeli(zb('isp2')),
+      preuzmi(`Gradiliste-isplata-${k}.pdf`, await PDF.build({ naslov: 'Isplata radnika', glave: dvije() ? ['Ime i prezime', 'Sati', prva(), druga()] : ['Ime i prezime', 'Sati', `Za isplatu (${S.valuta})`], napomena: 'Isplata je zaokružena na veći cijeli broj.', podnaslov: `${naziv(k)}., ${radnika(l.length)}`, sati: fmt(zb('sati')), iznos: cijeli(zb('isp')), iznos2: cijeli(zb('isp2')),
         redovi: l.map(r => ({ ime: r.ime, sati: r.fiksno != null && !r.sati ? '–' : fmt(r.sati), iznos: r.satnica != null || r.fiksno != null ? cijeli(r.isp) : dvije() ? '' : 'nema satnice', iznos2: r.satnica != null || r.fiksno != null ? cijeli(r.isp2) : 'nema satnice', minus: r.ost < 0 || (r.satnica == null && r.fiksno == null) })) }), PM);
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
     b.disabled = false;
   },
-  excel() { preuzmi(`Drvo-Export-${mk()}.xlsx`, excel(), XM); },
+  excel() { preuzmi(`Gradiliste-${mk()}.xlsx`, excel(), XM); },
   crtaj, bezslike() { saVracanjem('Crtani potpis je uklonjen.', () => { S.slika = ''; }); },
   kopija() {
-    const ime = `Drvo-Export-kopija-${T.y}-${p2(T.m + 1)}-${p2(T.d)}`;
+    const ime = `Gradiliste-kopija-${T.y}-${p2(T.m + 1)}-${p2(T.d)}`;
     if (N && N.backup) { if (save()) N.backup(ime + '.zip'); return; }
     preuzmi(ime + '.json', new TextEncoder().encode(JSON.stringify(S)), 'application/json');
   },

@@ -13,7 +13,7 @@ import org.json.*;
  * Pravi se poslije 18:00 ako je nešto mijenjano, a propuštena čim telefon dozvoli ili kad se aplikacija otvori.
  */
 public class AutoKopija extends JobService {
-    static final String DRIVE = "com.google.android.apps.docs.storage", IME = "Drvo-Export-automatska-kopija.zip";
+    static final String DRIVE = "com.google.android.apps.docs.storage", IME = "Gradiliste-automatska-kopija.zip";
     static final int POSAO = 1, SAT = 18;
     static final long DAN = 86400000L;
     private static final Object BRAVA = new Object();
