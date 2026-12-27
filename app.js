@@ -55,8 +55,8 @@ document.addEventListener('visibilitychange',awake);addEventListener('pointerdow
 
 /* ---------- pauza ---------- */
 let rs=0;const rest=(s,l)=>{if(!s)return;R={end:Date.now()+s*1000,tot:s,l};rs=0;keep()};
-const tickR=()=>{const e=$('#rest');if(!R){e.hidden=true;return}const l=Math.ceil((R.end-Date.now())/1000);if(l<=0){const late=l<-5;R=null;keep();e.hidden=true;if(!late)beep(1320,.6);return}
- if(l<=3&&rs!==l){rs=l;beep()}e.hidden=!!T;e.querySelector('b').textContent=mmss(l);e.querySelector('span').textContent=R.l;e.querySelector('i').style.width=Math.min(100,l/R.tot*100)+'%'};
+const tickR=()=>{const e=$('#rest');if(!R){e.hidden=true;return}const l=Math.ceil((R.end-(R.pause||Date.now()))/1000);if(l<=0){const late=l<-5;R=null;keep();e.hidden=true;if(!late)beep(1320,.6);return}
+ if(l<=3&&rs!==l&&!R.pause){rs=l;beep()}e.hidden=!!T;e.querySelector('b').textContent=mmss(l);e.querySelector('span').textContent=R.pause?'Pauzirano · '+R.l:R.l;$('#rp').textContent=R.pause?'Nastavi':'Pauza';e.classList.toggle('pz',!!R.pause);e.querySelector('i').style.width=Math.min(100,l/R.tot*100)+'%'};
 
 /* ---------- tajmer preko ekrana ---------- */
 let ls='';
@@ -71,8 +71,8 @@ const adv=c=>{const p=T.ph[T.i];if(p.c==='work')T.rec.push(p.d||Math.max(0,Math.
 const endT=full=>{const t=T;T=null;if(act){const b=act.blocks[t.bi];if(t.k==='emom'){const n=full?b.rounds:t.rec.length;if(n||full){b.ex.forEach(e=>e.done=n);toast('Upisano krugova: '+n)}if(full)rest(b.rest,'Odmor prije sljedećeg bloka')}
  else if(full&&t.rec.length)mark(t.bi,t.ei,t.si,Math.min(...t.rec))}
  if(full)beep(1320,.9);keep();$('#tm').hidden=true;draw()};
-const drawT=()=>{const m=$('#tm');if(!T){m.hidden=true;return}const p=T.ph[T.i],w=T.ph.filter(x=>x.c==='work'),d=T.rec.length;m.hidden=false;m.className=T.cls+' '+(p.c==='prep'?'prep':'');
- m.innerHTML=`<div><h2>${esc(p.l)}</h2></div><div class="big" role="timer"></div><div><h2>${esc(T.title)}</h2><p>${esc(T.sub)}</p></div>${w.length>1?`<div class="min">${w.map((_,i)=>`<i class="${i<d?'d':i===d&&p.c==='work'?'n':''}"></i>`).join('')}</div>`:''}<div class="row" style="justify-content:center">${p.d?'':'<button class="main" data-a="tstop">Gotovo, upiši</button>'}<button data-a="tpause">${T.pause?'Nastavi':'Pauza'}</button>${p.d?'<button data-a="tskip">Preskoči</button>':''}<button data-a="tend">${T.k==='emom'?'Završi ranije':'Odustani'}</button></div>`;tickT()};
+const drawT=()=>{const m=$('#tm');if(!T){m.hidden=true;return}const p=T.ph[T.i],w=T.ph.filter(x=>x.c==='work'),d=T.rec.length;m.hidden=false;m.className=T.cls+' '+(p.c==='prep'?'prep':'')+(T.pause?' pz':'');
+ m.innerHTML=`<div><h2>${T.pause?'Pauzirano · ':''}${esc(p.l)}</h2></div><button class="big" data-a="tpause" aria-label="${T.pause?'Nastavi':'Pauziraj'} tajmer"></button><div><h2>${esc(T.title)}</h2><p>${esc(T.sub)}</p></div>${w.length>1?`<div class="min">${w.map((_,i)=>`<i class="${i<d?'d':i===d&&p.c==='work'?'n':''}"></i>`).join('')}</div>`:''}<div class="row" style="justify-content:center">${p.d?'':'<button class="main" data-a="tstop">Gotovo, upiši</button>'}<button ${T.pause?'class="main"':''} data-a="tpause">${T.pause?'Nastavi':'Pauza'}</button>${p.d?'<button data-a="tskip">Preskoči</button>':''}<button data-a="tend">${T.k==='emom'?'Završi ranije':'Odustani'}</button></div>`;tickT()};
 const tickT=()=>{if(!T)return;let p=T.ph[T.i],n=0;while(T&&!T.pause&&p.d&&el()>=p.d&&n++<99){adv(true);if(!T)return;p=T.ph[T.i]}const s=p.d?Math.max(0,Math.ceil(p.d-el())):Math.floor(el()),b=$('#tm .big');if(b)b.textContent=mmss(s);const k=T.i+':'+s;if(k!==ls&&!T.pause){ls=k;if(p.d&&s<=3&&s>0)beep();if(!p.d&&s&&(s===p.lo||s===p.hi))beep(1100,.4)}};
 setInterval(()=>{tickR();tickT()},150);
 const mark=(bi,ei,si,v)=>{const b=act.blocks[bi],e=b.ex[ei];e.s[si]=v;e.ok[si]=1;if(b.m==='seq'||ei===b.ex.length-1){const more=b.ex.some(x=>x.s.some(v=>v==null));rest(b.rest,more?(b.m==='seq'?'Odmor':'Odmor prije kruga '+Math.min(si+2,b.rounds)):'Odmor prije sljedećeg bloka')}keep()};
@@ -151,7 +151,7 @@ const A={
  kg(v){const[b,x]=v.split('-'),o=act.blocks[b].ex[x];sheet('Težina: '+o.n,[...[...new Set([...KG,o.kg||''])].map(k=>[k,kgT(k)]),['?','Druga težina…']],o.kg||'',k=>{if(k==='?')o.cust=1;else{o.kg=k;delete o.cust}keep();draw();if(k==='?')document.getElementById('c-'+v)?.focus()})},
  unit(v){const[b,x]=v.split('-'),o=ed.blocks[b].ex[x];o.u=o.u==='s'?'r':'s';for(const k of['tgt','top','up','fail'])delete o[k];draw()},
  emom(v){emom(+v)},cd(v,b){rest(v*60,b.dataset.l);tickR()},
- radd(v){if(R){R.end+=v*1000;R.tot=Math.max(R.tot,(R.end-Date.now())/1000);keep();tickR()}},rend(){R=null;keep();tickR()},
+ radd(v){if(R){R.end+=v*1000;R.tot=Math.max(R.tot,(R.end-(R.pause||Date.now()))/1000);keep();tickR()}},rpause(){if(!R)return;if(R.pause){R.end+=Date.now()-R.pause;delete R.pause}else R.pause=Date.now();keep();tickR()},rend(){R=null;keep();tickR()},
  tstop(){adv()},tskip(){adv()},tend(){endT(false)},tpause(){if(T.pause){T.t0+=Date.now()-T.pause;T.pause=0}else T.pause=Date.now();keep();drawT()},
  fin(){const l=cl(act);if(!exOf(l).length){toast('Upiši bar jednu seriju pa završi.');return}const id=act.edit||'s'+Date.now(),now=Date.now();const doc={wid:l.wid,name:l.name,place:l.place||'',light:!!l.light,note:l.note||'',at:l.date&&l.date!==key(l.edit?l.at:now)?+fromKey(l.date):l.edit?l.at:now,dur:l.edit?l.dur||0:Math.min(180,Math.max(1,Math.round((now-l.at)/6e4))),blocks:l.blocks.map(b=>({...b,ex:b.ex.map(({cust,...e})=>e)}))};put('log',id,doc);act=null;R=null;keep();try{wl?.release()}catch{}sum=id;V='napredak';draw();top()},
  drop(){const a=act;act=null;R=null;keep();draw();top();toast(a.edit?'Ispravka je odbačena.':'Trening je odbačen.',()=>{act=a;V='danas';keep()})},
