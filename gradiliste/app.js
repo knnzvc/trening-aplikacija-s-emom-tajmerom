@@ -134,7 +134,7 @@ function zbir(id, k = mk()) {
   return { sati: Math.max(0, r2(sati + kor)), dnevno: r2(sati), kor, dan, fali };
 }
 
-/* Pozdrav pri otvaranju: tekst uleti 0,2 s, stoji 0,3 s i nestane za 0,2 s (vidi index.html). Ne smeta dodirima. */
+/* Pozdrav pri otvaranju: tekst uleti 0,2 s, stoji 1 s i nestane za 0,2 s (vidi index.html). Ne smeta dodirima. */
 function pozdrav() {
   const t = S.pozdrav.trim(), staro = $('#pozdrav'); if (staro) staro.remove(); if (!t) return;
   const e = document.createElement('div'); e.id = 'pozdrav'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<b>${esc(t)}</b>`;
