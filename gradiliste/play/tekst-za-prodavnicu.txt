@@ -1,0 +1,34 @@
+NAZIV (najviše 30 znakova)
+Gradilište: sati i plate
+
+KRATAK OPIS (najviše 80 znakova)
+Evidencija radnika, sati, isplata i troškova na gradilištu. Radi bez interneta.
+
+PUNI OPIS
+Gradilište je jednostavna evidencija za poslovođe, male izvođače i sve koji vode radnike na terenu.
+
+RADNICI I SATI
+• baza radnika sa satnicom ili fiksnom platom
+• svaki dan označiš ko je na poslu, pa upišeš sate
+• spisak se prenosi u sljedeći mjesec
+• veličine i rok za HTZ opremu
+
+ISPLATE
+• zarada, dio za banku i avans na rate
+• PDF za isplatu i Excel tabela na kraju mjeseca
+• ukupno keša za isplatu, u KM i EUR
+
+GRADILIŠTE
+• dnevnik radova sa brojem radnika za svaki dan
+• troškovi sa slikom računa
+• vozila i mašine, registracija i kvarovi
+• gorivo po radniku i vozilu
+• broj doručaka i večera, zadaci i podsjetnici
+
+TVOJI PODACI OSTAJU TVOJI
+Sve je na tvom telefonu. Nema registracije i nema slanja podataka nama. Kopiju čuvaš gdje želiš, npr. na svom Google Driveu. Iznosi su zaključani otiskom prsta ili šifrom.
+
+Aplikacija je pomoć u evidenciji i ne zamjenjuje knjigovodstvo ni zakonsku evidenciju rada.
+
+KATEGORIJA: Posao (Business)
+KONTAKT: [tvoj email za korisnike]

@@ -19,3 +19,7 @@ Korisnik na svom Google nalogu napravi besplatnu bazu (Firebase Realtime Databas
 - `mjesto/gorivo/telefon` i `mjesto/v/telefon`: svi upisi s tog telefona od prvog dana prošlog mjeseca (i raniji, ako su poslani tek u zadnjih mjesec dana) i vrijeme zadnjeg slanja
 
 Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj()` u `app.js`). Bez baze isto radi i preko fajla s Vibera.
+
+## Izdanje za Google Play
+
+`android/play.sh` od istog koda pravi `build/play/gradiliste.aab` za Play Console i `gradiliste-play.apk` za probu. To izdanje ima svoj ID (`app.gradiliste.evidencija`), cilja Android 16, nema znakova proizvođača, imenika, interneta ni ugrađene šifre (`JAVNA` u `app.js`). Za svaku novu verziju na Play Storeu povećaj `KOD` i `VERZIJA`. Politika privatnosti i tekst za prodavnicu su u `play/`.

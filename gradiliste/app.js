@@ -46,6 +46,7 @@ const IME_T = izraz(MARKA.filter(m => m.uTekstu), m => m.uTekstu === 1 ? m.rijec
 /* Ćirilica se čita kao latinica bez kvačica (Голф = Golf); mjesto[i] je položaj u izvornom tekstu, jer su љ, њ i џ po dva slova */
 const CIR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'd', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
 function nadjiMarke(s, { re, l }) {
+  if (self.JAVNA) return [];
   const mjesto = []; let t = ''; s = String(s);
   for (let i = 0; i < s.length; i++) for (const c of CIR[s[i].toLowerCase()] || s[i]) { t += c; mjesto.push(i); }
   mjesto.push(s.length);
@@ -86,7 +87,9 @@ const radnika = n => rijec(n, 'radnik', 'radnika', 'radnika');
 
 /* Kad se karta dopuni, broj se poveća, pa se kilometri izračunaju ponovo; oni upisani rukom ostaju */
 const KARTA_V = 4;
-const prazno = () => ({ v: 2, karta: KARTA_V, radnici: [], mjeseci: {}, avansi: [], redovni: [], vozila: [], kvarovi: [], zadaci: [], mjesta: [], gradovi: [], traze: [], gradilista: [], naKarti: {}, pranje: [], vidjeno: {}, valuta: 'KM', potpis: 'Kneževič', pozdrav: 'Dobar dan!', slika: '' });
+/* Izdanje za Play Store (android/play.sh): bez znakova proizvođača, imenika, veze s drugim telefonom i ličnih podešavanja */
+const JAVNA = !!self.JAVNA;
+const prazno = () => ({ v: 2, karta: KARTA_V, radnici: [], mjeseci: {}, avansi: [], redovni: [], vozila: [], kvarovi: [], zadaci: [], mjesta: [], gradovi: [], traze: [], gradilista: [], naKarti: {}, pranje: [], vidjeno: {}, valuta: 'KM', potpis: JAVNA ? '' : 'Kneževič', pozdrav: 'Dobar dan!', slika: '' });
 const ISO = /^\d{4}-\d\d-\d\d$/, ID = /^[a-z0-9]\w{0,39}$/i;
 const svoje = (o, k) => Object.prototype.hasOwnProperty.call(o, k), jeObjekat = o => !!o && typeof o === 'object' && !Array.isArray(o);
 /* Adresa baze i tajna kojom je zaključano sve u njoj; druge adrese osim Googleove baze se ne primaju */
@@ -273,7 +276,7 @@ function render() {
   $('#nav').innerHTML = [['dan', 'RADE DANAS'], ['todo', `TO DO${otvoreni().length ? ` (${otvoreni().length})` : ''}`], ['spisak', 'Radnici'], ['dnevnik', 'Dnevnik'], ['gorivo', 'Gorivo'], ['vozila', 'Vozila'], ['kvarovi', 'Kvarovi'], ['troskovi', 'Troškovi'], ['mjesec', 'Mjesec'], ['kes', 'Keš'], ['vise', ZUPC]]
     .map(([k, t]) => `<button data-a="tab" data-v="${k}" data-f="t${k}" class="${{ dan: 'dn', vise: 'vs' }[k] || ''}${tab === k ? ' on' : ''}"${tab === k ? ' aria-current="page"' : ''}${k === 'vise' ? ' aria-label="Podešavanja"' : ''}>${t}</button>`).join('');
   app.innerHTML = { dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: vTroskovi, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, vise: vVise }[tab]() +
-    `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}${self.AUTOR ? `<small class="autor">${esc(self.AUTOR)}</small>` : ''}</div>`;
+    (!S.slika && !S.potpis && !self.AUTOR ? '' : `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}${self.AUTOR ? `<small class="autor">${esc(self.AUTOR)}</small>` : ''}</div>`);
   if (fokus) { const e = document.querySelector(`[data-f="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (e.type === 'text') e.setSelectionRange(e.value.length, e.value.length); } }
 }
 
@@ -406,7 +409,7 @@ function vSpisak() {
   const sat = r => { const x = r.id in m.spisak ? (m.fiksno || {})[r.id] : r.fiksno; if (x != null) return `fiksna plata ${iznos(x)} ${esc(S.valuta)}`; const s = r.id in m.spisak ? m.spisak[r.id] : r.satnica; return s == null ? '<span class="bad">satnica nije upisana</span>' : `${iznosS(s)} ${esc(S.valuta)} na sat`; };
   const dug = r => { const d = avansi(r.id).dug; return d ? `<br>duguje avans ${iznos(d)} ${esc(S.valuta)}` : ''; };
   return `<div class="sec">${dvijeKartice()}${prenos()}<div><h2>${sp.length ? `${radnika(n)} u spisku` : 'Upiši prvog radnika'}</h2><p class="m">${sp.length ? `Kvačica znači da radnik radi u mjesecu ${MJ[cur.m].toLowerCase()}.` : 'Radnik ostaje u bazi i za naredne mjesece.'}</p></div>
-    <button class="pri" data-a="novi">Dodaj radnika</button>${zaHtz().length ? `<button data-a="porucihtz">Poruči novu HTZ opremu (${zaHtz().length})</button>` : ''}${sp.length ? `<button data-a="spavanje">Odakle su i ko spava (${sp.filter(r => r.id in m.spisak && r.spava).length})</button>${N && N.contacts ? '<button data-a="imenik">Poveži brojeve iz imenika</button>' : ''}${dugmeIznosi()}` : ''}</div>
+    <button class="pri" data-a="novi">Dodaj radnika</button>${zaHtz().length ? `<button data-a="porucihtz">Poruči novu HTZ opremu (${zaHtz().length})</button>` : ''}${sp.length ? `<button data-a="spavanje">Odakle su i ko spava (${sp.filter(r => r.id in m.spisak && r.spava).length})</button>${N && N.contacts && !JAVNA ? '<button data-a="imenik">Poveži brojeve iz imenika</button>' : ''}${dugmeIznosi()}` : ''}</div>
     <div class="gr">${sp.map(r => `<div class="li duo"><button class="who" role="checkbox" aria-checked="${r.id in m.spisak}" data-a="uspisku" data-id="${r.id}" data-f="s${r.id}"><span class="box"></span><span class="g">${esc(r.ime)}<small class="num">${sat(r)}${dug(r)}${r.odakle ? `<br>${esc(r.odakle)}` : ''}${r.spava ? '<br>spava na gradilištu' : ''}${r.tel ? `<br>${esc(r.tel)}` : ''}${r.vozilo && markaV(vozilo(r.vozilo).naziv) ? `<br>${znakV(vozilo(r.vozilo).naziv)}` : ''}</small></span></button><div class="rk">${[['t', 'Radno mjesto', r.mjesto, opcijeMjesta(r.mjesto, 'Radno mjesto')], ['v', 'Mašina', r.vozilo, opcijeMasina(r.vozilo, 'Mašina')]].map(([p, n, x, o]) => `<select class="rms${x ? '' : ' m'}" data-p="${p}" data-id="${r.id}" data-f="r${p}${r.id}" aria-label="${n}: ${esc(r.ime)}">${o}</select>`).join('')}<button class="ed" data-a="uredi" data-id="${r.id}" aria-label="Izmijeni: ${esc(r.ime)}">Izmijeni</button></div>${dugmeHtz(r)}</div>`).join('')}</div>`;
 }
 /* Zarada i banka za mjesec; banka je undefined dok se ne upiše */
@@ -638,7 +641,7 @@ function vKvarovi() {
   return `<div class="sec"><button class="pri" data-a="novikvar">Upiši kvar</button>${l.length ? '<div class="row"><button data-a="pdfkvar">Preuzmi PDF</button><button data-a="xkvar">Preuzmi Excel</button></div><p class="m">Kvačicom označi šta je popravljeno. Nepopravljeno se prenosi u sljedeći mjesec.</p>' : `<p class="m">Za ${MJ[cur.m].toLowerCase()} nema upisanih kvarova.</p>`}</div>
     ${o.length ? `<h2>U kvaru (${o.length})</h2><div class="gr">${o.map(red).join('')}</div>` : ''}${p.length ? `<h2>Popravljeno (${p.length})</h2><div class="gr">${p.map(red).join('')}</div>` : ''}`;
 }
-const REDOVNI = 2000;
+const REDOVNI = JAVNA ? 0 : 2000;
 const redovni = (k = mk()) => { const l = S.redovni.filter(x => x.od <= k).sort((a, b) => a.od < b.od ? -1 : 1); return l.length ? l[l.length - 1].iznos : REDOVNI; };
 function kes(k = mk()) {
   const o = obracun(k), red = redovni(k), poc = isplata(red), tr = sviTroskovi(k), zb = p => r2(o.reduce((s, r) => s + Math.max(0, r[p]), poc[p]));
@@ -657,7 +660,7 @@ function vKes() {
   const fali = x.o.reduce((s, r) => s + r.fali, 0), bez = x.o.filter(r => r.satnica == null && r.fiksno == null).length, minus = x.o.filter(r => r.ost < 0).length;
   return `<div class="sec"><div class="kes num"><p>Ukupno keša za preuzeti</p><b>${KM(x.uk, x.uk2)} ${v1}</b>${dva ? `<b>${E(x.uk, x.uk2)} EUR</b>` : ''}</div>
     <table class="num"><thead><tr><td></td><th scope="col">${v1}</th>${dva ? '<th scope="col">EUR</th>' : ''}</tr></thead><tbody>
-      ${red('Plate u kešu', x.plate, x.plate2)}${red('Troškovi', x.tr, x.tr2)}${red('Ukupno', x.uk, x.uk2, 'jak')}</tbody></table>
+      ${red(JAVNA && x.red ? 'Plate i redovni troškovi' : 'Plate u kešu', x.plate, x.plate2)}${red('Troškovi', x.tr, x.tr2)}${red('Ukupno', x.uk, x.uk2, 'jak')}</tbody></table>
     ${fali || bez ? `<p class="bad">Iznos za plate još nije potpun: ${[fali ? `na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} nisu upisani sati` : '', bez ? `bez satnice ${radnika(bez)}` : ''].filter(Boolean).join(', ')}.</p>` : ''}
     ${minus ? `<p class="m">Na banku je više od zarade: ${radnika(minus)}. Njihov minus ne umanjuje keš za ostale.</p>` : ''}
     <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button class="pri" data-a="slikakes">Napravi sliku</button><button data-a="sakrij">Sakrij iznose</button></div>`;
@@ -895,6 +898,7 @@ function krajVeze() {
   izmjena(() => { S.sipac.baza = S.sipac.veza.url; delete S.sipac.veza; }); vezaKod = null; toast('Veza je prekinuta. Upisano gorivo ostaje.');
 }
 function vSipac() {
+  if (JAVNA) return '';
   if (!N || !N.sendFile) return '';
   const p = sipac(), z = spisakZaSipaca(), novih = [...z.radnici, ...z.vozila].filter(x => !p.ids.includes(x.id)).length, t = Math.max(0, ...Object.values(p.zadnji).flatMap(x => Object.values(x)));
   const radi = !(vezaKod && vezaKod !== 200), zadnje = `Zadnji put poslano ${kadJe(t)}.`;
@@ -1161,11 +1165,11 @@ function vVise() {
     <div class="sec"><h2>Valuta satnice</h2><label>Valuta<select id="valuta">${['KM', 'BAM', '€', 'RSD', 'CHF', '$'].map(v => `<option${v === S.valuta ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
     <div class="sec"><h2>Zvuk</h2><button class="who" role="checkbox" aria-checked="${S.zvuk !== false}" data-a="zvuk" data-f="zvuk"><span class="box"></span><span class="g">Zvučna potvrda pri označavanju<small>Glasnoća je ista kao za muziku i video.</small></span></button></div>
     ${N && N.reminders ? podsjetnici(N.reminders()) : ''}
-    <div class="sec"><h2>Početno stanje plata</h2><p class="num">Plate u kartici Keš svaki mjesec kreću od <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>, a na to se dodaju plate radnika u kešu.</p><button data-a="redovni">Promijeni početno stanje</button></div>
+    <div class="sec"><h2>${JAVNA ? 'Redovni mjesečni troškovi' : 'Početno stanje plata'}</h2><p class="num">${JAVNA ? 'Iznos koji se u kartici Keš svaki mjesec dodaje na plate:' : 'Plate u kartici Keš svaki mjesec kreću od'} <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>${JAVNA ? '.' : ', a na to se dodaju plate radnika u kešu.'}</p><button data-a="redovni">${JAVNA ? 'Promijeni iznos' : 'Promijeni početno stanje'}</button></div>
     <div class="sec"><h2>Pranje vozila</h2><p class="num">${vazi(S.pranje, mk(T.y, T.m)) ? `Cijena jednog pranja: <b>${money(vazi(S.pranje, mk(T.y, T.m)).iznos)} ${esc(S.valuta)}</b>` : 'Cijena jednog pranja nije upisana.'}</p><p class="m">Broj pranja se štiklira u kartici Troškovi.</p><button data-a="cijenapranja">${S.pranje.length ? 'Promijeni cijenu' : 'Upiši cijenu'}</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
     <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>
-    ${N && N.autoState ? autoKopija() : ''}`;
+    ${N && N.autoState ? autoKopija() : ''}${JAVNA ? `<div class="sec"><h2>Šifra</h2><p>${S.sifra ? 'Šifra je napravljena.' : 'Još nemaš šifru.'}</p><button data-a="novasifra">${S.sifra ? 'Promijeni šifru' : 'Napravi šifru'}</button></div><div class="sec"><h2>O aplikaciji</h2><button data-a="privatnost">Privatnost i izvori podataka</button></div>` : ''}`;
 }
 
 /* ---- Prozori ---- */
@@ -1497,10 +1501,22 @@ function formaZad(t) {
 /* Skica se čuva prije otvaranja kamere, jer Android tada zna ugasiti aplikaciju */
 let forma = null;
 /* Šifra i AUTOR (red ispod potpisa) se ugrađuju pri pravljenju APK-a (sifra.js), nisu u repozitoriju */
+const sifra = () => JAVNA ? S.sifra : self.SIFRA;
+/* U izdanju za Play Store svako pravi svoju šifru, kad mu prvi put zatreba ili u podešavanjima */
+function novaSifra(gotovo) {
+  otvori(`<form novalidate><div><h2>${S.sifra ? 'Nova šifra' : 'Napravi svoju šifru'}</h2><p>Šifra otključava iznose kad otisak prsta nije dostupan i traži se prije brisanja svih troškova. Zapamti je.</p></div><label>Šifra, 4 do 8 brojeva<input name="s" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><label>Ponovi šifru<input name="d" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><p class="bad" role="alert"></p>
+    <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+    const v = f.s.value.trim(); if (!/^\d{4,8}$/.test(v)) { f.s.focus(); return greska('Upiši 4 do 8 brojeva.'); }
+    if (v !== f.d.value.trim()) { f.d.value = ''; f.d.focus(); return greska('Šifre nisu iste.'); }
+    S.sifra = v; save(); zatvori(); if (gotovo) gotovo(); else toast('Šifra je sačuvana.');
+  });
+  dlg.querySelector('input').focus();
+}
 function traziSifru(naslov, tekst, dugme, gotovo) {
+  if (JAVNA && !S.sifra) return novaSifra(() => traziSifru(naslov, tekst, dugme, gotovo));
   otvori(`<form novalidate><div><h2>${naslov}</h2><p class="num">${tekst}</p></div><label>Šifra<input name="s" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><p class="bad" role="alert"></p>
     <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">${dugme}</button></div></form>`, f => {
-    if (!self.SIFRA || f.s.value.trim() !== self.SIFRA) { f.s.value = ''; f.s.focus(); return greska('Šifra nije tačna.'); }
+    if (!sifra() || f.s.value.trim() !== sifra()) { f.s.value = ''; f.s.focus(); return greska('Šifra nije tačna.'); }
     zatvori(); gotovo();
   });
   dlg.querySelector('input').focus();
@@ -1623,8 +1639,8 @@ function formaCijenaPranja() {
 }
 function formaRedovni() {
   const od = mk(T.y, T.m);
-  otvori(`<form novalidate><h2>Početno stanje plata</h2><label>Iznos svaki mjesec (${esc(S.valuta)})<input name="b" inputmode="decimal" autocomplete="off" value="${fmt(redovni(od))}"></label>
-    <p class="m">Važi za ${uMj(od)} i mjesece poslije njega. Raniji mjeseci ostaju kako jesu. Upiši 0 ako ne treba početno stanje.</p><p class="bad" role="alert"></p><div class="row"><button type="button" data-a="zatvori">Zatvori</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+  otvori(`<form novalidate><h2>${JAVNA ? 'Redovni mjesečni troškovi' : 'Početno stanje plata'}</h2><label>Iznos svaki mjesec (${esc(S.valuta)})<input name="b" inputmode="decimal" autocomplete="off" value="${fmt(redovni(od))}"></label>
+    <p class="m">Važi za ${uMj(od)} i mjesece poslije njega. Raniji mjeseci ostaju kako jesu. Upiši 0 ako ne treba.</p><p class="bad" role="alert"></p><div class="row"><button type="button" data-a="zatvori">Zatvori</button><button class="pri">Sačuvaj</button></div></form>`, f => {
     const v = broj(f.b.value); if (v == null) { f.b.focus(); return greska('Upiši iznos kao broj, na primjer 2000.'); }
     izmjena(() => { S.redovni = S.redovni.filter(x => x.od < od).concat({ od, iznos: v }); }); zatvori();
   });
@@ -1919,6 +1935,8 @@ const A = {
   racun(b) { racun(b.dataset.id); },
   brisitrosak(b) { obrisiTrosak(b.dataset.id); },
   slikakes() { slikaKes(); },
+  novasifra() { novaSifra(() => { render(); toast('Šifra je sačuvana.'); }); },
+  privatnost() { otvori('<div class="f"><h2>Privatnost</h2><p>Radnici, sati, troškovi i slike računa ostaju na ovom telefonu. Aplikacija ih ne šalje nama niti bilo kome. Napuste ga samo kad ti sačuvaš ili pošalješ kopiju, tabelu ili poruku, uključiš automatsku kopiju, ili ako tvoj telefon pravi Googleovu rezervnu kopiju aplikacija.</p><p>Podatke brišeš u aplikaciji ili brisanjem same aplikacije. Prije upisa tuđih podataka obavijesti radnike, jer si ti odgovoran za njih.</p><h2>Izvori</h2><p>Karta: © OpenStreetMap contributors i Overture Maps Foundation, licenca ODbL 1.0 (openstreetmap.org/copyright). Fontovi: Arimo, Great Vibes i Montserrat, licenca SIL OFL 1.1.</p><button class="pri" data-a="zatvori">Zatvori</button></div>'); },
   prikazikes() { potvrdi({ opis: 'Prikaz iznosa u kartici Keš', naslov: 'Prikaži iznose', tekst: '', dugme: 'Prikaži', iliSifra: true, gotovo() { vidi = kesVidi = true; render(); } }); },
   prikazi() { otkljucaj(() => {}); },
   sakrij: zakljucaj,

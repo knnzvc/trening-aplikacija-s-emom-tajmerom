@@ -15,6 +15,8 @@ import android.os.Bundle;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.*;
 import app.gradiliste.veza.Veza;
 import java.io.*;
@@ -58,7 +60,19 @@ public class Main extends Activity {
                 return !HOST.equals(r.getUrl().getHost());
             }
         });
-        setContentView(web);
+        if (Build.VERSION.SDK_INT >= 35 && getApplicationInfo().targetSdkVersion >= 35) { // Android tada crta stranicu i ispod traka telefona, pa joj se ostavi mjesto
+            android.widget.FrameLayout okvir = new android.widget.FrameLayout(this);
+            okvir.setBackgroundColor(0xff1a3e62);
+            okvir.addView(web);
+            okvir.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets w) {
+                    android.graphics.Insets n = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    v.setPadding(n.left, n.top, n.right, n.bottom);
+                    return WindowInsets.CONSUMED;
+                }
+            });
+            setContentView(okvir);
+        } else setContentView(web);
         web.loadUrl(BASE);
         Podsjetnik.zakazi(this);
         AutoKopija.zakazi(this);
