@@ -17,7 +17,7 @@ const COL=['log','body','tests','plan','cfg','day'],srv=LS.get('cache')||{},ops=
 let base=null,ready=false,offline=false,busy=false;
 COL.forEach(c=>srv[c]??={});
 const all=c=>{const o={...srv[c]};ops.forEach(p=>{if(p.c===c)p.d?o[p.id]=p.d:delete o[p.id]});return o};
-const put=(c,id,d)=>{const i=ops.findIndex(p=>p.c===c&&p.id===id);if(i>=0)ops.splice(i,1);ops.push({c,id,d:d&&cl(d),t:Date.now()});LS.set('ops',ops);flush();promjena()};
+const put=(c,id,d,t=Date.now())=>{const i=ops.findIndex(p=>p.c===c&&p.id===id);if(i>=0)ops.splice(i,1);ops.push({c,id,d:d&&cl(d),t});LS.set('ops',ops);flush();promjena()};
 const flush=async()=>{if(!base||busy)return;busy=true;try{while(ops.length){const p=ops[0],r=base(p.c).doc(p.id);p.d?await r.set(p.d):await r.delete();p.d?srv[p.c][p.id]=p.d:delete srv[p.c][p.id];const i=ops.indexOf(p);if(i>=0)ops.splice(i,1);LS.set('ops',ops);LS.set('cache',srv)}}catch(e){}busy=false;stat()};
 setInterval(flush,30000);addEventListener('online',flush);
 const stat=()=>{const e=$('#stat');if(e)e.textContent=A5?(A5.driveInfo()?'Napredak se čuva na telefonu i na Google Driveu.':'Podaci su samo na ovom telefonu. Google Drive uključi u kartici Plan.'):offline?'Podaci se čuvaju samo na ovom uređaju.':ops.length?'Čeka na slanje: '+ops.length+'. Sačuvano je na ovom uređaju.':ready?'Sve je sačuvano na tvom nalogu.':'Povezujem se…'};
@@ -292,7 +292,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shCb)shut()});$('#sheet').onclick=e=>{if(e.target===e.currentTarget)shut()};
 // dugme Nazad u Android aplikaciji: true = obrađeno ovdje
 self.nazad=()=>{if(shCb)shut();else if(T)return true;else if(ed){ed=null;draw()}else if(V!=='danas')A.tab('danas');else return false;return true};
-const boot=s=>{uzmi();if(s?.V){({V,sel,act,ed,T,R,F,len,home}=s)}draw();drawT();awake();if(A5){offline=true;ready=true;if(self.MOJE?.inj&&!all('cfg').rem?.inj)setR('inj',{});draw();zakazi();dsync()}else connect();setTimeout(()=>{if(!ready)stat()},1e4)};
+const boot=s=>{uzmi();if(s?.V){({V,sel,act,ed,T,R,F,len,home}=s)}draw();drawT();awake();if(A5){offline=true;ready=true;if(self.MOJE?.inj&&!all('cfg').rem?.inj)put('cfg','rem',{...all('cfg').rem,inj:rem().inj},ops.find(p=>p.id==='rem')?.t||0);/* t=0: početna vrijednost nikad ne prepisuje podešeno na drugom telefonu */draw();zakazi();dsync()}else connect();setTimeout(()=>{if(!ready)stat()},1e4)};
 const hot=self.claude?.hot;hot?.snapshot?.(()=>cl({V,sel,act,ed,T,R,F,len,home}));
 let up=0;const once=s=>{if(!up){up=1;boot(s)}};if(hot?.ready){hot.ready(once);setTimeout(once,1500)}else once(hot?.data);
 }
