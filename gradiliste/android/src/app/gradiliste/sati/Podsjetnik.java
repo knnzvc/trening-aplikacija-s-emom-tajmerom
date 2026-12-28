@@ -22,7 +22,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -240,6 +240,17 @@ public class Podsjetnik extends BroadcastReceiver {
         pref(c).edit().putString("poruka", m).apply();
     }
 
+    /** Ko je nasuo više goriva nego što je predviđeno; računa app.js. Prazan naslov uklanja obavještenje, a bez novo se samo tiho mijenja ono koje još stoji.
+        Vraća false ako obavještenja nisu uključena ili dozvoljena, pa se javi kasnije. */
+    static boolean gorivo(Context c, String naslov, String tekst, boolean novo) {
+        if (naslov.isEmpty()) { nm(c).cancel(GORIVO); return true; }
+        if (!ukljucen(c) || !nm(c).areNotificationsEnabled()) return false;
+        boolean stoji = false;
+        for (StatusBarNotification s : nm(c).getActiveNotifications()) if (s.getId() == GORIVO) stoji = true;
+        if (novo || stoji) nm(c).notify(GORIVO, gradi(c, naslov, tekst).setOnlyAlertOnce(!novo).setContentIntent(otvori(c, 12, "gorivo")).build());
+        return true;
+    }
+
     /** Jedno obavještenje za sve nezavršene; svaki sat zamijeni prethodno. */
     private static void zadaci(Context c, boolean tiho) {
         List<String> l = zadaci(podaci(c));
@@ -282,6 +293,7 @@ public class Podsjetnik extends BroadcastReceiver {
             }
             if (s.getId() == VECERE) { vecere(c, true); continue; }
             if (s.getId() == ZADACI) { zadaci(c, true); continue; }
+            if (s.getId() == GORIVO) continue;
             if (s.getId() == DNEVNIK) { if (imaDnevnik(podaci(c), Calendar.getInstance())) nm(c).cancel(DNEVNIK); continue; }
             int[] p = danas(c);
             int n = p[0];

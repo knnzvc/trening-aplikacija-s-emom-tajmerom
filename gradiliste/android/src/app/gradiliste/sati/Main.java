@@ -97,6 +97,7 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("poruka", false)) js("self.otvoriPoruku&&otvoriPoruku()");
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
         else if (i.getBooleanExtra("zadaci", false)) js("self.otvoriZadatke&&otvoriZadatke()");
+        else if (i.getBooleanExtra("gorivo", false)) js("self.otvoriGorivo&&otvoriGorivo()");
         else if (i.getBooleanExtra("dnevnik", false)) js("self.otvoriDnevnik&&otvoriDnevnik()");
         else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
     }
@@ -187,8 +188,12 @@ public class Main extends Activity {
         @JavascriptInterface public void setReminders(boolean on) {
             Podsjetnik.pref(Main.this).edit().putBoolean("ukljucen", on).commit();
             Podsjetnik.zakazi(Main.this);
-            if (on) runOnUiThread(new Runnable() { @Override public void run() { traziDozvolu(); } });
+            if (on) allowNotify();
         }
+
+        /** Pita za obavještenja ako još nisu dozvoljena. */
+        @JavascriptInterface public void allowNotify() { runOnUiThread(new Runnable() { @Override public void run() { traziDozvolu(); } }); }
+        @JavascriptInterface public boolean fuelAlert(String naslov, String tekst, boolean novo) { return Podsjetnik.gorivo(Main.this, naslov, tekst, novo); }
 
         @JavascriptInterface public void testReminder() { Podsjetnik.obroci(Main.this, Podsjetnik.danas(Main.this)[0], false); }
         @JavascriptInterface public void notificationSettings() { startActivity(Podsjetnik.postavke(Main.this)); }
