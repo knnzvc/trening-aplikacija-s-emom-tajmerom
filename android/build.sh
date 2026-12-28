@@ -13,6 +13,12 @@ for w in 400 500 600 700; do for s in latin-ext latin; do
 done; done > "$B/assets/fonts.css"
 cp "$B/npm/package/files/fira-sans-cyrillic-700-normal.woff2" "$B/assets/fonts/"
 echo "@font-face{font-family:'Fira Sans';font-weight:700;src:url(fonts/fira-sans-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0400-045F}" >> "$B/assets/fonts.css"
+mkdir "$B/npm/gv"; (cd "$B/npm/gv" && npm pack --silent @fontsource/great-vibes@5.2.5 >/dev/null && tar xzf ./*.tgz)
+for s in latin-ext latin; do
+  cp "$B/npm/gv/package/files/great-vibes-$s-400-normal.woff2" "$B/assets/fonts/"
+  r=$([ $s = latin ] && echo 'U+0000-00FF' || echo 'U+0100-02BA')
+  echo "@font-face{font-family:'Great Vibes';font-weight:400;src:url(fonts/great-vibes-$s-400-normal.woff2) format('woff2');unicode-range:$r}"
+done >> "$B/assets/fonts.css"
 sed 's#<link rel="stylesheet" href="https://fonts.googleapis[^>]*>#<link rel="stylesheet" href="fonts.css">#' ../index.html > "$B/assets/index.html"
 grep -q 'href="fonts.css"' "$B/assets/index.html"
 # MOJE = privatni početni podsjetnici (js fajl van repozitorija), nije obavezno

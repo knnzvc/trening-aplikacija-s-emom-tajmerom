@@ -2,7 +2,7 @@
 <html lang="bs"><head><meta charset="utf-8"><meta name="theme-color" content="#0b0a08"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Кнежевич тренировка</title>
 <meta name="claude:search" content="Aplikacija za trening s girjama i u parku: pet treninga sedmično, superset blokovi, pauze, minutni krugovi (EMOM) i mjerenje držanja. Korisnik označi girje koje ima pri ruci i dobije prilagođene vježbe, bilježi težine, ponavljanja i sekunde, prati napredak, testove, vagu i struk. Tamna tema, crna sa zlatnom, uz animirano odbrojavanje. Workout tracker, kettlebell log, interval timer.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Great+Vibes&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0b0a08;--ink:#f6f0e0;--mut:#b5aa90;--line:#342d1e;--soft:#1b1811;--navy:#15120c;--gold:#e2b23c;--hi:#ffe08a;--on:#141005;
 --c:var(--gold);--t:#241e11;--k:#f0c75e}
@@ -87,6 +87,34 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 .vr{display:flex;gap:4px}.vr input{width:118px}.vr button{padding:4px 12px;background:var(--bg)}.ed .chk{border:0;display:flex;font-size:16px}
 .vod{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 32px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#fx *,#tm .big,.mg,.dah,.zz text{animation:none!important}#fx .l,#fx .d{transform:scaleY(var(--b))}#fx.kraj{display:none}}
+/* Staklo: proziran sloj preko zlatnog sjaja. Zamućenje imaju samo dijelovi koji stoje, zbog brzine na slabijim telefonima. */
+:root{--st:linear-gradient(140deg,#ffe9b01f,#ffe9b00a 45%,#ffe9b014);--rub:#ffe3a033;--sj:inset 0 1px #fff3cf38,0 8px 24px #0006}
+html{background:var(--bg)}body{background:none}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 100% 12%,#a8781f73,transparent 48%),radial-gradient(circle at 0 58%,#7a551566,transparent 46%),radial-gradient(circle at 92% 100%,#94691c70,transparent 48%),#0b0a08}
+.blk,.ed,.ex,.ttl,.nums>div,.up{background:var(--st);border:1px solid var(--rub);box-shadow:var(--sj);border-radius:18px}
+.ex{padding:14px;margin-top:12px}.ttl{padding:12px;margin-top:12px}.nums{gap:8px}.nums>div{padding:10px 12px;font-size:15px;line-height:1.3}
+.seg{background:#ffe9b012;border:1px solid var(--rub)}.seg .on{background:#ffe9b026;box-shadow:inset 0 1px #fff3cf40}
+button:not(.pri,.lnk,.go,.on,.done,.big,.main,.dd,.op *){box-shadow:inset 0 1px #fff3cf24}
+.days button,.set button,.pill:not(.s){background:#ffe9b017}.days .done,.days .done.on,.set.ok button{background:linear-gradient(var(--hi),var(--gold));color:var(--on)}
+.pri,.bl .on,.op .on,.ttl>b,.code,.pill.s{background:linear-gradient(var(--hi),var(--gold));color:var(--on)}
+input,select,textarea,.dd,.vr button,.bl button:not(.on){background:#0000004d;border-color:var(--rub)}.bl button:not(.on){border-color:var(--mut)}
+nav,#rest,#sheet>div,#toast{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+nav{background:#14110bb8;border-top:1px solid var(--rub);box-shadow:inset 0 1px #fff3cf1f}nav .on{color:var(--hi);border-color:var(--gold)}nav button{box-shadow:none!important}
+#rest{background:#1f190dcc;border-top:1px solid var(--rub)}#rest button{border:1px solid var(--rub)}
+#sheet{background:#0008;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#sheet>div{background:#1b160ce0;border:1px solid var(--rub);border-bottom:0;box-shadow:inset 0 1px #fff3cf4d}
+#toast{background:#33290fe6;color:var(--ink);border:1px solid var(--rub);box-shadow:var(--sj)}#toast button{color:var(--hi)}
+#tm:not(.prep) button:not(.big,.main){background:var(--st);border:1px solid var(--rub)}
+/* Pozdrav pri otvaranju: ista koreografija kao u aplikaciji „Gradilište“, u zlatnom. Dodir ga preskoči. */
+#pozdrav{position:fixed;inset:0;z-index:50;overflow:hidden;background:radial-gradient(circle at 50% 38%,#7d5a17,transparent 62%),linear-gradient(#1f180a,#0b0a08);color:var(--ink);text-align:center;animation:poz 2.4s both}
+#pozdrav::before{content:"";position:absolute;inset:-40px;background:linear-gradient(#ffd97a1a 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#ffd97a1a 1px,transparent 1px) 0 0/40px 40px;animation:pozm 2.4s linear both}
+#pozdrav .sr{position:absolute;inset:0 24px 90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+#pozdrav .zn{flex:none;width:144px;height:144px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(140deg,#ffe9b03d,#ffe9b012);border:1px solid #ffe3a066;box-shadow:0 14px 44px #0009,inset 0 1px #fff3cf80;animation:pozz .6s cubic-bezier(.2,.9,.3,1.3) both}
+#pozdrav svg{width:84px;overflow:visible}#pozdrav .lin{fill:none;stroke:var(--hi);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#pozdrav .lin path{stroke-dasharray:1;animation:pozl .65s .1s ease-out both}#pozdrav .pun{animation:pozf .35s .65s both}
+#pozdrav b{font-size:34px;line-height:1.2;font-weight:700}#pozdrav b span{display:inline-block;overflow:hidden;padding:4px 0;margin:-4px 0;vertical-align:top}#pozdrav i{display:inline-block;font-style:normal;animation:pozt .55s cubic-bezier(.2,.8,.2,1) both}
+#pozdrav hr{flex:none;width:72px;height:4px;margin:0;border:0;border-radius:2px;background:var(--gold);animation:pozc .5s .8s ease-out both}
+#pozdrav p{position:absolute;inset:auto 16px 34px;font-size:14px;font-weight:600;letter-spacing:.08em;color:#d8c48f;animation:pozf .5s .9s both}#pozdrav em{font:400 30px/1 "Great Vibes",cursive;letter-spacing:0;color:var(--hi);margin-left:4px}
+@keyframes poz{0%,84%{transform:none;animation-timing-function:cubic-bezier(.7,0,.8,.4)}100%{transform:translateY(-101%)}}@keyframes pozm{to{transform:translate(20px,20px)}}@keyframes pozz{0%{opacity:0;transform:scale(.6)}}@keyframes pozl{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}}@keyframes pozt{0%{transform:translateY(115%)}}@keyframes pozc{0%{transform:scaleX(0)}}@keyframes pozf{0%{opacity:0}}@keyframes pozg{84%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#pozdrav{animation-name:pozg}#pozdrav *,#pozdrav::before{animation:none!important}}
 </style></head><body>
 <main id="app"><div class="w sec"><h1>Кнежевич тренировка</h1><p>Učitavam…</p></div></main>
 <div id="rest" hidden><i></i><div class="w"><b></b><span></span><button data-a="radd" data-v="-15" aria-label="Skrati 15 sekundi">−15</button><button data-a="radd" data-v="15" aria-label="Produži 15 sekundi">+15</button><button data-a="rpause" id="rp">Pauza</button><button data-a="rend">Dalje</button></div></div>
