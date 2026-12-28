@@ -68,6 +68,14 @@ public class Podsjetnik extends BroadcastReceiver {
     /** Isto pravilo kao dodatak() u app.js. */
     static int obroka(int ljudi) { return ljudi == 0 ? 0 : ljudi > 10 ? ljudi + 2 : ljudi + 1; }
 
+    /** Koliko obroka javiti, isto kao obrok() u app.js: od zadnjeg upisanog broja i razlike u broju ljudi, a dok ništa nije upisano po broju ljudi. */
+    static int komada(String podaci, Calendar dan, String vrsta, int ljudi) {
+        try {
+            JSONObject o = new JSONObject(podaci).getJSONObject("mjeseci").getJSONObject(mjesec(dan)).getJSONObject(vrsta).getJSONObject(String.valueOf(dan.get(Calendar.DAY_OF_MONTH)));
+            return Math.max(0, o.getInt("uk") + ljudi - o.getInt("ljudi"));
+        } catch (JSONException e) { return vrsta.equals("obroci") ? obroka(ljudi) : ljudi; }
+    }
+
     /** {koliko je radnika označeno na poslu tog dana, kolikima na satnici fale sati, za koliko su ljudi obroci javljeni (-1 nisu)}. */
     static int[] prisutni(String podaci, Calendar dan) {
         int[] r = { 0, 0, -1 };
@@ -163,6 +171,10 @@ public class Podsjetnik extends BroadcastReceiver {
         return datum(Calendar.getInstance()).equals(p.getString("poslanoDan", "")) ? p.getInt("poslanoBroj", -1) : -1;
     }
 
+    /** „Danas se ne radi“, s obavještenja ili sa zvonceta u aplikaciji: do kraja dana nema podsjetnika, osim ako se neko ipak označi da je na poslu. */
+    static void preskoci(Context c) { pref(c).edit().putString("preskoci", datum(Calendar.getInstance())).apply(); nm(c).cancel(UPISI); }
+    static boolean neradi(Context c) { return datum(Calendar.getInstance()).equals(pref(c).getString("preskoci", "")) && danas(c)[0] == 0; }
+
     static void zakazi(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         long[] t = sljedeci(Calendar.getInstance());
@@ -173,8 +185,7 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context c, Intent i) {
-        String dan = datum(Calendar.getInstance());
-        if (PRESKOCI.equals(i.getAction())) { pref(c).edit().putString("preskoci", dan).apply(); nm(c).cancel(UPISI); return; }
+        if (PRESKOCI.equals(i.getAction())) { preskoci(c); return; }
         if (KASNIJE.equals(i.getAction())) {
             nm(c).cancel(SATI);
             c.getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 2 * 3600000L,
@@ -183,7 +194,7 @@ public class Podsjetnik extends BroadcastReceiver {
         }
         if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); kopija(c); }
         if (ukljucen(c) && trebaPoruka(podaci(c), Calendar.getInstance())) poruka(c);
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && !dan.equals(pref(c).getString("preskoci", ""))) {
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && !neradi(c)) {
             int termin = i.getIntExtra("termin", 0), o;
             int[] n = danas(c);
             o = odluka(termin, n[0], n[1], n[2]);
@@ -230,7 +241,7 @@ public class Podsjetnik extends BroadcastReceiver {
     private static void vecere(Context c, boolean tiho) {
         int[] v = vecere(podaci(c), Calendar.getInstance());
         if (!trebaVecera(v)) { nm(c).cancel(VECERE); return; }
-        nm(c).notify(VECERE, gradi(c, "Javi broj večera: " + v[0], "Rade i spavaju na gradilištu. Dodirni i otvori Viber.").setOnlyAlertOnce(tiho).setContentIntent(otvori(c, 10, "vecere")).build());
+        nm(c).notify(VECERE, gradi(c, "Javi broj večera: " + komada(podaci(c), Calendar.getInstance(), "vecere", v[0]), "Rade i spavaju na gradilištu. Dodirni i otvori Viber.").setOnlyAlertOnce(tiho).setContentIntent(otvori(c, 10, "vecere")).build());
     }
 
     private static void poruka(Context c) {
@@ -277,9 +288,10 @@ public class Podsjetnik extends BroadcastReceiver {
     static void obroci(Context c, int n, boolean tiho) {
         Calendar d = Calendar.getInstance();
         nm(c).cancel(UPISI);
-        nm(c).notify(OBROCI, gradi(c, "Javi broj doručaka: " + obroka(n), "Dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber.").setOnlyAlertOnce(tiho)
+        int k = komada(podaci(c), d, "obroci", n);
+        nm(c).notify(OBROCI, gradi(c, "Javi broj doručaka: " + k, "Dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber.").setOnlyAlertOnce(tiho)
             .setContentIntent(otvori(c, 3, "obroci")).build());
-        pref(c).edit().putString("poslanoDan", datum(d)).putInt("poslanoBroj", n).apply();
+        pref(c).edit().putString("poslanoDan", datum(d)).putInt("poslanoBroj", k).apply();
     }
 
     /** Poslije svake izmjene: obavještenje koje još stoji mora imati tačan broj. */
@@ -300,7 +312,7 @@ public class Podsjetnik extends BroadcastReceiver {
             if (s.getId() == SATI && p[1] == 0) nm(c).cancel(SATI);
             if (s.getId() == UPISI && n > 0) nm(c).cancel(UPISI);
             if (s.getId() == OBROCI && n > 0 && n == p[2]) nm(c).cancel(OBROCI);
-            else if (s.getId() == OBROCI && n != poslano(c)) { if (n > 0) obroci(c, n, true); else { nm(c).cancel(OBROCI); pref(c).edit().remove("poslanoDan").apply(); } }
+            else if (s.getId() == OBROCI && (n == 0 || komada(podaci(c), Calendar.getInstance(), "obroci", n) != poslano(c))) { if (n > 0) obroci(c, n, true); else { nm(c).cancel(OBROCI); pref(c).edit().remove("poslanoDan").apply(); } }
         }
     }
 

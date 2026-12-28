@@ -215,6 +215,10 @@ public class Main extends Activity {
             if (on) allowNotify();
         }
 
+        /** „Danas se ne radi“ sa zvonceta u aplikaciji; isto kao na obavještenju. */
+        @JavascriptInterface public boolean dayOff() { return Podsjetnik.neradi(Main.this); }
+        @JavascriptInterface public void setDayOff() { Podsjetnik.preskoci(Main.this); }
+
         /** Pita za obavještenja ako još nisu dozvoljena. */
         @JavascriptInterface public void allowNotify() { runOnUiThread(new Runnable() { @Override public void run() { traziDozvolu(); } }); }
         @JavascriptInterface public boolean fuelAlert(String naslov, String tekst, boolean novo) { return Podsjetnik.gorivo(Main.this, naslov, tekst, novo); }
