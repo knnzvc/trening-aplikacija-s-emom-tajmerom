@@ -72,7 +72,8 @@ function znakV(s) {
   return rijec.toLowerCase() === p.m.naziv.toLowerCase() ? esc(s.slice(0, p.od)) + crtajZnak(p.m, rijec) + esc(s.slice(p.kraj)) : `${crtajZnak(p.m)} ${esc(s)}`;
 }
 const p2 = n => String(n).padStart(2, '0');
-const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+/* toPrecision briše grešku računara: 10,5 h × 12,35 = 129,675, a u memoriji je 129,67499… i dalo bi 129,67 umjesto 129,68 kao u Excelu */
+const r2 = n => (Math.sign(n) * Math.round(+(Math.abs(n) * 100).toPrecision(14)) || 0) / 100;
 const fmt = n => String(r2(n)).replace('.', ',');
 const money = n => { const [a, b] = r2(n).toFixed(2).split('.'); return a.replace(/\B(?=(\d{3})+$)/g, '.') + ',' + b; };
 /* Satnica: jedna decimala (12,5); ranije upisane sa dvije se ne zaokružuju */
@@ -1693,12 +1694,12 @@ function excel(k = mk()) {
     if (pr.n) st.push([c(null, s.num), c(`Pranje vozila, ${pr.cijena == null ? `${pr.n} (cijena nije upisana)` : `${pr.n} × ${money(pr.cijena)} ${S.valuta}`}`, s.text), c(null, s.money), c(pr.iznos, s.money), c(null, s.num)]);
     if (b.prije && b.ima) st.unshift([c(null, s.num), c('Preneseno iz ranijih mjeseci', s.text), c(b.prije, s.money), c(null, s.money), c(null, s.num)]);
     const TL = 4 + st.length, pz = b.ima ? r2(b.prije + b.zad) : 0;
-    listovi.push({ name: 'Troškovi i blagajna', freeze: 'A5', portrait: true, cols: [14, 44, 17, 17, 16], rows: [[c(`Troškovi i blagajna, ${naziv(k).toLowerCase()}.`, s.title)], [c(`Broj troškova: ${tr.length}${pr.n ? `, pranja vozila: ${pr.n}` : ''}`, s.sub)], [],
+    listovi.push({ name: 'Troškovi i blagajna', freeze: 'A5', portrait: true, cols: [12, 22, 13, 13, 9], rows: [[c(`Troškovi i blagajna, ${naziv(k).toLowerCase()}.`, s.title)], [c(`Broj troškova: ${tr.length}${pr.n ? `, pranja vozila: ${pr.n}` : ''}`, s.sub)], [],
       [c('Datum', s.head), c('Opis', s.headL), c(`Zaduženo (${S.valuta})`, s.head), c(`Trošak (${S.valuta})`, s.head), c('Račun uslikan', s.head)], ...st,
       [c('UKUPNO', s.sumL), c(null, s.sumL), c(pz, s.sumM, st.length ? `SUM(C5:C${TL})` : '0'), c(b.tr, s.sumM, st.length ? `SUM(D5:D${TL})` : '0'), c(null, s.sumL)],
       ...(b.ima ? [[], [c(null), c('Ostalo u blagajni', s.sumL), c(b.ost, s.sumM, `C${TL + 1}-D${TL + 1}`)]] : [])] });
   }
-  if (sp.length) listovi.unshift({ rows, name: naziv(k), freeze: 'D5', cols: [7, Math.max(24, Math.min(40, Math.max(...sp.map(r => r.ime.length)) + 3)), 13, ...D.map(() => 5), 13, 15, 13, 15, 15, 17, 32, ...(dva ? [32] : []), 24] });
+  if (sp.length) listovi.unshift({ rows, name: naziv(k), freeze: 'C5', cols: [6, 19, 10, ...D.map(() => 6), 9, 11, 9, 13, 13, 13, 14, ...(dva ? [14] : []), 13] });
   return XLSX.build(listovi);
 }
 const datumX = (k, d) => Date.UTC(k.slice(0, 4), k.slice(5) - 1, d) / 864e5 + 25569;
@@ -1707,9 +1708,9 @@ function dnevnikX(k = mk()) {
   const rows = [[c(`Dnevnik radova, ${naziv(k).toLowerCase()}.`, s.title)], [], [c('Datum', s.head), c('Dan', s.headL), c('Broj radnika', s.head), c('Šta se radilo', s.headL)]];
   for (let d = 1; d <= dana(y, m); d++) {
     const x = [c(datumX(k, d), s.date), c(DAN[new Date(y, m, d).getDay()], s.text), c(ljudiDan(d, k) || null, s.num), c([(mj(k).kisa || {})[d] ? 'Kišni dan.' : '', t[d]].filter(Boolean).join(' ') || null, s.wrap)];
-    x.ht = 18 * (t[d] || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 72)), 0); rows.push(x);
+    rows.push(x);
   }
-  return XLSX.build([{ rows, name: 'Dnevnik radova', freeze: 'A4', portrait: true, cols: [13, 14, 14, 80] }]);
+  return XLSX.build([{ rows, name: 'Dnevnik radova', freeze: 'A4', portrait: true, cols: [12, 12.5, 9, 34] }]);
 }
 function gorivoX(k = mk()) {
   const s = XLSX.ST, C = XLSX.col, c = (v, st, f) => ({ v, s: st, f }), g = gorivo(k), n = dana(+k.slice(0, 4), k.slice(5) - 1), D = Array.from({ length: n }, (_, i) => i + 1), dz = l => l.length ? r2(l.reduce((a, x) => a + x.litara, 0)) : null;
@@ -1718,15 +1719,15 @@ function gorivoX(k = mk()) {
   g.po.forEach(red); if (g.po.length && g.voz.length) rows.push([c('Vozilo', s.headL), ...[0, ...D].map(() => c(null, s.head))]); g.voz.forEach(red);
   const L = rows.length;
   rows.push([c('UKUPNO', s.sumL), c(g.uk, s.sum, `SUM(B4:B${L})`), ...D.map((d, i) => c(dz(g.l.filter(x => x.dan === d)) || 0, s.sum, `SUM(${C(i + 3)}4:${C(i + 3)}${L})`))]);
-  return XLSX.build([{ rows, name: 'Gorivo', freeze: 'C4', cols: [Math.max(24, Math.min(40, Math.max(...[...g.po, ...g.voz].map(p => p.ime.length)) + 3)), 15, ...D.map(() => 6.5)] }]);
+  return XLSX.build([{ rows, name: 'Gorivo', freeze: 'B4', cols: [20, 11, ...D.map(() => 6.5)] }]);
 }
 function masineX(k = mk()) {
   const s = XLSX.ST, c = (v, st) => ({ v, s: st }), l = poMasinama(k), z = new Map();
   for (const x of l) { const q = `${x.v || 't:' + x.t}|${x.id}`, y = z.get(q) || { ...x, dana: 0, uk: 0 }; y.dana++; y.uk = r2(y.uk + (x.sati || 0)); y.t = x.t || y.t; z.set(q, y); }
   return XLSX.build([
-    { name: 'Po danima', freeze: 'A4', portrait: true, cols: [13, 28, 22, 28, 10], rows: [[c(`Ko je bio na čemu, ${naziv(k).toLowerCase()}.`, s.title)], [], [c('Datum', s.head), c('Mašina', s.headL), c('Radno mjesto', s.headL), c('Radnik', s.headL), c('Sati', s.head)],
+    { name: 'Po danima', freeze: 'A4', portrait: true, cols: [12, 18, 15, 18, 7], rows: [[c(`Ko je bio na čemu, ${naziv(k).toLowerCase()}.`, s.title)], [], [c('Datum', s.head), c('Mašina', s.headL), c('Radno mjesto', s.headL), c('Radnik', s.headL), c('Sati', s.head)],
       ...l.map(x => [c(datumX(k, x.dan), s.date), c(x.naziv || null, s.text), c(x.t || null, s.text), c(x.ime, s.text), c(x.sati, s.num)])] },
-    { name: 'Zbir', freeze: 'A4', portrait: true, cols: [28, 22, 28, 10, 10], rows: [[c(`Zbir po mašini, ${naziv(k).toLowerCase()}.`, s.title)], [], [c('Mašina', s.headL), c('Radno mjesto', s.headL), c('Radnik', s.headL), c('Dana', s.head), c('Sati', s.head)],
+    { name: 'Zbir', freeze: 'A4', portrait: true, cols: [18, 15, 18, 8, 8], rows: [[c(`Zbir po mašini, ${naziv(k).toLowerCase()}.`, s.title)], [], [c('Mašina', s.headL), c('Radno mjesto', s.headL), c('Radnik', s.headL), c('Dana', s.head), c('Sati', s.head)],
       ...[...z.values()].sort(poMasini).map(x => [c(x.naziv || null, s.text), c(x.t || null, s.text), c(x.ime, s.text), c(x.dana, s.num), c(x.uk, s.sum)])] }]);
 }
 const kvaroviPoVozilu = k => kvarovi(k).map(q => ({ ...q, naziv: vozilo(q.vozilo).naziv })).sort(poNazivu);
@@ -1735,9 +1736,9 @@ function kvarX(k = mk()) {
   const rows = [[c(`Kvarovi, ${naziv(k).toLowerCase()}.`, s.title)], [c(`Ukupno: ${l.length}, popravljeno: ${l.length - o}, još u kvaru: ${o}`, s.sub)], [], [c('Mašina', s.headL), c('Dan kvara', s.head), c('Kvar', s.headL), c('Stanje', s.head), c('Popravljeno', s.head)]];
   for (const q of l) {
     const x = [c(q.naziv, s.text), c(dx(q.dan), s.date), c(q.opis, s.wrap), c(q.popravljeno ? 'popravljeno' : 'u kvaru', q.popravljeno ? s.num : s.sum), c(q.popravljeno ? dx(q.popravljeno) : null, s.date)];
-    x.ht = 18 * q.opis.split('\n').reduce((n, t) => n + Math.max(1, Math.ceil(t.length / 54)), 0); rows.push(x);
+    rows.push(x);
   }
-  return XLSX.build([{ rows, name: 'Kvarovi', freeze: 'A5', portrait: true, cols: [28, 13, 60, 14, 14] }]);
+  return XLSX.build([{ rows, name: 'Kvarovi', freeze: 'A5', portrait: true, cols: [18, 12, 26, 13, 13] }]);
 }
 const PM = 'application/pdf', PNG = 'image/png';
 const XM = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
