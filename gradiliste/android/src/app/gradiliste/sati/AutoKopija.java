@@ -9,11 +9,11 @@ import org.json.*;
 
 /**
  * Dnevna kopija u fajl koji je korisnik jednom izabrao (Google Drive). Fajl na internet šalje aplikacija Drive, a ne ova.
- * Pravi se poslije 18:00 ako je nešto mijenjano, a propuštena čim telefon dozvoli ili kad se aplikacija otvori.
+ * Pravi se minut poslije unosa troška ili sati, a za ostale izmjene poslije 18:00, a propuštena čim telefon dozvoli ili kad se aplikacija otvori.
  */
 public class AutoKopija extends JobService {
     static final String DRIVE = "com.google.android.apps.docs.storage", IME = "Gradiliste-automatska-kopija.zip";
-    static final int POSAO = 1, SAT = 18;
+    static final int POSAO = 1, USKORO = 2, SAT = 18;
     static final long DAN = 86400000L;
     private static final Object BRAVA = new Object();
 
@@ -62,6 +62,15 @@ public class AutoKopija extends JobService {
             try { c.getContentResolver().releasePersistableUriPermission(Uri.parse(stari), Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (SecurityException e) { /* već je nema */ }
         pref(c).edit().clear().commit();
         c.getSystemService(JobScheduler.class).cancel(POSAO);
+        c.getSystemService(JobScheduler.class).cancel(USKORO);
+    }
+
+    /** Kopija minut poslije zadnjeg unosa: novi unos pomjera posao, pa se za više upisa zaredom pravi jedna. Radi i kad se aplikacija zatvori; bez interneta čeka mrežu. */
+    static void uskoro(Context c) {
+        if (!ukljucena(c)) return;
+        try {
+            c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(USKORO, new ComponentName(c, AutoKopija.class)).setMinimumLatency(60000).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
+        } catch (RuntimeException e) { /* ostaje kopija poslije 18:00 */ }
     }
 
     static void zakazi(Context c) {
@@ -108,7 +117,11 @@ public class AutoKopija extends JobService {
     }
 
     @Override public boolean onStartJob(final JobParameters j) {
-        new Thread(new Runnable() { @Override public void run() { napravi(AutoKopija.this, false); jobFinished(j, false); } }).start();
+        new Thread(new Runnable() { @Override public void run() {
+            boolean odmah = j.getJobId() == USKORO && pref(AutoKopija.this).getLong("ceka", 0) != 0;
+            boolean radjeno = napravi(AutoKopija.this, odmah);
+            jobFinished(j, odmah && radjeno && "slanje".equals(pref(AutoKopija.this).getString("greska", "")));
+        } }).start();
         return true;
     }
     @Override public boolean onStopJob(JobParameters j) { return false; }

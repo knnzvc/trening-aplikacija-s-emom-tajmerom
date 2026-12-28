@@ -194,6 +194,7 @@ public class Main extends Activity {
 
         @JavascriptInterface public String autoState() { return AutoKopija.stanje(Main.this); }
         @JavascriptInterface public void autoNow() { autoKopija(true); }
+        @JavascriptInterface public void autoSoon() { AutoKopija.uskoro(Main.this); }
         @JavascriptInterface public void autoOff() { AutoKopija.iskljuci(Main.this, null); }
         @JavascriptInterface public void autoPick() {
             start(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, AutoKopija.IME)
@@ -272,6 +273,16 @@ public class Main extends Activity {
             Intent i = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             i.setClipData(ClipData.newRawUri("", u));
             startActivity(Intent.createChooser(i, null));
+        }
+
+        /** Otvara WhatsApp (obični ili Business) ili Viber s fajlom; kome ide, bira korisnik. false ako te aplikacije nema. */
+        @JavascriptInterface public boolean shareTo(String kome, String uri, String type) {
+            Uri u = Uri.parse(uri);
+            Intent i = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri("", u));
+            for (String p : "viber".equals(kome) ? new String[] { Podsjetnik.VIBER } : new String[] { "com.whatsapp", "com.whatsapp.w4b" })
+                for (String t : new String[] { type, "*/*" }) try { startActivity(new Intent(i).setType(t).setPackage(p)); return true; } catch (RuntimeException e) { /* nema je ili ne prima taj tip */ }
+            return false;
         }
 
         /** Otvara Viber s fajlom (spisak imena za aplikaciju gorivo/); ko ga dobija, bira korisnik. */

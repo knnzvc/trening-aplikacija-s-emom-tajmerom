@@ -5,7 +5,7 @@
 <style>
 :root{color-scheme:light;--dlg:#fff;--zel:#15803d;--bg:#fff;--ink:#14293f;--mut:#51647a;--line:#cfdbe7;--soft:#e0ebf5;--y:#3e6c9f;--ny:#fff;--yt:#c3d9ec;--up:#fff1b8;--bar:#1a3e62;--okv:#1a3e6252}
 :root.tamno{color-scheme:dark;--bg:#0e1a27;--dlg:#152638;--ink:#e0ebf5;--mut:#9db3c8;--line:#2b4159;--soft:#1f344a;--y:#7baacd;--ny:#0e1a27;--yt:#2b4f73;--up:#463a12;--bar:#1a3e62;--zel:#45c978;--okv:#ffffff3d}
-.tamno .na{background:#fff;box-shadow:0 0 0 2px #fff}.tamno .sig img{filter:invert(1)}.tamno #pozdrav{background:var(--bg)}.tamno #pozdrav b{color:var(--y)}.tamno ::placeholder{color:#8ba1b6}.tamno nav .vs{background:#565c62;color:#fff}
+.tamno .na{background:#fff;box-shadow:0 0 0 2px #fff}.tamno .sig img{filter:invert(1)}.tamno ::placeholder{color:#8ba1b6}.tamno nav .vs{background:#565c62;color:#fff}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{scroll-padding:80px 0 168px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Arimo,Arial,sans-serif;padding-bottom:168px}
@@ -61,9 +61,18 @@ table{width:100%;border-collapse:collapse}td,th{padding:10px 0 10px 8px;text-ali
 .rd .h.ma{min-width:0;padding:4px 8px}.kv{flex:none;background:none;border-radius:0;min-width:46px;min-height:66px;padding:0;display:grid;place-items:center}.kv .box{width:36px;height:36px}.rd:not(.tu) .kv .box{background:var(--bg)}
 .rk{flex:none;width:46%;display:grid;gap:6px;padding:8px 0 8px 8px}.rk select{min-height:46px;padding:6px 8px;font-size:16px;text-overflow:ellipsis}.rk .ed{min-height:42px;font-size:15px}h3{font-size:16px;margin:0}select.m{color:var(--mut)}
 .spav .rd{padding:8px 8px 8px 12px}.spav .g{flex:1;display:grid;gap:6px;overflow-wrap:anywhere}
-#pozdrav{position:fixed;inset:0;z-index:50;background:var(--y);display:grid;place-items:center;padding:28px;text-align:center;pointer-events:none;animation:poz 1.5s linear both}#pozdrav b{font-size:36px;line-height:1.2;color:var(--ny);overflow-wrap:anywhere;max-width:100%;animation:pozt 1.5s both}
-@keyframes poz{0%,88%{opacity:1}100%{opacity:0}}@keyframes pozt{0%{opacity:0;transform:translateY(70px) scale(.7);animation-timing-function:cubic-bezier(.2,.9,.3,1.15)}16.7%,83.3%{opacity:1;transform:none}83.3%{animation-timing-function:ease-in}100%{opacity:0;transform:translateY(-70px) scale(1.15)}}
-@media(prefers-reduced-motion:reduce){#pozdrav b{animation:none}}
+/* Pozdrav: isti u obje teme. Pokreću se samo transform, opacity i linije šljema, pa radi glatko i na slabijem telefonu. */
+#pozdrav{position:fixed;inset:0;z-index:50;overflow:hidden;background:radial-gradient(circle at 50% 38%,#3e6c9f,transparent 62%),linear-gradient(#1a3e62,#0e2238);color:#fff;font-family:Montserrat,Arimo,sans-serif;text-align:center;pointer-events:none;animation:poz 2.4s both}
+#pozdrav::before{content:"";position:absolute;inset:-40px;background:linear-gradient(#7baacd1f 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#7baacd1f 1px,transparent 1px) 0 0/40px 40px;animation:pozm 2.4s linear both}
+#pozdrav .sr{position:absolute;inset:0 24px 90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+#pozdrav .zn{flex:none;width:136px;height:136px;border-radius:50%;display:grid;place-items:center;background:#ffffff1a;border:1px solid #ffffff4d;box-shadow:0 14px 40px #0e1a2766,inset 0 1px #ffffff59;animation:pozz .6s cubic-bezier(.2,.9,.3,1.3) both}
+#pozdrav svg{width:88px;overflow:visible}#pozdrav .lin{fill:none;stroke:#e0ebf5;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#pozdrav .lin path{stroke-dasharray:1;animation:pozl .65s .1s ease-out both}
+#pozdrav .pun{fill:#e0ebf5;stroke:#1a3e62;stroke-width:3;stroke-linejoin:round;animation:pozf .35s .65s both}
+#pozdrav b{max-width:100%;font-size:34px;line-height:1.2;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}#pozdrav b span{display:inline-block;max-width:100%;overflow:hidden;padding:4px 0;margin:-4px 0;vertical-align:top}#pozdrav i{display:inline-block;max-width:100%;font-style:normal;animation:pozt .55s cubic-bezier(.2,.8,.2,1) both}
+#pozdrav hr{flex:none;width:72px;height:4px;margin:0;border:0;border-radius:2px;background:#7baacd;animation:pozc .5s .8s ease-out both}
+#pozdrav p{position:absolute;inset:auto 16px 34px;margin:0;font-size:14px;font-weight:600;letter-spacing:.08em;color:#c3d9ec;animation:pozf .5s .9s both}#pozdrav em{font:400 30px/1 "Great Vibes",cursive;letter-spacing:0;color:#fff;margin-left:4px}
+@keyframes poz{0%,84%{transform:none;animation-timing-function:cubic-bezier(.7,0,.8,.4)}100%{transform:translateY(-101%)}}@keyframes pozm{to{transform:translate(20px,20px)}}@keyframes pozz{0%{opacity:0;transform:scale(.6)}}@keyframes pozl{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}}@keyframes pozt{0%{transform:translateY(115%)}}@keyframes pozc{0%{transform:scaleX(0)}}@keyframes pozf{0%{opacity:0}}@keyframes pozg{84%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#pozdrav{animation-name:pozg}#pozdrav *,#pozdrav::before{animation:none!important}}
 .zovi{flex:none;width:44px;min-width:44px;min-height:50px;padding:0;background:none;color:var(--zel);display:grid;place-items:center}.zovi svg{width:21px;height:21px;fill:currentColor}
 .bri{color:var(--mut)}
 .htz{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 10px;margin-bottom:12px;padding:6px 12px;font-size:15px;text-align:left}.htz span{font-weight:400}.htz span:not(.bad){color:var(--mut)}
@@ -101,6 +110,7 @@ header{background:#1a3e62d9;-webkit-backdrop-filter:blur(14px) saturate(1.4);bac
 nav{background:var(--st);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-top:1px solid var(--rub)}
 .sec,.dan,.gr>.li,.av{background:var(--stk);box-shadow:0 2px 10px #1a3e6214,inset 0 1px var(--rub)}
 dialog{box-shadow:0 12px 40px #0e1a2759,inset 0 1px var(--rub)}dialog::backdrop{background:#0e1a2780;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+button.wa{background:#0e7f72}
 </style></head>
 <body>
 <header id="top"></header><main id="app" class="w"></main>
