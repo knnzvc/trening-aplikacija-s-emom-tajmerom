@@ -67,12 +67,12 @@ public class Main extends Activity {
     }
 
     /** Tamna tema iz podešavanja aplikacije: pozadina dok se stranica učitava, padajući meniji i početni ekran telefona. */
-    private static final int TAMNA = 0xff15171a;
+    private static final int TAMNA = 0xff0e1a27;
     private boolean tamno() { return getPreferences(MODE_PRIVATE).getBoolean("tamno", false); }
     private void tema(boolean t) {
         setTheme(t ? R.style.D : R.style.T);
         web.setBackgroundColor(t ? TAMNA : 0xffffffff);
-        int traka = t || Build.VERSION.SDK_INT >= 29 ? 0xff24282b : 0xff3a3f44; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
+        int traka = 0xff1a3e62; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
         getWindow().setStatusBarColor(traka);
         getWindow().setNavigationBarColor(traka);
         getWindow().setBackgroundDrawable(new ColorDrawable(t ? TAMNA : 0xffffffff));

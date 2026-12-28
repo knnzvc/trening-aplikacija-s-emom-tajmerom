@@ -13,21 +13,21 @@ const PDF = (() => {
     c.width = W * K; c.height = H * K; x.scale(K, K); x.textBaseline = 'middle';
     const t = (s, X, y, font, boja, desno) => { x.font = font; x.fillStyle = boja; x.textAlign = desno ? 'right' : 'left'; x.fillText(s, X, y); };
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    x.fillStyle = '#24282b'; x.fillRect(0, 0, W, 78);
-    t(d.naslov, M, 30, F(700, 24), '#fff'); t(d.podnaslov, M, 57, F(500, 15), '#d0d4d7');
-    t(d.glave[0], M, 101, F(600, 14), '#5c6268'); t(d.glave[1], A, 101, F(600, 14), '#5c6268', true); t(d.glave[2], B, 101, F(600, 14), '#5c6268', true); if (cet) t(d.glave[3], X3, 101, F(600, 14), '#5c6268', true);
+    x.fillStyle = '#1a3e62'; x.fillRect(0, 0, W, 78);
+    t(d.naslov, M, 30, F(700, 24), '#fff'); t(d.podnaslov, M, 57, F(500, 15), '#e0ebf5');
+    t(d.glave[0], M, 101, F(600, 14), '#51647a'); t(d.glave[1], A, 101, F(600, 14), '#51647a', true); t(d.glave[2], B, 101, F(600, 14), '#51647a', true); if (cet) t(d.glave[3], X3, 101, F(600, 14), '#51647a', true);
     let y = 118;
     dio.forEach((r, i) => {
-      const h = vis[i]; x.fillStyle = i % 2 ? '#fff' : '#f3f4f5'; x.fillRect(0, y, W, h);
+      const h = vis[i]; x.fillStyle = i % 2 ? '#fff' : '#e9f1f8'; x.fillRect(0, y, W, h);
       imena[i].forEach((s, j) => t(s, M, y + h / 2 + (j - (imena[i].length - 1) / 2) * 20, F(600, 17), '#1b1d1f'));
       t(r.sati, A, y + h / 2, F(d.jak ? 700 : 500, 17), '#1b1d1f', true); t(r.iznos, B, y + h / 2, F(d.jak ? 500 : 700, d.jak ? 17 : 18), r.minus ? '#a3260f' : '#1b1d1f', true); if (cet) t(r.iznos2, X3, y + h / 2, F(d.jak ? 500 : 700, d.jak ? 17 : 18), r.minus ? '#a3260f' : '#1b1d1f', true); y += h;
     });
     if (zadnja) {
-      x.fillStyle = '#ffc400'; x.fillRect(0, y + 8, W, 48);
-      t('Ukupno', M, y + 32, F(700, 18), '#1b1d1f'); t(d.sati, A, y + 32, F(700, 17), '#1b1d1f', true); t(d.iznos, B, y + 32, F(700, cet ? 18 : 19), '#1b1d1f', true); if (cet) t(d.iznos2, X3, y + 32, F(700, 18), '#1b1d1f', true);
-      if (d.napomena) t(d.napomena, M, y + 74, F(500, 13), '#5c6268');
+      x.fillStyle = '#3e6c9f'; x.fillRect(0, y + 8, W, 48);
+      t('Ukupno', M, y + 32, F(700, 18), '#fff'); t(d.sati, A, y + 32, F(700, 17), '#fff', true); t(d.iznos, B, y + 32, F(700, cet ? 18 : 19), '#fff', true); if (cet) t(d.iznos2, X3, y + 32, F(700, 18), '#fff', true);
+      if (d.napomena) t(d.napomena, M, y + 74, F(500, 13), '#51647a');
     }
-    if (od > 1) t(`Strana ${br} od ${od}`, X3, H - 18, F(500, 13), '#5c6268', true);
+    if (od > 1) t(`Strana ${br} od ${od}`, X3, H - 18, F(500, 13), '#51647a', true);
     return slika(c, H);
   }
   const slika = (c, H) => ({ c, H, jpg: Uint8Array.from(atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]), s => s.charCodeAt(0)) });
@@ -55,14 +55,14 @@ const PDF = (() => {
     return str.map((l, n) => {
       const H = 78 + l.reduce((a, s) => a + s.h, 0) + (str.length > 1 ? 30 : 12), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W * K; c.height = H * K; x.scale(K, K); x.textBaseline = 'middle';
       const t = (s, X, y, f, boja, desno) => { x.font = f; x.fillStyle = boja; x.textAlign = desno ? 'right' : 'left'; x.fillText(s, X, y); };
-      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#24282b'; x.fillRect(0, 0, W, 78);
-      t(d.naslov, M, 30, F(700, 24), '#fff'); t(d.podnaslov, M, 57, F(500, 15), '#d0d4d7'); let y = 78;
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#1a3e62'; x.fillRect(0, 0, W, 78);
+      t(d.naslov, M, 30, F(700, 24), '#fff'); t(d.podnaslov, M, 57, F(500, 15), '#e0ebf5'); let y = 78;
       l.forEach((s, i) => {
-        x.fillStyle = i % 2 ? '#fff' : '#f3f4f5'; x.fillRect(0, y, W, s.h); x.fillStyle = s.ok ? '#2f7d4f' : '#a3260f'; x.fillRect(0, y, 6, s.h); let z = y + 23;
+        x.fillStyle = i % 2 ? '#fff' : '#e9f1f8'; x.fillRect(0, y, W, s.h); x.fillStyle = s.ok ? '#2f7d4f' : '#a3260f'; x.fillRect(0, y, 6, s.h); let z = y + 23;
         s.a.forEach(q => { t(q, M, z, F(700, 17), '#1b1d1f'); z += 22; }); s.b.forEach(q => { t(q, M, z, F(500, 16), '#1b1d1f'); z += 21; });
         t(s.stanje, M, z, F(600, 14), s.ok ? '#2f7d4f' : '#a3260f'); y += s.h;
       });
-      if (str.length > 1) t(`Strana ${n + 1} od ${str.length}`, X3, H - 15, F(500, 13), '#5c6268', true);
+      if (str.length > 1) t(`Strana ${n + 1} od ${str.length}`, X3, H - 15, F(500, 13), '#51647a', true);
       return slika(c, H);
     });
   }
