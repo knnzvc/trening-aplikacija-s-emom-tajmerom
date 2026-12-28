@@ -67,7 +67,7 @@ public class Podsjetnik extends BroadcastReceiver {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         // na zaključanom ekranu se vidi samo opšti tekst
         Notification pub = new Notification.Builder(c, "podsjetnici").setSmallIcon(R.drawable.nt).setContentTitle("Podsjetnik").build();
-        Notification.Builder b = new Notification.Builder(c, "podsjetnici").setSmallIcon(R.drawable.nt).setColor(0xff9b2c27)
+        Notification.Builder b = new Notification.Builder(c, "podsjetnici").setSmallIcon(R.drawable.nt).setColor(0xffe2b23c)
             .setContentTitle(e.optString("t")).setContentText(x).setStyle(new Notification.BigTextStyle().bigText(x))
             .setContentIntent(open).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(pub);
