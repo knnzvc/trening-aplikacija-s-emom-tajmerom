@@ -22,23 +22,43 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 /* Uz marku mašine ili vozila ide njen znak (znakovi.js). znakV je za naziv vozila: tu se marka prepoznaje i po modelu (Golf, Actros),
    a znak() za običan tekst, gdje bi se riječi kao „master“ i „partner“ lako pogrešno shvatile. Ako je ime već na znaku, riječ se
    ne ponavlja, ali ostaje za čitač ekrana. U padajućim menijima, PDF-u i Excelu je samo tekst. */
-const izraz = l => new RegExp(`(?<![\\p{L}\\d])(?:${l.join('|')})(?![\\p{L}\\d])`, 'iu');
-const MARKA = MARKE.map(([id, naziv, rijeci, modeli, uTekstu, z, ime]) => ({ id, ime, naziv, rijeci: izraz([rijeci]), modeli: modeli && izraz([modeli]), uTekstu, z }));
-const IME_V = izraz(MARKE.map(m => m[2])), IME_T = izraz(MARKE.filter(m => m[4]).map(m => m[2])), MODEL = izraz(MARKE.map(m => m[3]).filter(Boolean));
-const nadjiMarku = (s, re, polje) => { const n = re.exec(s); return n && { n, m: MARKA.find(x => { const k = x[polje] && x[polje].exec(s); return k && k.index === n.index && k[0].length === n[0].length; }) }; };
+/* Slova s kvačicama važe i bez njih (Micubiši = Micubisi) */
+const GOLO = { č: 'c', ć: 'c', š: 's', ž: 'z', đ: 'd', ë: 'e', é: 'e', ö: 'o', ü: 'u' };
+const obje = w => w.replace(/\[.*?]|[čćšžđëéöü]/gi, c => c[1] ? c : `[${c}${GOLO[c.toLowerCase()]}]`);
+const SLOVA = 'a-zčćšžđëéöü';
+/* Svaka marka je jedna grupa u istom izrazu, pa se po broju grupe odmah zna koja je. Zato u znakovi.js nema drugih grupa. */
+const izraz = (l, tekst, kraj) => ({ l, re: new RegExp(`(?<![${SLOVA}\\d])(?:${l.map(m => `(${obje(tekst(m))})`).join('|')})${kraj}`, 'gi') });
+const MARKA = MARKE.map(([id, naziv, rijeci, modeli, uTekstu, z, ime]) => ({ id, naziv, rijeci, modeli, uTekstu, z, ime }));
+/* U nazivu vozila broj smije biti i spojen (CAT320, Golf7), a u običnom tekstu ne */
+const SPOJENO = `(?![${SLOVA}]|(?<=\\d)\\d)`, IME_V = izraz(MARKA, m => m.rijeci, SPOJENO), MODEL = izraz(MARKA.filter(m => m.modeli), m => m.modeli, SPOJENO);
+const IME_T = izraz(MARKA.filter(m => m.uTekstu), m => m.uTekstu === 1 ? m.rijeci : m.uTekstu, `(?![${SLOVA}\\d])`);
+/* Ćirilica se čita kao latinica bez kvačica (Голф = Golf); mjesto[i] je položaj u izvornom tekstu, jer su љ, њ i џ po dva slova */
+const CIR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'd', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
+function nadjiMarke(s, { re, l }) {
+  const mjesto = []; let t = ''; s = String(s);
+  for (let i = 0; i < s.length; i++) for (const c of CIR[s[i].toLowerCase()] || s[i]) { t += c; mjesto.push(i); }
+  mjesto.push(s.length);
+  return [...t.matchAll(re)].map(n => ({ m: l[n.findIndex((x, i) => i && x != null) - 1], od: mjesto[n.index], kraj: mjesto[n.index + n[0].length] }));
+}
 /* rijec stoji uz znak; ako je prazna, crta se samo znak */
 function crtajZnak(m, rijec) {
-  const z = m.z.crtez ? m.z : { poz: 'none', sir: m.z, pise: m.ime, crtez: `<img src="marke/${m.id}.webp" alt="">` };
-  return `<span class="zk" style="background:${z.poz};width:${z.sir}em">${z.crtez}<span>${esc(rijec || m.naziv)}</span></span>${z.pise || !rijec ? '' : ` ${esc(rijec)}`}`;
+  const z = m.z.crtez ? m.z : { poz: 'none', sir: m.z, pise: m.ime, crtez: `<img src="marke/${m.id}.webp" alt="">` }, uz = rijec && !z.pise;
+  return `<span class="zk" style="background:${z.poz};width:${z.sir}em">${z.crtez}${uz ? '' : `<span>${esc(rijec || m.naziv)}</span>`}</span>${uz ? ` ${esc(rijec)}` : ''}`;
 }
-function znak(s, re = IME_T) {
-  let o = ''; s = String(s);
-  for (let p; (p = nadjiMarku(s, re, 'rijeci')) && p.m;) { o += esc(s.slice(0, p.n.index)) + crtajZnak(p.m, p.n[0]); s = s.slice(p.n.index + p.n[0].length); }
-  return o + esc(s);
+function znak(s, gdje = IME_T) {
+  let o = '', i = 0; s = String(s);
+  for (const { m, od, kraj } of nadjiMarke(s, gdje)) { o += esc(s.slice(i, od)) + crtajZnak(m, s.slice(od, kraj)); i = kraj; }
+  return o + esc(s.slice(i));
 }
 /* Marka u nazivu vozila: prvo po imenu, a ako ga nema, po modelu */
-const markaV = s => { s = String(s); const i = nadjiMarku(s, IME_V, 'rijeci'), p = i && i.m ? i : nadjiMarku(s, MODEL, 'modeli'); return p && p.m ? p.m : null; };
-const znakV = s => { const m = !nadjiMarku(String(s), IME_V, 'rijeci') && markaV(s); return m ? `${crtajZnak(m)} ${esc(s)}` : znak(s, IME_V); };
+const markaV = s => { const p = nadjiMarke(s, IME_V)[0] || nadjiMarke(s, MODEL)[0]; return p ? p.m : null; };
+/* Znak po modelu ide ispred naziva, osim kad je prepoznata baš riječ s njega (Jeep, što je kod nas i svaki terenac) */
+function znakV(s) {
+  s = String(s);
+  const p = !nadjiMarke(s, IME_V).length && nadjiMarke(s, MODEL)[0]; if (!p) return znak(s, IME_V);
+  const rijec = s.slice(p.od, p.kraj);
+  return rijec.toLowerCase() === p.m.naziv.toLowerCase() ? esc(s.slice(0, p.od)) + crtajZnak(p.m, rijec) + esc(s.slice(p.kraj)) : `${crtajZnak(p.m)} ${esc(s)}`;
+}
 const p2 = n => String(n).padStart(2, '0');
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const fmt = n => String(r2(n)).replace('.', ',');
@@ -102,8 +122,9 @@ const vozilo = id => S.vozila.find(v => v.id === id) || { id, naziv: '(nepoznato
 const spoji = (v, t) => v ? `v:${v}${t ? '|' + t : ''}` : t ? 't:' + t : '';
 const raz = x => { if (!x) return { v: '', t: '' }; if (x[0] === 't') return { v: '', t: x.slice(2) }; const i = x.indexOf('|'); return i < 0 ? { v: x.slice(2), t: '' } : { v: x.slice(2, i), t: x.slice(i + 1) }; };
 const kod = r => spoji(r.vozilo, r.mjesto);
-const kodNaziv = x => { const { v, t } = raz(x); return [t, v && vozilo(v).naziv].filter(Boolean).join(', '); };
-const mjestoDana = (id, d = cur.d, k = mk()) => kodNaziv(((mj(k).mjesta || {})[d] || {})[id]);
+/* Za ekran: vozilo se prepoznaje i po modelu, a radno mjesto je običan tekst (Lamela A1 nije Audi) */
+const mjestoZnak = x => { const { v, t } = raz(x); return [t && znak(t), v && znakV(vozilo(v).naziv)].filter(Boolean).join(', '); };
+const kodDana = (id, d = cur.d, k = mk()) => ((mj(k).mjesta || {})[d] || {})[id];
 function upisiMjesto(m, d, id, x = kod(radnik(id))) { m.mjesta = m.mjesta || {}; (m.mjesta[d] = m.mjesta[d] || {})[id] = x; }
 /* Radnik dolazi na posao: pamti se i gdje tog dana radi */
 function naPosao(m, d, id) { (m.dani[d] = m.dani[d] || {})[id] = (m.kisa || {})[d] ? 1 : null; upisiMjesto(m, d, id); }
@@ -215,11 +236,11 @@ function vDan() {
   const m = mj(), sati = nudiSate(), kisa = (m.kisa || {})[cur.d], tu = sp.filter(r => r.id in d), van = sp.filter(r => !(r.id in d));
   const fali = tu.filter(r => d[r.id] == null && r.fiksno == null).length, uk = tu.reduce((x, r) => x + (d[r.id] || 0), 0);
   const red = r => {
-    const on = r.id in d, h = d[r.id], gdje = on ? mjestoDana(r.id) : kodNaziv(kod(r));
+    const on = r.id in d, h = d[r.id], gdje = mjestoZnak(on ? kodDana(r.id) : kod(r));
     /* Kvačica je desno od imena, pri desnom palcu. Dok se označava uvijek je zadnja, a kad se unose sati zadnji je broj sati. */
     const kv = `<button class="kv" data-a="tu" data-id="${r.id}" tabindex="-1" aria-hidden="true"><span class="box${on ? ' da' : ''}"></span></button>`;
     const zovi = r.tel && N && N.dial ? `<button class="zovi" data-a="zovi" data-id="${r.id}" data-f="z${r.id}" aria-label="Pozovi: ${esc(r.ime)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button>` : '';
-    return `<div class="rd${on ? ' tu' : ''}"><button class="who" role="checkbox" aria-checked="${on}" data-a="tu" data-id="${r.id}" data-f="w${r.id}"><span class="g">${esc(r.ime)}${on ? `&nbsp;${CEKIC}` : ''}${gdje ? `<small>${znakV(gdje)}</small>` : ''}${on && !sati && h != null ? `<small class="num">${fmt(h)} h</small>` : ''}</span></button>${zovi}
+    return `<div class="rd${on ? ' tu' : ''}"><button class="who" role="checkbox" aria-checked="${on}" data-a="tu" data-id="${r.id}" data-f="w${r.id}"><span class="g">${esc(r.ime)}${on ? `&nbsp;${CEKIC}` : ''}${gdje ? `<small>${gdje}</small>` : ''}${on && !sati && h != null ? `<small class="num">${fmt(h)} h</small>` : ''}</span></button>${zovi}
       ${!on ? kv : sati ? `${kv}<button class="h num${h == null ? '' : ' ima'}" data-a="unos" data-id="${r.id}" data-f="h${r.id}" aria-label="Sati: ${esc(r.ime)}">${h == null ? 'Sati' : `${fmt(h)} h`}</button>` : `<button class="h ma" data-a="mjesto" data-id="${r.id}" data-f="m${r.id}" aria-label="Mašina: ${esc(r.ime)}">Mašina</button>${kv}`}</div>`;
   };
   return `<div class="sec"><div class="sum num"><div><b>${tu.length}</b> od ${sp.length} na poslu</div>${uk ? `<div><b>${fmt(uk)}</b> sati</div>` : ''}</div>
@@ -476,7 +497,7 @@ self.autoGotovo = odmah => {
 self.autoOdbijeno = () => otvori('<div class="f"><h2>Ovdje ne može automatski</h2><p>Izabrano mjesto ne dozvoljava aplikaciji da sama mijenja fajl. Izaberi Google Drive. Ako ni s njim ne radi, koristi dugme „Sačuvaj kopiju“.</p><button class="pri" data-a="zatvori">U redu</button></div>');
 self.otvoriKopiju = () => { if (dlg.open) return; izObavjestenja('dan'); udjiUVise(() => { tab = 'vise'; render(); const e = $('#auto'); if (e) e.scrollIntoView(); }); };
 /* ---- Imenik telefona. Čita se samo na dodir, ostaje na telefonu, a čuvaju se samo izabrani brojevi. ---- */
-const TEL = /^(?=(?:\D*\d){6})\+?[\d\s()\/.-]+$/, CIR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'd', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
+const TEL = /^(?=(?:\D*\d){6})\+?[\d\s()\/.-]+$/;
 /* Riječi imena bez kvačica, ćirilice i redoslijeda: Đurić Šefko = Sefko Djuric */
 const rijeci = t => [...new Set([...t.toLowerCase()].map(c => CIR[c] || c).join('').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/dj/g, 'd').split(/[^a-z0-9]+/).filter(Boolean))].sort();
 const istiBroj = b => b.replace(/\D/g, '').slice(-8);
@@ -629,7 +650,7 @@ function formaSati(id) {
     ${biraj ? `<fieldset class="tip jedan"><legend>Kome upisati?</legend><label><input type="radio" name="kome" value="bez" checked>Samo onima bez sati (${bez})</label><label><input type="radio" name="kome" value="svi">Svima (${ids.length})</label></fieldset>` : ''}
     <div class="hrs num" role="group" aria-label="Broj sati">${SATI.map(x => `<button type="button" data-h="${x}" class="${h === x ? 'on' : ''}" aria-pressed="${h === x}">${x}</button>`).join('')}</div>
     <label>Drugi broj sati<span class="uz"><input name="h" inputmode="decimal" autocomplete="off" value="${h == null || SATI.includes(h) ? '' : fmt(h)}" placeholder="npr. 9,5"><button>Upiši</button></span></label><p class="bad" role="alert"></p>
-    ${svi ? '<button type="button" data-h="kisa">Kišni dan, svima 1 sat</button>' : `<button type="button" data-a="mjesto" data-id="${id}">${mjestoDana(id) ? `Radi: ${esc(mjestoDana(id))}` : 'Radno mjesto'}</button>`}<button type="button" data-a="zatvori">Zatvori</button></form>`, f => {
+    ${svi ? '<button type="button" data-h="kisa">Kišni dan, svima 1 sat</button>' : `<button type="button" data-a="mjesto" data-id="${id}">${kodDana(id) ? `<span>Radi: ${mjestoZnak(kodDana(id))}</span>` : 'Radno mjesto'}</button>`}<button type="button" data-a="zatvori">Zatvori</button></form>`, f => {
     const v = broj(f.h.value); if (v == null || v <= 0 || v > 24) { f.h.focus(); return greska('Upiši broj sati do 24, na primjer 9,5.'); }
     upisi(v);
   });
@@ -649,7 +670,7 @@ function kisniDan() {
 }
 /* Gdje je radnik radio tog dana */
 function formaMjesto(id) {
-  const x = raz(((mj().mjesta || {})[cur.d] || {})[id]), l = vozila(); if (x.v && !l.some(v => v.id === x.v)) l.unshift(vozilo(x.v));
+  const x = raz(kodDana(id)), l = vozila(); if (x.v && !l.some(v => v.id === x.v)) l.unshift(vozilo(x.v));
   const red = (k, t) => `<button type="button" class="who" role="radio" aria-checked="${x.v === k}" data-m="${k}"><span class="box"></span><span class="g">${znakV(t)}</span></button>`;
   otvori(`<form novalidate><div><h2>${esc(radnik(id).ime)}</h2><p class="m">Gdje radi, ${danNaziv(cur.d)}</p></div>
     <button type="button" class="who" role="checkbox" aria-checked="${isT()}" id="stalno"><span class="box"></span><span class="g">Zapamti i za naredne dane</span></button>
@@ -748,7 +769,7 @@ function formaVozilo(id) {
     izmjena(() => { const x = { id: id || noviId(), naziv, vrsta: auto ? 'auto' : 'masina', reg, tablica: reg ? f.tablica.value.trim() : '', istek: reg ? f.istek.value : '' }; S.vozila = S.vozila.filter(y => y.id !== x.id).concat(x); });
     zatvori();
   });
-  const f = dlg.querySelector('form'), osvjezi = () => { const a = f.vrsta.value === 'auto'; f.querySelectorAll('[data-v]').forEach(e => { e.hidden = !a || (e.dataset.v === 'reg' && f.reg.value !== 'da'); }); const m = markaV(f.naziv.value); f.querySelector('.prep').innerHTML = m ? `Prepoznato: ${crtajZnak(m, m.naziv)}` : ''; };
+  const f = dlg.querySelector('form'), prep = f.querySelector('.prep'), osvjezi = () => { const a = f.vrsta.value === 'auto'; f.querySelectorAll('[data-v]').forEach(e => { e.hidden = !a || (e.dataset.v === 'reg' && f.reg.value !== 'da'); }); const m = markaV(f.naziv.value.trim().replace(/\s+/g, ' ')), nova = m ? m.id : ''; if (prep.dataset.m !== nova) { prep.dataset.m = nova; prep.innerHTML = m ? `Prepoznato: ${crtajZnak(m, m.naziv)}` : ''; } };
   f.oninput = () => { greska(''); osvjezi(); }; osvjezi(); if (!id) f.naziv.focus();
 }
 /* Ko radi na mašini: dodir odmah povezuje; radnik može biti samo na jednoj */
