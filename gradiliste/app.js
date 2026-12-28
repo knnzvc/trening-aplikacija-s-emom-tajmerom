@@ -660,7 +660,25 @@ function vKes() {
       ${red('Plate u kešu', x.plate, x.plate2)}${red('Troškovi', x.tr, x.tr2)}${red('Ukupno', x.uk, x.uk2, 'jak')}</tbody></table>
     ${fali || bez ? `<p class="bad">Iznos za plate još nije potpun: ${[fali ? `na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} nisu upisani sati` : '', bez ? `bez satnice ${radnika(bez)}` : ''].filter(Boolean).join(', ')}.</p>` : ''}
     ${minus ? `<p class="m">Na banku je više od zarade: ${radnika(minus)}. Njihov minus ne umanjuje keš za ostale.</p>` : ''}
-    <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button data-a="sakrij">Sakrij iznose</button></div>`;
+    <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button class="pri" data-a="slikakes">Napravi sliku</button><button data-a="sakrij">Sakrij iznose</button></div>`;
+}
+/* Slika kartice Keš za slanje drugima. Iznos iz početnog stanja je i ovdje u platama, pa red to i kaže. */
+async function slikaKes() {
+  const x = kes(), dva = dvije(), KM = (a, b) => money(uEuru() ? b : a), E = (a, b) => money(uEuru() ? a : b), v1 = uEuru() ? 'KM' : S.valuta;
+  const fali = x.o.some(r => r.fali || (r.satnica == null && r.fiksno == null)), F = 'Montserrat, Arimo, sans-serif', W = 1080, H = fali ? 1010 : 940;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  await Promise.all(['600', '800'].map(d => document.fonts.load(`${d} 40px Montserrat`, 'Plaćš')));
+  const t = (s, X, y, vel, boja, deb = 600, kraj = 'left', sir = W) => { g.fillStyle = boja; g.textAlign = kraj; do g.font = `${deb} ${vel}px ${F}`; while (g.measureText(s).width > sir && (vel -= 2) > 16); g.fillText(s, X, y); };
+  g.fillStyle = '#e0ebf5'; g.fillRect(0, 0, W, H); g.fillStyle = '#1a3e62'; g.fillRect(0, 0, W, 450);
+  t(`Keš, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 100, 48, '#fff', 800); t('Ukupno keša za preuzeti', 60, 200, 36, '#c3d9ec');
+  t(`${KM(x.uk, x.uk2)} ${v1}`, 60, 305, 92, '#fff', 800, 'left', W - 120); if (dva) t(`${E(x.uk, x.uk2)} EUR`, 60, 390, 56, '#c3d9ec', 800, 'left', W - 120);
+  t(v1, dva ? 770 : 1020, 520, 32, '#4a6078', 600, 'right'); if (dva) t('EUR', 1020, 520, 32, '#4a6078', 600, 'right');
+  [[x.red ? 'Plate i redovni troškovi' : 'Plate u kešu', x.plate, x.plate2], ['Troškovi', x.tr, x.tr2], ['Ukupno', x.uk, x.uk2]].forEach(([n, a, b], i) => {
+    const y = 545 + i * 105, jak = i === 2; g.fillStyle = jak ? '#3e6c9f' : '#fff'; g.fillRect(40, y, W - 80, 95); const boja = jak ? '#fff' : '#12263a', d = jak ? 800 : 600;
+    t(n, 60, y + 61, 38, boja, d, 'left', dva ? 460 : 640); t(KM(a, b), dva ? 770 : 1020, y + 61, 38, boja, d, 'right', 235); if (dva) t(E(a, b), 1020, y + 61, 38, boja, d, 'right', 225);
+  });
+  t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905, 28, '#4a6078'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965, 30, '#a3200d');
+  preuzmi(`Kes-${mk()}.png`, Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), z => z.charCodeAt(0)), PNG);
 }
 function podsjetnici(st) {
   return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima na Viber da pošalju sate<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
@@ -1705,7 +1723,7 @@ function kvarX(k = mk()) {
   }
   return XLSX.build([{ rows, name: 'Kvarovi', freeze: 'A5', portrait: true, cols: [28, 13, 60, 14, 14] }]);
 }
-const PM = 'application/pdf';
+const PM = 'application/pdf', PNG = 'image/png';
 const XM = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 function preuzmi(ime, bytes, mime) {
   if (N) { let b = ''; for (let i = 0; i < bytes.length; i += 8192) b += String.fromCharCode(...bytes.subarray(i, i + 8192)); return N.saveFile(ime, mime, btoa(b)); }
@@ -1715,10 +1733,10 @@ function preuzmi(ime, bytes, mime) {
 /* Android javlja da je fajl sačuvan */
 self.sacuvano = (ok, ime, uri, mime) => {
   if (!ok) return toast(ime ? 'Fajl nije sačuvan. Pokušaj ponovo.' : 'Čuvanje je prekinuto.');
-  otvori(`<div class="f"><h2>Sačuvano</h2><p style="overflow-wrap:anywhere"><b>${esc(ime)}</b><br>Fajl je na telefonu${/downloads/.test(uri) ? ', u folderu Preuzimanja (Download)' : ''}.</p>${N.shareTo ? `<button class="vb wa" data-kome="whatsapp">${WA}Pošalji na WhatsApp</button><button class="vb" data-kome="viber">${VB}Pošalji na Viber</button>` : ''}<button id="salji">Pošalji drugačije (mejl…)</button>${mime === XM || mime === PM ? `<button id="vidi">${mime === PM ? 'Otvori PDF' : 'Otvori tabelu'}</button>` : ''}<button data-a="zatvori">Zatvori</button></div>`);
+  otvori(`<div class="f"><h2>Sačuvano</h2><p style="overflow-wrap:anywhere"><b>${esc(ime)}</b><br>Fajl je na telefonu${/downloads/.test(uri) ? ', u folderu Preuzimanja (Download)' : ''}.</p>${N.shareTo ? `<button class="vb wa" data-kome="whatsapp">${WA}Pošalji na WhatsApp</button><button class="vb" data-kome="viber">${VB}Pošalji na Viber</button>` : ''}<button id="salji">Pošalji drugačije (mejl…)</button>${mime === XM || mime === PM || mime === PNG ? `<button id="vidi">${mime === PNG ? 'Otvori sliku' : mime === PM ? 'Otvori PDF' : 'Otvori tabelu'}</button>` : ''}<button data-a="zatvori">Zatvori</button></div>`);
   $('#salji').onclick = () => drugaApp().share(uri, mime);
   for (const b of dlg.querySelectorAll('[data-kome]')) b.onclick = () => { if (!drugaApp().shareTo(b.dataset.kome, uri, mime)) dlg.querySelector('p').innerHTML = `<span class="bad">${b.dataset.kome === 'viber' ? 'Viber' : 'WhatsApp'} nije instaliran na ovom telefonu ili ne prima ovaj fajl. Dodirni „Pošalji drugačije“.</span>`; };
-  if ($('#vidi')) $('#vidi').onclick = () => { if (!drugaApp().open(uri, mime)) dlg.querySelector('p').innerHTML = `<span class="bad">${mime === PM ? 'Na telefonu nema aplikacije za PDF. Instaliraj Google Drive ili Adobe Reader.' : 'Na telefonu nema aplikacije za Excel tabele. Instaliraj Microsoft Excel ili Google tabele, ili je pošalji na računar.'}</span>`; };
+  if ($('#vidi')) $('#vidi').onclick = () => { if (!drugaApp().open(uri, mime)) dlg.querySelector('p').innerHTML = `<span class="bad">${mime === PNG ? 'Slika se ne može otvoriti. Naći ćeš je u folderu Preuzimanja.' : mime === PM ? 'Na telefonu nema aplikacije za PDF. Instaliraj Google Drive ili Adobe Reader.' : 'Na telefonu nema aplikacije za Excel tabele. Instaliraj Microsoft Excel ili Google tabele, ili je pošalji na računar.'}</span>`; };
 };
 self.ucitano = t => {
   let d, ok = false; try { d = JSON.parse(t); if (biraGorivo || (d && typeof d.gradiliste === 'string')) return self.stigloGorivo(t); ok = valid(d); } catch (e) { /* nije JSON ili je oštećen */ }
@@ -1900,6 +1918,7 @@ const A = {
   brisizad(b) { zatvori(); saVracanjem('Zaduženje je obrisano.', () => { const m = mjW(); m.zaduzenja = m.zaduzenja.filter(t => t.id !== b.dataset.id); }); },
   racun(b) { racun(b.dataset.id); },
   brisitrosak(b) { obrisiTrosak(b.dataset.id); },
+  slikakes() { slikaKes(); },
   prikazikes() { potvrdi({ opis: 'Prikaz iznosa u kartici Keš', naslov: 'Prikaži iznose', tekst: '', dugme: 'Prikaži', iliSifra: true, gotovo() { vidi = kesVidi = true; render(); } }); },
   prikazi() { otkljucaj(() => {}); },
   sakrij: zakljucaj,
