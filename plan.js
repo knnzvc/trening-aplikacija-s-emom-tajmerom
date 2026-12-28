@@ -109,3 +109,19 @@ const ZAM={
 'Kompleks: 2 clean + 1 press + 3 prednja čučnja':{pair:'eq',fix:1,one:{n:'Kompleks jednom rukom: 2 clean + 1 press + 3 čučnja',kg:'18',lo:1,hi:1,tgt:'1 krug svake minute',cue:'Jedna girja, svake minute promijeni ruku.'},bw:{n:'8 čučnjeva + 6 sklekova',lo:1,hi:1,tgt:'1 krug svake minute',kg:'',cue:'Ravnomjeran tempo, čista forma.'}},
 'Kompleks jednom rukom: 2 clean + 1 press + 3 čučnja':{fix:1,bw:{n:'8 čučnjeva + 6 sklekova',lo:1,hi:1,tgt:'1 krug svake minute',kg:'',cue:'Ravnomjeran tempo, čista forma.'}},
 'Snatch':{bw:{n:'Planinar',lo:12,hi:12,side:'po nozi',kg:'',cue:'Položaj skleka, naizmjenično privlači koljena prema prsima.'}}};
+
+// Mišići po treningu za naslovnu sliku: g = glavni, u = usput
+const MISICI={
+t1:{g:['prsa','ledja','trapez'],u:['rame','triceps','biceps','vrat'],t:'Prsa i leđa',v:'ramena, ruke, vrat'},
+t2:{g:['kvadriceps','gluteus','loza','krsta'],u:['trbuh','podlaktica','list'],t:'Noge, gluteus, donja leđa',v:'trbuh, podlaktice'},
+t3:{g:['ledja','biceps','podlaktica'],u:['trapez','trbuh','vrat','prsa','rame'],t:'Leđa, biceps, podlaktice',v:'trbuh, vrat, prsa'},
+t4:{g:['prsa','ledja','triceps'],u:['krsta','biceps','rame','trapez','podlaktica'],t:'Prsa, leđa, triceps',v:'donja leđa, biceps, hvat'},
+t5:{g:['rame','gluteus','loza','trbuh','kosi'],u:['kvadriceps','krsta','trapez','triceps','podlaktica','vrat'],t:'Cijelo tijelo: ramena, trbuh, gluteus',v:'noge, leđa, ruke, vrat'}};
+// desna polovina tijela na mreži 100 × 250, lijeva je odraz
+const TIJELO='M50 25H56C56 33 58 35 64 37C75 39 81 43 82 53C83 62 85 71 87 81C90 92 92 103 93 114C95 121 94 129 90 131C85 131 85 122 85 116C82 106 79 96 77 87C75 79 73 71 72 63C71 75 68 85 66 94C66 102 69 108 70 117C73 136 73 156 69 174C72 188 71 204 66 224L67 236C71 240 73 243 71 246H56C56 238 57 230 57 224C54 206 53 192 55 176C53 158 51 142 50 124Z';
+const OBL={
+rame:'M65 38.5C76 39 81 44 81 54C79 58 75 58 73 54C72 47 70 42 65 38.5Z',
+podlaktica:'M78 87C81 88 84 87 86 85C89 94 91 104 91.5 113L86.5 114C84 105 80 96 78 87Z',
+ruka:'M74 60C77 62 80 62 82 60C84 69 85 77 85 82C82 85 79 84 78 81C75 73 74 67 74 60Z',
+S:{vrat:'M51 28H55C55 32 57 35 61 37L51 39.5Z',prsa:'M51 42C58 39 66 41 70 47C73 54 70 62 63 64C57 65 52 63 51 59Z',trbuh:'M51 66.5L60 67.5C61 80 60 96 57 109L51 117Z',kosi:'M62 67C66 66 69 63 70.5 62C69 75 66 85 64 94C64 100 66 104 67 108L59 113C62 99 63 82 62 67Z',kvadriceps:'M52 122C58 119 64 113 68 112C72 128 71 153 66 170C62 174 58 173 57 168C55 152 52 138 52 122Z',list:'M58.5 180C62 177 66 177 68 180C70 194 68 208 64 220H59.5C56 206 56 192 58.5 180Z'},
+Z:{vrat:'M51 25H55C55 29 55.5 31 57 33L51 33Z',trapez:'M51 34.5L58 34.5C60 36 63 37.5 65.5 39C62 47 56 58 51 74Z',ledja:'M68 45C71 51 72 58 71 64C70 76 66 86 63 92C58 88 55 83 52.5 77C57 63 62 52 68 45Z',krsta:'M51 80C54 86 58 92 62 95.5C62 100 63 103 63.5 106L51 111Z',gluteus:'M51 114C58 107 66 108 69 114C71 124 69 132 62 134.5C56 135 51 133 51 128Z',loza:'M52 137C58 139 65 138 70 132C71.5 146 69 160 66 172C62 170 59 170 56 174C54 160 52 148 52 137Z',list:'M57 178C60 174 64 174 67.5 177C71 190 69 202 64 214H59.5C55 202 55 190 57 178Z'}};

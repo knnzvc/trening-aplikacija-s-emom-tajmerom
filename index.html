@@ -22,9 +22,13 @@ small,.m{color:var(--mut);font-size:14px}
 .pri{background:var(--c);color:var(--on)}
 .lnk{background:none;color:var(--k);padding:8px}
 .hero{background:radial-gradient(120% 130% at 100% 100%,#3b2c0c,#15110a 52%,#0b0a08);color:var(--ink);border-bottom:1px solid var(--gold);overflow:hidden;position:relative}
-.hero .w{position:relative;min-height:330px;padding-block:26px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.hero .w{position:relative;min-height:420px;padding-block:26px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .hero h1,.hero p{max-width:min(62%,430px);position:relative}.hero p{font-size:16px}
-.hero .art{position:absolute;right:-34px;bottom:-34px;height:300px;width:auto}
+.hero h1~p{max-width:min(44%,300px)}.hero .art{position:absolute;right:max(8px,2vw);bottom:12px;height:262px;width:auto}
+.hero .mi b{color:var(--hi)}.hero .mi span{color:var(--mut);font-size:14px}
+.tj{fill:#2a2418;stroke:#6d5a2c;stroke-width:.8}.mo{fill:#3a3222}.mu{fill:#8f6b1f}.mg{fill:url(#zl);animation:sjaj 2.8s ease-in-out infinite}.dah{animation:dah 4.5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}.zz text{animation:zz 3.6s ease-in-out infinite}.zz text:nth-child(2){animation-delay:.5s}.zz text:nth-child(3){animation-delay:1s}@keyframes dah{50%{transform:scaleY(1.05)}}@keyframes zz{0%,100%{opacity:.35}50%{opacity:1}}
+@media(max-width:560px){.hero button.go{padding-inline:14px;font-size:16px}}
+@keyframes sjaj{50%{opacity:.72}}
 .hero .go{margin-top:auto;box-shadow:0 0 0 5px #0b0a08;background:linear-gradient(var(--hi),var(--gold));color:var(--on);font-size:18px;min-height:54px;padding-inline:28px;position:relative}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding-top:14px;padding-bottom:14px}
 .days button{padding:6px 0;display:grid;justify-items:center;gap:0;background:var(--t);color:var(--k);font-size:13px;line-height:1.35;border:2px solid transparent}
@@ -82,7 +86,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 .bl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}.bl button{min-width:52px;min-height:52px;border-radius:50%;padding:4px;background:var(--bg);color:var(--mut);border:2px dashed var(--mut);font-size:18px}.bl .on{background:var(--c);color:var(--on);border:2px solid var(--c)}.blk .lnk{padding-left:0;margin-right:10px}
 .vr{display:flex;gap:4px}.vr input{width:118px}.vr button{padding:4px 12px;background:var(--bg)}.ed .chk{border:0;display:flex;font-size:16px}
 .vod{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 32px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}#fx *,#tm .big{animation:none!important}#fx .l,#fx .d{transform:scaleY(var(--b))}#fx.kraj{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#fx *,#tm .big,.mg,.dah,.zz text{animation:none!important}#fx .l,#fx .d{transform:scaleY(var(--b))}#fx.kraj{display:none}}
 </style></head><body>
 <main id="app"><div class="w sec"><h1>Кнежевич тренировка</h1><p>Učitavam…</p></div></main>
 <div id="rest" hidden><i></i><div class="w"><b></b><span></span><button data-a="radd" data-v="-15" aria-label="Skrati 15 sekundi">−15</button><button data-a="radd" data-v="15" aria-label="Produži 15 sekundi">+15</button><button data-a="rpause" id="rp">Pauza</button><button data-a="rend">Dalje</button></div></div>
