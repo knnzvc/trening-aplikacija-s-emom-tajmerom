@@ -112,6 +112,7 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("poruka", false)) js("self.otvoriPoruku&&otvoriPoruku()");
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
         else if (i.getBooleanExtra("zadaci", false)) js("self.otvoriZadatke&&otvoriZadatke()");
+        else if (i.getBooleanExtra("htz", false)) js("self.otvoriHtz&&otvoriHtz()");
         else if (i.getBooleanExtra("gorivo", false)) js("self.otvoriGorivo&&otvoriGorivo()");
         else if (i.getBooleanExtra("dnevnik", false)) js("self.otvoriDnevnik&&otvoriDnevnik()");
         else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
@@ -232,6 +233,9 @@ public class Main extends Activity {
         /** „Danas se ne radi“ sa zvonceta u aplikaciji; isto kao na obavještenju. */
         @JavascriptInterface public boolean dayOff() { return Podsjetnik.neradi(Main.this); }
         @JavascriptInterface public void setDayOff() { Podsjetnik.preskoci(Main.this); }
+
+        /** Obavještenje obrisano na zvoncetu skida se i s telefona. */
+        @JavascriptInterface public void dismiss(String kljuc) { Podsjetnik.skloni(Main.this, kljuc); }
 
         /** Pita za obavještenja ako još nisu dozvoljena. */
         @JavascriptInterface public void allowNotify() { runOnUiThread(new Runnable() { @Override public void run() { traziDozvolu(); } }); }
