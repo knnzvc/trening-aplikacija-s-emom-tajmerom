@@ -1,7 +1,7 @@
 'use strict';
 /* Podaci: radnici = baza; mjeseci['2026-12'] = {spisak:{id:satnica|null}, dani:{'27':{id:sati|null}}, banka:{id:iznos}, fiksno:{id:plata},
      troskovi:[{id, dan, opis, iznos, slika}], zaduzenja:[{id, dan, opis, iznos}],
-     obroci:{'27':{ljudi, uk, posni, javljeno}}, vecere:{isto kao obroci}, poruka:{id radnika ili 'svi':true, kome je otvoren Viber s porukom za sate}, dnevnik:{'27':tekst}, gorivo:[{id, dan, radnik, litara}]}; slika je ime fajla racuni/<slika>.jpg na telefonu
+     obroci (doručak):{'27':{ljudi, uk, posni, restoran (samo ako ga ima), javljeno}}, vecere:{isto kao obroci}, poruka:{id radnika ili 'svi':true, kome je otvoren Viber s porukom za sate}, dnevnik:{'27':tekst}, gorivo:[{id, dan, radnik, litara}]}; slika je ime fajla racuni/<slika>.jpg na telefonu
    Radnik na fiksnoj plati ima fiksno i bankaF u bazi; u mjesecu mu je plata u fiksno, a sati ne utiču na zaradu.
    Blagajna = sva zaduženja - svi troškovi do kraja mjeseca; nema veze sa satima i zaradama.
    redovni: [{od:'2026-12', iznos}] = stalni iznos koji se u kartici Keš dodaje na plate, važi od tog mjeseca dok se ne upiše novi iznos.
@@ -251,13 +251,13 @@ function vDan() {
     ${sati && tu.length ? `<div class="rds">${tu.map(red).join('')}</div>${van.length ? `<h2 class="ne">Nisu na poslu</h2><div class="rds">${van.map(red).join('')}</div>` : ''}` : `<div class="rds">${sp.map(red).join('')}</div>`}
     ${(o => o ? `<div class="sec">${o}</div>` : '')((naVeceri(cur.d).length ? `<p class="num">Na večeri i spavanju: <b>${naVeceri(cur.d).length}</b></p>` : '') + dugmeObroci() + dugmeObroci('vecere'))}${danT()}`;
 }
-/* Obroci: po jedan za svakog na poslu i 1 više (do 10 ljudi) ili 2 više. Isto pravilo ima Podsjetnik.java. */
+/* Doručak („obroci“ u podacima): po jedan za svakog na poslu i 1 više (do 10 ljudi) ili 2 više. Isto pravilo ima Podsjetnik.java. */
 const dodatak = n => n ? n > 10 ? 2 : 1 : 0;
 /* Večera: samo oni koji spavaju na gradilištu i taj dan rade, bez dodatka */
 const naVeceri = (dan, k = mk()) => Object.keys(mj(k).dani[dan] || {}).filter(id => radnik(id).spava);
 function obrok(dan, k = mk(), vr = 'obroci') {
   const vec = vr === 'vecere', ljudi = vec ? naVeceri(dan, k).length : Object.keys(mj(k).dani[dan] || {}).length, z = (mj(k)[vr] || {})[dan];
-  return { ljudi, z, posni: z ? z.posni : 0, uk: z ? Math.max(0, z.uk + ljudi - z.ljudi) : ljudi + (vec ? 0 : dodatak(ljudi)), svjez: !!z && z.ljudi === ljudi };
+  return { ljudi, z, posni: z ? z.posni : 0, restoran: (z && z.restoran) || 0, uk: z ? Math.max(0, z.uk + ljudi - z.ljudi) : ljudi + (vec ? 0 : dodatak(ljudi)), svjez: !!z && z.ljudi === ljudi };
 }
 /* Za PDF: upisani broj, a za dane bez upisa računato po broju ljudi */
 function obrociMjeseca(k = mk()) {
@@ -267,8 +267,8 @@ function obrociMjeseca(k = mk()) {
 /* Znak Vibera (simple-icons, CC0); ide u dugmad klase vb */
 const VB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.4 0C9.473.028 5.333.344 3.02 2.467 1.302 4.187.696 6.7.633 9.817.57 12.933.488 18.776 6.12 20.36h.003l-.004 2.416s-.037.977.61 1.177c.777.242 1.234-.5 1.98-1.302.407-.44.972-1.084 1.397-1.58 3.85.326 6.812-.416 7.15-.525.776-.252 5.176-.816 5.892-6.657.74-6.02-.36-9.83-2.34-11.546-.596-.55-3.006-2.3-8.375-2.323 0 0-.395-.025-1.037-.017zm.058 1.693c.545-.004.88.017.88.017 4.542.02 6.717 1.388 7.222 1.846 1.675 1.435 2.53 4.868 1.906 9.897v.002c-.604 4.878-4.174 5.184-4.832 5.395-.28.09-2.882.737-6.153.524 0 0-2.436 2.94-3.197 3.704-.12.12-.26.167-.352.144-.13-.033-.166-.188-.165-.414l.02-4.018c-4.762-1.32-4.485-6.292-4.43-8.895.054-2.604.543-4.738 1.996-6.173 1.96-1.773 5.474-2.018 7.11-2.03zm.38 2.602c-.167 0-.303.135-.304.302 0 .167.133.303.3.305 1.624.01 2.946.537 4.028 1.592 1.073 1.046 1.62 2.468 1.633 4.334.002.167.14.3.307.3.166-.002.3-.138.3-.304-.014-1.984-.618-3.596-1.816-4.764-1.19-1.16-2.692-1.753-4.447-1.765zm-3.96.695c-.19-.032-.4.005-.616.117l-.01.002c-.43.247-.816.562-1.146.932-.002.004-.006.004-.008.008-.267.323-.42.638-.46.948-.008.046-.01.093-.007.14 0 .136.022.27.065.4l.013.01c.135.48.473 1.276 1.205 2.604.42.768.903 1.5 1.446 2.186.27.344.56.673.87.984l.132.132c.31.308.64.6.984.87.686.543 1.418 1.027 2.186 1.447 1.328.733 2.126 1.07 2.604 1.206l.01.014c.13.042.265.064.402.063.046.002.092 0 .138-.008.31-.036.627-.19.948-.46.004 0 .003-.002.008-.005.37-.33.683-.72.93-1.148l.003-.01c.225-.432.15-.842-.18-1.12-.004 0-.698-.58-1.037-.83-.36-.255-.73-.492-1.113-.71-.51-.285-1.032-.106-1.248.174l-.447.564c-.23.283-.657.246-.657.246-3.12-.796-3.955-3.955-3.955-3.955s-.037-.426.248-.656l.563-.448c.277-.215.456-.737.17-1.248-.217-.383-.454-.756-.71-1.115-.25-.34-.826-1.033-.83-1.035-.137-.165-.31-.265-.502-.297zm4.49.88c-.158.002-.29.124-.3.282-.01.167.115.312.282.324 1.16.085 2.017.466 2.645 1.15.63.688.93 1.524.906 2.57-.002.168.13.306.3.31.166.003.305-.13.31-.297.025-1.175-.334-2.193-1.067-2.994-.74-.81-1.777-1.253-3.05-1.346h-.024zm.463 1.63c-.16.002-.29.127-.3.287-.008.167.12.31.288.32.523.028.875.175 1.113.422.24.245.388.62.416 1.164.01.167.15.295.318.287.167-.008.295-.15.287-.317-.03-.644-.215-1.178-.58-1.557-.367-.378-.893-.574-1.52-.607h-.018z"/></svg>';
 const TEKST = {
-  obroci: { ime: 'Obroci', javljeni: 'Obroci javljeni', javi: 'Javi broj obroka na Viber', uk: 'Ukupno obroka', poruka: 'Broj obroka za danas', prazno: 'Upiši broj obroka.' },
-  vecere: { ime: 'Večere', javljeni: 'Večere javljene', javi: 'Javi broj večera na Viber', uk: 'Ukupno večera', poruka: 'Broj večera za danas', prazno: 'Upiši broj večera.' }
+  obroci: { ime: 'Doručci', javljeni: 'Doručci javljeni', javi: 'Javi broj doručaka na Viber', uk: 'Ukupno doručaka', poruka: 'Broj doručaka', prazno: 'Upiši broj doručaka.' },
+  vecere: { ime: 'Večere', javljeni: 'Večere javljene', javi: 'Javi broj večera na Viber', uk: 'Ukupno večera', poruka: 'Broj večera', prazno: 'Upiši broj večera.' }
 };
 /* Ukršteni čekići, znak za rad kao na tahografu */
 const CEKIC = (c => `<svg class="cek" viewBox="0 0 24 24" aria-hidden="true">${c}<g transform="matrix(-1 0 0 1 24 0)">${c}</g></svg>`)('<g transform="rotate(45 12 12)"><path d="M10.9 5h2.2v18h-2.2zM6.5 1.5h11v5h-11z"/></g>');
@@ -279,21 +279,24 @@ function dugmeObroci(vr = 'obroci') {
 }
 function formaObroci(vr = 'obroci') {
   const o = obrok(cur.d, mk(), vr), t = TEKST[vr], dan = cur.d, dat = `${cur.d}.${cur.m + 1}.${cur.y}.`, salje = isT() && N && N.viber;
-  const polje = (n, t, v) => `<div class="kor"><label for="k-${n}">${t}</label><div><button type="button" data-k="${n}" data-d="-1" aria-label="${t}: manje">−</button><input id="k-${n}" name="${n}" inputmode="numeric" autocomplete="off" value="${esc(v)}"><button type="button" data-k="${n}" data-d="1" aria-label="${t}: više">+</button></div></div>`;
+  const polje = (n, t, v) => `<div class="kor"><label for="k-${n}">${t}</label><div><button type="button" data-k="${n}" data-d="-1" aria-label="${t}: manje">−</button><input id="k-${n}" name="${n}" inputmode="numeric" autocomplete="off" value="${v || n === 'uk' ? esc(v) : ''}" placeholder="0"><button type="button" data-k="${n}" data-d="1" aria-label="${t}: više">+</button></div></div>`;
   otvori(`<form novalidate><div><h2>${t.ime}, ${dat}</h2><p class="m">${vr === 'vecere' ? `Rade i spavaju na gradilištu: ${o.ljudi}<br>${naVeceri(dan).map(radnik).sort(poImenu).map(r => esc(r.ime)).join(', ')}` : `${o.ljudi} na poslu`}${vr === 'obroci' && o.uk > o.ljudi ? `, i ${o.uk - o.ljudi} više za one koji jedu više` : ''}</p></div>
-    ${polje('uk', t.uk, o.uk)}${polje('posni', 'Od toga posnih', o.posni)}<p class="bad" role="alert"></p>
+    ${polje('uk', t.uk, o.uk)}${polje('posni', 'Od toga posnih', o.posni)}${polje('restoran', 'Od toga u restoranu', o.restoran)}<p class="bad" role="alert"></p>
     ${salje ? `<button class="pri vb" value="v">${VB}Otvori Viber</button>` : ''}<div class="row"><button type="button" data-a="zatvori">Zatvori</button><button value="s"${salje ? '' : ' class="pri"'}>${salje ? 'Sačuvaj bez slanja' : 'Sačuvaj'}</button></div></form>`, () => {});
-  const f = dlg.querySelector('form'), br = e => /^\d{1,3}$/.test(e.value.trim()) ? +e.value : null;
+  const f = dlg.querySelector('form'), br = e => /^\d{1,3}$/.test(e.value.trim()) ? +e.value : null, dio = e => e.value.trim() ? br(e) : 0;
+  f.oninput = () => greska('');
   f.onclick = e => {
     const b = e.target.closest('[data-k]'); if (!b) return;
     const i = f[b.dataset.k]; i.value = Math.min(999, Math.max(0, (br(i) || 0) + +b.dataset.d)); greska('');
   };
   f.onsubmit = e => {
-    e.preventDefault(); const uk = br(f.uk), posni = br(f.posni), v = (e.submitter ? e.submitter.value : 's') === 'v';
+    e.preventDefault(); const uk = br(f.uk), posni = dio(f.posni), restoran = dio(f.restoran), v = (e.submitter ? e.submitter.value : 's') === 'v';
     if (uk == null) { f.uk.focus(); return greska(t.prazno); }
     if (posni == null || posni > uk) { f.posni.focus(); return greska('Posnih ne može biti više nego ukupno.'); }
-    izmjena(() => { const m = mjW(); (m[vr] = m[vr] || {})[dan] = { ljudi: o.ljudi, uk, posni, javljeno: v || !!(o.svjez && o.z.javljeno && o.z.uk === uk && o.z.posni === posni) }; });
-    zatvori(); if (v) drugaApp().viber(`${t.poruka}, ${dat}: ${uk}${posni ? `, od toga posnih: ${posni}` : ''}`);
+    if (restoran == null || restoran > uk) { f.restoran.focus(); return greska('U restoranu ne može biti više nego ukupno.'); }
+    izmjena(() => { const m = mjW(); (m[vr] = m[vr] || {})[dan] = { ljudi: o.ljudi, uk, posni, ...(restoran ? { restoran } : {}), javljeno: v || !!(o.svjez && o.z.javljeno && o.z.uk === uk && o.posni === posni && o.restoran === restoran) }; });
+    const od = [posni && `posnih: ${posni}`, restoran && `u restoranu: ${restoran}`].filter(Boolean).join(', ');
+    zatvori(); if (v) drugaApp().viber(`${dat} ${t.poruka}: ${uk}${od && `, od toga ${od}`}`);
   };
 }
 function danT() {
@@ -362,7 +365,7 @@ function vMjesec() {
   const fali = sum('fali'), bez = z.filter(r => r.satnica == null && r.fiksno == null).length, bb = z.filter(r => r.banka == null).length;
   return `<div class="sec"><dl class="uk num"><dt>Ukupno sati</dt><dd>${fmt(sum('sati'))}</dd><dt>Zarađeno</dt><dd>${iznos(sum('zar'))} ${V}</dd><dt>Na banku</dt><dd>${iznos(sum('banka'))} ${V}</dd>${sum('rata') || sum('dug') ? `<dt>Rate avansa</dt><dd>${iznos(sum('rata'))} ${V}</dd>` : ''}<dt><b>Ostaje za isplatu</b></dt><dd><b>${iznosC(sum('isp'))} ${esc(prva())}</b>${dvije() ? `<br><b>${iznosC(sum('isp2'))} ${druga()}</b>` : ''}</dd></dl><p class="m">Isplata svakom radniku je zaokružena na veći cijeli broj.</p>
     ${fali ? `<p class="bad">Na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} radnik je označen na poslu, a sati nisu upisani. U tabeli tu stoji znak „?“.</p>` : ''}${bez ? `<p class="bad">Bez satnice: ${radnika(bez)}.</p>` : ''}${bb ? `<p class="m">Iznos za banku nije upisan: ${radnika(bb)}.</p>` : ''}
-    ${dugmeIznosi()}<button class="pri" data-a="pdf">Preuzmi PDF za isplatu</button><button data-a="excel">Preuzmi Excel tabelu</button>${ob ? `<button data-a="pdfobroci">Preuzmi PDF obroka (${ob})</button>` : ''}${N && N.viberTo ? `<button class="vb" data-a="poruka">${VB}Poruka radnicima na Viber</button>` : ''}</div>
+    ${dugmeIznosi()}<button class="pri" data-a="pdf">Preuzmi PDF za isplatu</button><button data-a="excel">Preuzmi Excel tabelu</button>${ob ? `<button data-a="pdfobroci">Preuzmi PDF doručaka (${ob})</button>` : ''}${N && N.viberTo ? `<button class="vb" data-a="poruka">${VB}Poruka radnicima na Viber</button>` : ''}</div>
     <div>${z.map(r => `<div class="li"><button class="who num" data-a="kalendar" data-id="${r.id}" data-f="k${r.id}"><span class="g">${esc(r.ime)}<small>${rijec(r.dan, 'dan', 'dana', 'dana')}${r.fiksno != null ? `, fiksna plata ${iznos(r.fiksno)} ${V}` : r.satnica == null ? ', <span class="bad">nema satnice</span>' : `, ${iznosS(r.satnica)} ${V} na sat = ${iznos(r.zar)} ${V}`}${r.fali ? ` <span class="bad">fale sati: ${r.fali}</span>` : ''}</small></span><b>${r.fiksno != null && !r.sati ? 'fiksno' : `${fmt(r.sati)} h`}</b></button>
       <div class="bk num"><div><button data-a="banka" data-id="${r.id}" data-f="b${r.id}" aria-label="Na banku: ${esc(r.ime)}">${r.banka == null ? 'Upiši za banku' : `Na banku: ${iznos(r.banka)} ${V}`}</button><button data-a="avans" data-id="${r.id}" data-f="a${r.id}" aria-label="Avans: ${esc(r.ime)}">${r.rata ? `Rata avansa: ${iznos(r.rata)} ${V}` : 'Avans'}</button><button data-a="koriguj" data-id="${r.id}" data-f="o${r.id}" aria-label="Koriguj sate: ${esc(r.ime)}">${r.kor ? `Korekcija: ${predznak(r.kor)} h` : 'Koriguj sate'}</button></div><span${r.ost < 0 ? ' class="bad"' : ''}>${r.ost < 0 ? 'Na banku je više od zarade' : r.fiksno != null ? 'Ostaje u kešu' : 'Ostaje'}<b>${iznosC(r.isp)} ${esc(prva())}</b>${dvije() ? `<b>${iznosC(r.isp2)} ${druga()}</b>` : ''}${r.dug ? `<small>još duguje avans<br>${iznos(r.dug)} ${V}</small>` : ''}</span></div></div>`).join('')}</div>`;
 }
@@ -468,7 +471,7 @@ function vKes() {
     <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button data-a="sakrij">Sakrij iznose</button></div>`;
 }
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj obroka: dodirni, označi posne i otvori Viber<br><b>8:30</b> još jednom, ako obroci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima na Viber da pošalju sate<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka</p>
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima na Viber da pošalju sate<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka</p>
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
     ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
@@ -587,7 +590,7 @@ let naZatvaranje = null;
 const zavrsi = () => { const f = naZatvaranje; naZatvaranje = null; if (f) f(); };
 const zatvori = () => { if (dlg.open) dlg.close(); zavrsi(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) zatvori(); });
-const greska = t => { dlg.querySelector('.bad').textContent = t; };
+const greska = t => { const e = dlg.querySelector('.bad'); e.textContent = t; if (t) e.scrollIntoView({ block: 'nearest' }); };
 
 function formaRadnik(id, dodan, tip) {
   const m = mj(), r = id ? radnik(id) : { ime: '', satnica: null }, u = id && id in m.spisak, V = esc(S.valuta);
@@ -1167,11 +1170,11 @@ const A = {
   spavanje: formaSpavanje,
   spava(b) { const r = radnik(b.dataset.id); izmjena(() => { if (r.spava) delete r.spava; else r.spava = true; }); zvuk(r.spava ? 'da' : 'ne'); formaSpavanje(); },
   async pdfobroci(b) {
-    const k = mk(), l = obrociMjeseca(k), zb = f => String(l.reduce((s, o) => s + f(o), 0)); b.disabled = true;
+    const k = mk(), l = obrociMjeseca(k), zb = f => String(l.reduce((s, o) => s + f(o), 0)), rest = l.some(o => o.restoran); b.disabled = true;
     try {
-      preuzmi(`Gradiliste-obroci-${k}.pdf`, await PDF.build({ naslov: 'Poručeni obroci', podnaslov: `${naziv(k)}., ${rijec(l.length, 'dan', 'dana', 'dana')}`, glave: ['Dan', 'Obroka', 'Od toga posnih'], poStrani: 31, red: 34, jak: true,
-        sati: zb(o => o.uk), iznos: zb(o => o.posni), napomena: l.some(o => !o.z) ? '* po broju ljudi, nije upisano u aplikaciji' : '',
-        redovi: l.map(o => ({ ime: `${o.dan}.${+k.slice(5)}. ${DAN[new Date(k.slice(0, 4), k.slice(5) - 1, o.dan).getDay()]}`, sati: (o.z ? '' : '* ') + o.uk, iznos: String(o.posni) })) }), PM);
+      preuzmi(`Gradiliste-dorucci-${k}.pdf`, await PDF.build({ naslov: 'Poručeni doručci', podnaslov: `${naziv(k)}., ${rijec(l.length, 'dan', 'dana', 'dana')}`, glave: rest ? ['Dan', 'Doručaka', 'Posnih', 'U restoranu'] : ['Dan', 'Doručaka', 'Od toga posnih'], kol: rest && [158, 228], poStrani: 31, red: 34, jak: true,
+        sati: zb(o => o.uk), iznos: zb(o => o.posni), iznos2: zb(o => o.restoran), napomena: l.some(o => !o.z) ? '* po broju ljudi, nije upisano u aplikaciji' : '',
+        redovi: l.map(o => ({ ime: `${o.dan}.${+k.slice(5)}. ${DAN[new Date(k.slice(0, 4), k.slice(5) - 1, o.dan).getDay()].slice(0, rest ? 3 : 20)}`, sati: (o.z ? '' : '* ') + o.uk, iznos: String(o.posni), iznos2: String(o.restoran) })) }), PM);
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
     b.disabled = false;
   },

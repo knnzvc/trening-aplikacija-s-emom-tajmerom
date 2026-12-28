@@ -14,10 +14,10 @@ const PDF = (() => {
     return [a, b + (b === cijelo ? '' : '…')].filter(Boolean);
   }
 
-  /* d: {naslov, podnaslov, glave:[3], iznos2 i četvrta glava za drugu valutu, poStrani, red (visina), jak (srednja kolona istaknuta), napomena, redovi:[{ime, sati, iznos, minus}], sati, iznos} */
+  /* d: {naslov, podnaslov, glave:[3], iznos2 i četvrta glava za još jednu kolonu, kol (desne ivice druge i treće), poStrani, red (visina), jak (srednja kolona istaknuta), napomena, redovi:[{ime, sati, iznos, minus}], sati, iznos} */
   function strana(d, dio, br, od) {
     const c = document.createElement('canvas'), x = c.getContext('2d');
-    const cet = d.glave.length > 3, A = cet ? 196 : X2, B = cet ? 272 : X3;
+    const cet = d.glave.length > 3, [A, B] = d.kol || (cet ? [196, 272] : [X2, X3]);
     x.font = F(600, 17); const imena = dio.map(r => redovi(x, r.ime, A - 46 - M)), vis = imena.map(i => i.length > 1 ? 54 : d.red || 40);
     const zadnja = br === od, H = 122 + vis.reduce((a, b) => a + b, 0) + (zadnja ? 64 + (d.napomena ? 24 : 0) : 0) + (od > 1 ? 26 : 0) + 18;
     c.width = W * K; c.height = H * K; x.scale(K, K); x.textBaseline = 'middle';
@@ -30,7 +30,7 @@ const PDF = (() => {
     dio.forEach((r, i) => {
       const h = vis[i]; x.fillStyle = i % 2 ? '#fff' : '#f3f4f5'; x.fillRect(0, y, W, h);
       imena[i].forEach((s, j) => t(s, M, y + h / 2 + (imena[i].length > 1 ? j * 20 - 10 : 0), F(600, 17), '#1b1d1f'));
-      t(r.sati, A, y + h / 2, F(d.jak ? 700 : 500, 17), '#1b1d1f', true); t(r.iznos, B, y + h / 2, F(d.jak ? 500 : 700, d.jak ? 17 : 18), r.minus ? '#a3260f' : '#1b1d1f', true); if (cet) t(r.iznos2, X3, y + h / 2, F(700, 18), r.minus ? '#a3260f' : '#1b1d1f', true); y += h;
+      t(r.sati, A, y + h / 2, F(d.jak ? 700 : 500, 17), '#1b1d1f', true); t(r.iznos, B, y + h / 2, F(d.jak ? 500 : 700, d.jak ? 17 : 18), r.minus ? '#a3260f' : '#1b1d1f', true); if (cet) t(r.iznos2, X3, y + h / 2, F(d.jak ? 500 : 700, d.jak ? 17 : 18), r.minus ? '#a3260f' : '#1b1d1f', true); y += h;
     });
     if (zadnja) {
       x.fillStyle = '#ffc400'; x.fillRect(0, y + 8, W, 48);

@@ -12,7 +12,7 @@ import java.util.*;
 import org.json.*;
 
 /**
- * Dnevna obavještenja. 8:00 podsjetnik da se upiše ko je na poslu; 8:15 broj obroka za Viber;
+ * Dnevna obavještenja. 8:00 podsjetnik da se upiše ko je na poslu; 8:15 broj doručaka za Viber;
  * 8:30 zadnja provjera: ponavlja dok obroci nisu javljeni za tačan broj ljudi, ili opominje da ništa nije upisano.
  * 17:20 podsjetnik za sate, ako ih neko od prisutnih na satnici još nema (dan počinje u 7:00 i traje bar 10 sati).
  * 15:00 broj večera za Viber (rade i spavaju na gradilištu); 15:30 ponavlja ako nije javljen za tačan broj ljudi.
@@ -259,14 +259,14 @@ public class Podsjetnik extends BroadcastReceiver {
     static void upisi(Context c, int termin) {
         PendingIntent preskoci = PendingIntent.getBroadcast(c, 2, new Intent(c, Podsjetnik.class).setAction(PRESKOCI), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         nm(c).notify(UPISI, gradi(c, termin == 0 ? "Upiši ko je danas na poslu" : "Još nije upisano ko je na poslu",
-                termin == 0 ? "Poslije toga stiže broj obroka za kuhinju." : "Upiši radnike, pa javi broj obroka u kuhinju.")
+                termin == 0 ? "Poslije toga stiže broj doručaka za kuhinju." : "Upiši radnike, pa javi broj doručaka u kuhinju.")
             .setContentIntent(otvori(c, 1, "dan")).addAction(new Notification.Action.Builder(null, "Danas se ne radi", preskoci).build()).build());
     }
 
     static void obroci(Context c, int n, boolean tiho) {
         Calendar d = Calendar.getInstance();
         nm(c).cancel(UPISI);
-        nm(c).notify(OBROCI, gradi(c, "Javi broj obroka: " + obroka(n), "Dodirni, označi posne i otvori Viber.").setOnlyAlertOnce(tiho)
+        nm(c).notify(OBROCI, gradi(c, "Javi broj doručaka: " + obroka(n), "Dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber.").setOnlyAlertOnce(tiho)
             .setContentIntent(otvori(c, 3, "obroci")).build());
         pref(c).edit().putString("poslanoDan", datum(d)).putInt("poslanoBroj", n).apply();
     }
