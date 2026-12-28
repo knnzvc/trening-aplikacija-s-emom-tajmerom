@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}"
 B=build; rm -rf "$B"; mkdir -p "$B"/{cls,gen,assets/fonts,npm}
-cp ../index.html ../app.js ../ikone.js "$B/assets/"
+cp ../index.html ../app.js ../ikone.js ../xlsx.js "$B/assets/"
 font(){ # paket, verzija, naziv, debljina, dio imena fajla, pisma
   mkdir -p "$B/npm/$3"; (cd "$B/npm/$3" && npm pack --silent "$1@$2" >/dev/null && tar xzf ./*.tgz)
   for s in $6; do local f; f=$(basename "$B/npm/$3/package/files/"*"-$s-$5-normal.woff2"); cp "$B/npm/$3/package/files/$f" "$B/assets/fonts/"

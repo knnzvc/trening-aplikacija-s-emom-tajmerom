@@ -14,7 +14,7 @@ import org.json.*;
 /** Prikazuje stranicu iz paketa. Ništa se ne učitava s interneta, a aplikacija nema ni dozvolu za njega. */
 public class Main extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int OTKLJUCAJ = 1, KOPIJA = 2, VRATI = 3;
+    private static final int OTKLJUCAJ = 1, KOPIJA = 2, VRATI = 3, IZVOZ = 4;
     private WebView web;
     private boolean spremna;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -43,6 +43,7 @@ public class Main extends Activity {
             @Override public void onPageFinished(WebView v, String u) { spremna = true; }
         });
         setContentView(web);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); // iznosi se ne vide u spisku otvorenih aplikacija
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
         web.loadUrl("https://" + HOST + "/");
     }
@@ -73,13 +74,13 @@ public class Main extends Activity {
         if (!km.isDeviceSecure()) { ishod("nema"); return; }
         try {
             if (Build.VERSION.SDK_INT >= 30) {
-                new BiometricPrompt.Builder(this).setTitle("Podešavanja").setDescription("Potvrdi da si ovo ti.").setConfirmationRequired(false)
+                new BiometricPrompt.Builder(this).setTitle("Potvrdi da si ovo ti").setDescription("Raspoloživi novac i podešavanja su zaključani.").setConfirmationRequired(false)
                     .setAllowedAuthenticators(0xff | 0x8000).build() // BIOMETRIC_WEAK | DEVICE_CREDENTIAL
                     .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                         @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ishod("da"); }
                         @Override public void onAuthenticationError(int k, CharSequence t) { ishod("ne"); }
                     });
-            } else startActivityForResult(km.createConfirmDeviceCredentialIntent("Podešavanja", "Potvrdi da si ovo ti."), OTKLJUCAJ);
+            } else startActivityForResult(km.createConfirmDeviceCredentialIntent("Potvrdi da si ovo ti", "Raspoloživi novac i podešavanja su zaključani."), OTKLJUCAJ);
         } catch (RuntimeException e) { ishod("ne"); }
     }
 
@@ -89,6 +90,15 @@ public class Main extends Activity {
         final Uri u = r == RESULT_OK && d != null ? d.getData() : null;
         if (u == null) return;
         if (q == KOPIJA) { if (Podaci.ukljuci(this, u)) kopiraj(); else javi("Ovo mjesto ne dozvoljava stalni pristup. Izaberi Google Drive."); }
+        else if (q == IZVOZ) io.execute(new Runnable() { @Override public void run() {
+            boolean ok = false;
+            try (InputStream in = new FileInputStream(izvoz()); OutputStream o = getContentResolver().openOutputStream(u, "wt")) {
+                byte[] b = new byte[16384]; for (int n; o != null && (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                ok = o != null;
+            } catch (IOException | RuntimeException e) { ok = false; }
+            izvoz().delete();
+            javi(ok ? "Fajl je sačuvan." : "Fajl nije sačuvan. Probaj ponovo.");
+        } });
         else if (q == VRATI) io.execute(new Runnable() { @Override public void run() {
             String t = "";
             try (InputStream in = getContentResolver().openInputStream(u)) {
@@ -100,6 +110,7 @@ public class Main extends Activity {
         } });
     }
 
+    private File izvoz() { return new File(getCacheDir(), "izvoz"); }
     private void pokreni(final Intent i, final int q) {
         runOnUiThread(new Runnable() { @Override public void run() { try { startActivityForResult(i, q); } catch (ActivityNotFoundException e) { javi("Na telefonu nema birača fajlova."); } } });
     }
@@ -119,6 +130,10 @@ public class Main extends Activity {
         @JavascriptInterface public void notifSettings() { pokreni(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()), 0); }
         @JavascriptInterface public void notifTest() {
             try { Jutro.prikazi(Main.this, new JSONObject(Podaci.citaj(Main.this))); } catch (IOException | JSONException e) { javi("Prvo upiši bar jedan trošak."); }
+        }
+        @JavascriptInterface public void saveFile(String ime, String b64) {
+            try (OutputStream o = new FileOutputStream(izvoz())) { o.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (IOException e) { javi("Fajl nije sačuvan. Provjeri ima li na telefonu mjesta."); return; }
+            pokreni(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").putExtra(Intent.EXTRA_TITLE, ime), IZVOZ);
         }
         @JavascriptInterface public String backupInfo() { return Podaci.stanje(Main.this); }
         @JavascriptInterface public void backupPick() { pokreni(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "troskovi-kopija.json"), KOPIJA); }

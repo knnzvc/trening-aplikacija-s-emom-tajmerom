@@ -32,15 +32,6 @@ final class Racun {
         return t.isAfter(sad) ? t : t.plusDays(1);
     }
 
-    /** Mjesečni iznos za mjesec "2026-12", ili -1 ako nije unesen. Isto kao novac() u app.js. */
-    static long novac(JSONObject s, String k) throws JSONException {
-        JSONObject samo = s.getJSONObject("samo"), od = s.getJSONObject("od");
-        if (samo.has(k)) return samo.getLong(k);
-        String naj = "";
-        for (Iterator<String> i = od.keys(); i.hasNext(); ) { String x = i.next(); if (x.compareTo(k) <= 0 && x.compareTo(naj) > 0) naj = x; }
-        return naj.isEmpty() ? -1 : od.getLong(naj);
-    }
-
     /** { naslov, tekst } za dan prije datuma danas. */
     static String[] poruka(JSONObject s, LocalDate danas) throws JSONException {
         String juce = danas.minusDays(1).toString(), mj = juce.substring(0, 7), v = s.getString("valuta");
@@ -62,10 +53,8 @@ final class Racun {
         StringBuilder x = new StringBuilder();
         for (String id : ids) x.append(x.length() > 0 ? ", " : "").append(imena.get(id)).append(' ').append(iznos(poTipu.get(id), v));
         if (dan == 0) x.append("Ako nešto nedostaje, dodirni i dopiši.");
-        long n = novac(s, mj);
-        String u = MJ[Integer.parseInt(mj.substring(5)) - 1];
-        if (n >= 0) x.append("\n").append(n >= mjesec ? "Ostalo u " + u + ": " + iznos(n - mjesec, v) : "Prekoračeno u " + u + ": " + iznos(mjesec - n, v));
-        else x.append("\nUkupno u ").append(u).append(": ").append(iznos(mjesec, v));
+        // raspoloživi iznos i ostatak se vide samo uz otisak prsta, pa ih u obavještenju nema
+        x.append("\nUkupno u ").append(MJ[Integer.parseInt(mj.substring(5)) - 1]).append(": ").append(iznos(mjesec, v));
         return new String[] { dan == 0 ? "Juče nema upisanih troškova" : "Juče potrošeno " + iznos(dan, v), x.toString() };
     }
 }
