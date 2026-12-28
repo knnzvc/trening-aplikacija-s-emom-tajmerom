@@ -16,7 +16,7 @@ public class Main extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int OTKLJUCAJ = 1, KOPIJA = 2, VRATI = 3, IZVOZ = 4;
     private WebView web;
-    private boolean spremna;
+    private boolean spremna, unos;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable kopija = new Runnable() { @Override public void run() { kopiraj(); } };
@@ -40,13 +40,18 @@ public class Main extends Activity {
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
-            @Override public void onPageFinished(WebView v, String u) { spremna = true; }
+            @Override public void onPageFinished(WebView v, String u) { spremna = true; otvoriUnos(); }
         });
         setContentView(web);
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); // iznosi se ne vide u spisku otvorenih aplikacija
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) unos = getIntent().getBooleanExtra("unos", false);
         web.loadUrl("https://" + HOST + "/");
     }
+
+    /** Dodir na podsjetnik; dok se stranica učitava, čeka se. */
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("unos", false)) { unos = true; otvoriUnos(); } }
+    private void otvoriUnos() { if (unos && spremna) { unos = false; js("otvoriUnos()"); } }
 
     private static String mime(String f) {
         return f.endsWith(".html") ? "text/html" : f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
@@ -129,7 +134,11 @@ public class Main extends Activity {
         @JavascriptInterface public boolean notifOk() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
         @JavascriptInterface public void notifSettings() { pokreni(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()), 0); }
         @JavascriptInterface public void notifTest() {
-            try { Jutro.prikazi(Main.this, new JSONObject(Podaci.citaj(Main.this))); } catch (IOException | JSONException e) { javi("Prvo upiši bar jedan trošak."); }
+            try {
+                JSONObject s = new JSONObject(Podaci.citaj(Main.this));
+                if (Racun.vrijeme(s) != null) Jutro.prikazi(Main.this, s);
+                if (Racun.sati(s) != null) Jutro.podsjeti(Main.this);
+            } catch (IOException | JSONException e) { javi("Prvo upiši bar jedan trošak."); }
         }
         @JavascriptInterface public void saveFile(String ime, String b64) {
             try (OutputStream o = new FileOutputStream(izvoz())) { o.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (IOException e) { javi("Fajl nije sačuvan. Provjeri ima li na telefonu mjesta."); return; }

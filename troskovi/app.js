@@ -1,7 +1,7 @@
 'use strict';
 /* Podaci (jedan JSON, u aplikaciji fajl na telefonu, u pregledniku localStorage). Iznosi su cijeli brojevi u fenigima/centima.
    { v:1, valuta, tipovi:[{id, ime, ik, b, limit, arh}], troskovi:[{id, d:'2026-12-28', t:id tipa, i, n:napomena, k:vrijeme unosa}],
-     od:{'2026-12':iznos koji važi od tog mjeseca nadalje}, samo:{'2026-12':iznos samo za taj mjesec}, jutro:{on, u:'08:00'}, skriveno, rodj:[{ime, d:'MM-DD' ili '', o:odnos iz ODNOSI}] } */
+     od:{'2026-12':iznos koji važi od tog mjeseca nadalje}, samo:{'2026-12':iznos samo za taj mjesec}, jutro:{on, u:'08:00'}, sat:{on, od:8, do:22} podsjetnik na puni sat, skriveno, rodj:[{ime, d:'MM-DD' ili '', o:odnos iz ODNOSI}] } */
 const N = self.Native || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -32,13 +32,14 @@ const jeDatum = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && iso
 /* Datumi se upisuju u podešavanjima, u kodu ih nema. Podaci iz verzije 1.0 nemaju rodj, pa se ovdje dopune. */
 const ODNOSI = { ja: 'Ja', zena: 'Žena', brat: 'Brat', otac: 'Otac', majka: 'Majka', punica: 'Punica', punac: 'Punac', surjak: 'Šurjak', drugo: 'Drugo' };
 const odnosPo = ime => /^(moj|ja)$/i.test(ime) ? 'ja' : (Object.entries(ODNOSI).find(([, n]) => ime.toLowerCase().startsWith(n.toLowerCase()) && n !== 'Ja') || ['drugo'])[0];
-const dopuni = s => { if (!s.rodj) s.rodj = ['Moj', 'Žena', 'Brat', 'Otac', 'Majka', 'Punica', 'Punac', 'Šurjak 1', 'Šurjak 2'].map(ime => ({ ime, d: '' })); for (const r of s.rodj) if (!r.o) r.o = odnosPo(r.ime); return s; }; // verzija 1.1 nema o
+const dopuni = s => { if (!s.sat) s.sat = { on: true, od: 8, do: 22 }; /* isto i u Racun.java */ if (!s.rodj) s.rodj = ['Moj', 'Žena', 'Brat', 'Otac', 'Majka', 'Punica', 'Punac', 'Šurjak 1', 'Šurjak 2'].map(ime => ({ ime, d: '' })); for (const r of s.rodj) if (!r.o) r.o = odnosPo(r.ime); return s; }; // verzija 1.1 nema o
 /* Oštećen ili tuđ fajl ne smije zamijeniti dobre podatke */
 function ispravno(s) {
   try {
     const iz = o => o && typeof o === 'object' && Object.entries(o).every(([k, v]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k) && broj(v));
     const ids = new Set(s.tipovi.map(t => t.id));
     return s.v === 1 && VALUTE.includes(s.valuta) && iz(s.od) && iz(s.samo) && typeof s.jutro.on === 'boolean' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.jutro.u)
+      && (s.sat === undefined || (typeof s.sat.on === 'boolean' && [s.sat.od, s.sat.do].every(h => broj(h) && h < 24)))
       && ids.size === s.tipovi.length && s.tipovi.every(t => /^\w+$/.test(t.id) && typeof t.ime === 'string' && t.ime && IKONE[t.ik] && BOJE[t.b] && broj(t.limit))
       && (s.rodj === undefined || s.rodj.every(r => typeof r.ime === 'string' && r.ime && (r.o === undefined || Object.hasOwn(ODNOSI, r.o)) && (r.d === '' || jeDatum('2024-' + r.d))))
       && s.troskovi.every(t => /^\w+$/.test(t.id) && jeDatum(t.d) && ids.has(t.t) && broj(t.i) && t.i > 0 && typeof t.n === 'string');
@@ -237,10 +238,12 @@ function vPod() {
   <section class="kar dan">${S.tipovi.filter(t => !t.arh).map(t => `<button class="red" data-a="tipu" data-v="${t.id}">${znak(t)}<span class="g"><b>${esc(t.ime)}</b>${t.limit ? `<span class="m">limit ${cifre(t.limit)} ${S.valuta} mjesečno</span>` : ''}</span><span class="m">${ik('chevron-right')}</span></button>`).join('') || '<p class="m" style="padding:16px 0">Nema tipova. Dodaj prvi.</p>'}</section>
   <div class="vrh" style="margin-top:8px"><h2>Rođendani</h2><button class="sec" data-a="rodn">Dodaj osobu</button></div>
   <section class="kar dan">${S.rodj.map((r, i) => `<button class="red" data-a="rodu" data-v="${i}"><span class="g"><b>${esc(r.ime)}</b></span><span class="m">${r.d ? `${+r.d.slice(3)}. ${+r.d.slice(0, 2)}.` : 'Upiši datum'}</span><span class="m">${ik('chevron-right')}</span></button>`).join('')}</section>
-  <h2 style="margin-top:8px">Jutarnje obavještenje</h2>
+  <h2 style="margin-top:8px">Obavještenja</h2>
   <section class="kar"><button class="red" role="switch" aria-checked="${S.jutro.on}" data-a="jutro"><span class="zn" style="--b:var(--pl)">${ik('bell')}</span><span class="g"><b>Potrošeno juče</b><span class="m">ukupno i po tipu, svako jutro</span></span><span class="prek"></span></button>
   ${S.jutro.on ? `<label class="red"><span class="g"><b>Vrijeme</b></span><input type="time" id="vrijeme" value="${S.jutro.u}"></label>` : ''}
-  ${N && !N.notifOk() ? `<div class="red"><span class="g los">Telefon blokira obavještenja ove aplikacije.</span><button class="sec" data-a="dozv">Dozvoli</button></div>` : N && S.jutro.on ? `<div class="red"><span class="g m">Pogledaj kako izgleda</span><button class="sec" data-a="proba">Pošalji probno</button></div>` : ''}</section>
+  <button class="red" role="switch" aria-checked="${S.sat.on}" data-a="sat"><span class="zn" style="--b:var(--pl)">${ik('pencil')}</span><span class="g"><b>Unesi potrošnju</b><span class="m">na svaki puni sat, nestane za 10 minuta</span></span><span class="prek"></span></button>
+  ${S.sat.on ? `<div class="red"><span class="g"><b>Od – do</b></span>${['od', 'do'].map(q => `<select id="sat${q}" aria-label="${q === 'od' ? 'Prvo obavještenje' : 'Zadnje obavještenje'}">${Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === S.sat[q] ? ' selected' : ''}>${dd(h)}:00</option>`).join('')}</select>`).join('')}</div>` : ''}
+  ${N && !N.notifOk() ? `<div class="red"><span class="g los">Telefon blokira obavještenja ove aplikacije.</span><button class="sec" data-a="dozv">Dozvoli</button></div>` : N && (S.jutro.on || S.sat.on) ? `<div class="red"><span class="g m">Pogledaj kako izgleda</span><button class="sec" data-a="proba">Pošalji probno</button></div>` : ''}</section>
   ${N ? `<h2 style="margin-top:8px">Kopija podataka</h2>
   <section class="kar"><div class="red"><span class="zn" style="--b:var(--pl)">${ik('cloud-upload')}</span><span class="g"><b>Google Drive</b><span class="m${z.greska ? ' los' : ''}">${!z.ima ? 'Jednom izaberi mjesto, dalje se čuva samo.' : z.greska ? 'Zadnja kopija nije uspjela. Izaberi fajl ponovo.' : z.zadnja ? `Zadnja kopija ${new Date(z.zadnja).toLocaleString('hr', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}` : 'Čuvam prvu kopiju…'}</span></span></div>
   <div class="dvo" style="padding:4px 0 10px"><button class="sec" data-a="kop">${z.ima ? 'Drugo mjesto' : 'Uključi kopiju'}</button><button class="sec" data-a="vrati">Vrati iz kopije</button></div>${z.ima ? '<button class="sec opa" data-a="kopoff" style="width:100%">Isključi kopiju</button>' : ''}</section>` : ''}`;
@@ -250,6 +253,7 @@ function crtaj() {
   const T = [['dom', 'Početna', 'house'], ['ana', 'Pregled', 'chart-pie'], ['pod', 'Podešavanja', 'settings']];
   $('#nav').innerHTML = `<div><nav class="pil">${T.map(([v, t, i]) => `<button data-a="tab" data-v="${v}" class="${v === tab ? 'on' : ''}"${v === tab ? ' aria-current="page"' : ''}>${ik(i)}${t}</button>`).join('')}</nav><button class="plus" data-a="dodaj" aria-label="Dodaj trošak">${ik('plus')}</button></div>`;
   $('#app').innerHTML = (losi ? '<section class="kar los">Sačuvani podaci se ne mogu pročitati. Ništa nije obrisano. U podešavanjima izaberi „Vrati iz kopije“.</section>' : '') + { dom: vDom, ana: vAna, pod: vPod }[tab]();
+  for (const q of ['od', 'do']) { const e = $('#sat' + q); if (e) e.onchange = () => { if (izmjena(() => { S.sat[q] = +e.value; })) toast(`Obavještenja stižu od ${dd(S.sat.od)}:00 do ${dd(S.sat.do)}:00.`); }; }
   const v = $('#vrijeme'); if (v) v.onchange = () => { if (v.value) izmjena(() => { S.jutro.u = v.value; }, `Obavještenje stiže u ${v.value}.`); };
 }
 
@@ -364,6 +368,7 @@ const A = {
   brisirodj() { const x = forma.x; zatvori(); izmjena(() => { S.rodj.splice(x, 1); }, 'Osoba je obrisana.', true); },
   snimiizn() { const f = forma, i = uFen(f.i || '0'), k = f.k; zatvori(); izmjena(() => { if (f.samo) S.samo[k] = i; else { delete S.samo[k]; S.od[k] = i; } }, `Iznos za ${mjIme(k).toLowerCase()} je sačuvan.`); },
   val(v) { izmjena(() => { S.valuta = v; }); },
+  sat() { izmjena(() => { S.sat.on = !S.sat.on; }); },
   jutro() { izmjena(() => { S.jutro.on = !S.jutro.on; }); },
   tipn() { const br = BOJE.map((_, i) => S.tipovi.filter(t => !t.arh && t.b === i).length); forma = { ime: '', ik: 'shapes', b: br.indexOf(Math.min(...br)), lim: '' }; fTip(); },
   tipu(v) { const t = tip(v); forma = { id: v, ime: t.ime, ik: t.ik, b: t.b, lim: t.limit ? uTekst(t.limit) : '' }; fTip(); },
@@ -395,6 +400,8 @@ self.naPovratak = () => {
   if ($('#list').hidden) crtaj();
   if (otisao && Date.now() - otisao > 600000 && $('#list').hidden) pozdrav();
 };
+/* Dodir na obavještenje „Unesi potrošnju“: odmah tastatura za iznos, a započet unos ostaje */
+self.otvoriUnos = () => { const e = $('#poz'); if (e) e.remove(); if ($('#list').hidden || !forma) A.dodaj(); };
 self.osvjezi = () => { if ($('#list').hidden) crtaj(); };
 self.javi = t => { crtaj(); toast(t); };
 self.vraceno = t => {

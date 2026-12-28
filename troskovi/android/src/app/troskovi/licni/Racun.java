@@ -32,6 +32,29 @@ final class Racun {
         return t.isAfter(sad) ? t : t.plusDays(1);
     }
 
+    /** Podsjetnik na puni sat: { od, do } uključivo, ili null ako je isključen. Podaci starijih verzija nemaju "sat", pa važi 8 do 22 kao u app.js. */
+    static int[] sati(JSONObject s) throws JSONException {
+        JSONObject o = s.optJSONObject("sat");
+        if (o == null) return new int[] { 8, 22 };
+        return o.getBoolean("on") ? new int[] { o.getInt("od"), o.getInt("do") } : null;
+    }
+
+    /** Raspon može preći ponoć, npr. od 20 do 2. */
+    static boolean uRasponu(int[] r, int h) { return r[0] <= r[1] ? h >= r[0] && h <= r[1] : h >= r[0] || h <= r[1]; }
+
+    static LocalDateTime sljedeciSat(int[] r, LocalDateTime sad) {
+        LocalDateTime t = sad.withMinute(0).withSecond(0).withNano(0).plusHours(1);
+        while (!uRasponu(r, t.getHour())) t = t.plusHours(1);
+        return t;
+    }
+
+    static final int MINUTA = 10;
+    /** Oznaka punog sata za koji sad treba podsjetnik, ili null; zakašnjeli se preskače jer bi već bio povučen. */
+    static String satZa(int[] r, LocalDateTime sad, String zadnji) {
+        String k = sad.toString().substring(0, 13);
+        return r != null && uRasponu(r, sad.getHour()) && sad.getMinute() < MINUTA && !k.equals(zadnji) ? k : null;
+    }
+
     /** Ko slavi rođendan na dan danas, osim vlasnika; prazno ako niko. 29. februar se u običnoj godini slavi 28. */
     static String slavi(JSONObject s, LocalDate danas) {
         JSONArray l = s.optJSONArray("rodj");

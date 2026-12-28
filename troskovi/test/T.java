@@ -12,4 +12,9 @@ public class T { static void eq(Object a,Object b){ if(!a.equals(b)) throw new A
   eq(Racun.sljedeci(u,LocalDateTime.parse("2026-12-31T08:00")).toString(),"2027-01-01T08:00");
   JSONObject r=new JSONObject("{rodj:[{ime:'Moj',d:'02-28',o:'ja'},{ime:'Žena',d:'02-28',o:'zena'},{ime:'Brat',d:'02-29',o:'brat'},{ime:'Otac',d:''}]}");
   eq(Racun.slavi(r,LocalDate.parse("2027-02-28")),"Žena, Brat"); eq(Racun.slavi(r,LocalDate.parse("2028-02-28")),"Žena"); eq(Racun.slavi(r,LocalDate.parse("2028-02-29")),"Brat"); eq(Racun.slavi(s,LocalDate.parse("2027-01-01")),"");
+  int[] d=Racun.sati(new JSONObject("{}")), n={20,2}, sve={0,23};
+  eq(d[0]+"-"+d[1],"8-22"); eq(Racun.sati(new JSONObject("{sat:{on:false,od:8,do:22}}"))==null,true);
+  eq(Racun.sljedeciSat(d,LocalDateTime.parse("2026-12-28T08:00:03")).toString(),"2026-12-28T09:00"); eq(Racun.sljedeciSat(d,LocalDateTime.parse("2026-12-31T22:00")).toString(),"2027-01-01T08:00");
+  eq(Racun.sljedeciSat(n,LocalDateTime.parse("2026-12-28T23:30")).toString(),"2026-12-29T00:00"); eq(Racun.sljedeciSat(n,LocalDateTime.parse("2026-12-28T02:01")).toString(),"2026-12-28T20:00"); eq(Racun.sljedeciSat(sve,LocalDateTime.parse("2026-12-28T03:59:59")).toString(),"2026-12-28T04:00");
+  eq(Racun.satZa(d,LocalDateTime.parse("2026-12-28T09:00"),"2026-12-28T08"),"2026-12-28T09"); eq(Racun.satZa(d,LocalDateTime.parse("2026-12-28T09:01"),"2026-12-28T09")==null,true); eq(Racun.satZa(d,LocalDateTime.parse("2026-12-28T09:10"),"")==null,true); eq(Racun.satZa(d,LocalDateTime.parse("2026-12-28T23:00"),"")==null,true); eq(Racun.satZa(null,LocalDateTime.parse("2026-12-28T09:00"),"")==null,true);
   System.out.println("java ok"); } }
