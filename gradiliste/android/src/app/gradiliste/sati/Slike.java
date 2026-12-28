@@ -9,15 +9,18 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import java.io.*;
 
-/** Slike računa. Kamera upisuje, a druge aplikacije čitaju samo sliku za koju dobiju dozvolu. */
+/** Slike računa i spisak imena za aplikaciju gorivo/. Kamera upisuje, a druge aplikacije čitaju samo fajl za koji dobiju dozvolu. */
 public class Slike extends ContentProvider {
-    static final String CAMERA = "kamera.jpg";
+    static final String CAMERA = "kamera.jpg", SPISAK = "Spisak-za-gorivo.json";
     static final int MAX = 1600;
 
     static Uri uri(String name) { return Uri.parse("content://app.gradiliste.sati.slike/" + name); }
     static File camera(Context c) { return new File(c.getCacheDir(), CAMERA); }
 
+    static File spisak(Context c) { return new File(c.getCacheDir(), SPISAK); }
+
     static File file(Context c, String name) throws FileNotFoundException {
+        if (SPISAK.equals(name)) return spisak(c);
         if (name == null || !name.matches("\\w+\\.jpg")) throw new FileNotFoundException(name);
         if (name.equals(CAMERA)) return camera(c);
         File d = new File(c.getFilesDir(), Kopija.DIR);
@@ -47,7 +50,7 @@ public class Slike extends ContentProvider {
     }
 
     @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri u) { return "image/jpeg"; }
+    @Override public String getType(Uri u) { return SPISAK.equals(u.getLastPathSegment()) ? "application/json" : "image/jpeg"; }
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
         return ParcelFileDescriptor.open(file(getContext(), u.getLastPathSegment()), ParcelFileDescriptor.parseMode(mode));
     }
@@ -57,7 +60,7 @@ public class Slike extends ContentProvider {
         Object[] row = new Object[cols.length];
         try {
             File f = file(getContext(), u.getLastPathSegment());
-            for (int i = 0; i < cols.length; i++) row[i] = OpenableColumns.SIZE.equals(cols[i]) ? (Object) f.length() : OpenableColumns.DISPLAY_NAME.equals(cols[i]) ? "racun-" + f.getName() : null;
+            for (int i = 0; i < cols.length; i++) row[i] = OpenableColumns.SIZE.equals(cols[i]) ? (Object) f.length() : OpenableColumns.DISPLAY_NAME.equals(cols[i]) ? (SPISAK.equals(f.getName()) ? "" : "racun-") + f.getName() : null;
             c.addRow(row);
         } catch (FileNotFoundException e) { /* prazan odgovor */ }
         return c;

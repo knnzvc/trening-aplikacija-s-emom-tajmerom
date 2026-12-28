@@ -14,17 +14,25 @@ final class Kopija {
         for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
     }
 
-    static void zip(File files, File out) throws IOException {
+    /** Tekst iz fajla druge aplikacije, najviše zadani broj bajtova. */
+    static String tekst(InputStream in, int najvise) throws IOException {
+        if (in == null) throw new IOException("nema fajla");
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] b = new byte[16384];
+        for (int n; (n = in.read(b)) > 0; ) { o.write(b, 0, n); if (o.size() > najvise) throw new IOException("prevelik fajl"); }
+        return o.toString("UTF-8");
+    }
+
+    static void zip(String podaci, File files, File out) throws IOException {
         try (ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(out)))) {
-            add(z, DATA, new File(files, DATA));
+            add(z, DATA, new ByteArrayInputStream(podaci.getBytes("UTF-8")));
             File[] all = new File(files, DIR).listFiles();
-            if (all != null) for (File f : all) if (f.getName().matches("\\w+\\.jpg")) add(z, DIR + "/" + f.getName(), f);
+            if (all != null) for (File f : all) if (f.getName().matches("\\w+\\.jpg")) add(z, DIR + "/" + f.getName(), new FileInputStream(f));
         }
     }
 
-    private static void add(ZipOutputStream z, String name, File f) throws IOException {
-        z.putNextEntry(new ZipEntry(name));
-        try (InputStream in = new FileInputStream(f)) { copy(in, z); }
+    private static void add(ZipOutputStream z, String name, InputStream sta) throws IOException {
+        try (InputStream in = sta) { z.putNextEntry(new ZipEntry(name)); copy(in, z); }
         z.closeEntry();
     }
 
@@ -33,8 +41,8 @@ final class Kopija {
         if (raw == null) throw new IOException("nema fajla");
         BufferedInputStream in = new BufferedInputStream(raw);
         in.mark(4); int a = in.read(), b = in.read(); in.reset();
+        if (a != 'P' || b != 'K') return tekst(in, 32 << 20);
         ByteArrayOutputStream text = new ByteArrayOutputStream();
-        if (a != 'P' || b != 'K') { copy(in, text); return text.toString("UTF-8"); }
         ZipInputStream z = new ZipInputStream(in);
         for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
             if (e.getName().equals(DATA)) copy(z, text);

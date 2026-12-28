@@ -20,7 +20,7 @@ font(){ # paket, naziv, debljine
 font arimo Arimo "400 700" 6.0.1
 font great-vibes "Great Vibes" 400 5.2.5
 mkdir "$B/gen"; aapt package -f -M AndroidManifest.xml -S res -I "$ANDROID_JAR" -J "$B/gen"
-javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$B/cls" $(find "$B/gen" -name R.java) src/app/gradiliste/sati/*.java
+javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$B/cls" $(find "$B/gen" -name R.java) src/app/gradiliste/{sati,veza}/*.java
 dalvik-exchange --dex --min-sdk-version=26 --output="$B/classes.dex" "$B/cls"
 aapt package -f -M AndroidManifest.xml -S res -A "$B/assets" -I "$ANDROID_JAR" -F "$B/u.apk"
 (cd "$B" && aapt add u.apk classes.dex >/dev/null)

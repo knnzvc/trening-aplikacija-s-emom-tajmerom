@@ -6,7 +6,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
-import android.util.AtomicFile;
 import java.io.*;
 import java.util.*;
 import org.json.*;
@@ -162,7 +161,7 @@ public class Podsjetnik extends BroadcastReceiver {
     static NotificationManager nm(Context c) { return c.getSystemService(NotificationManager.class); }
 
     private static String podaci(Context c) {
-        try { return new String(new AtomicFile(new File(c.getFilesDir(), Kopija.DATA)).readFully(), "UTF-8"); } catch (IOException e) { return ""; }
+        try { return Podaci.citaj(c); } catch (IOException e) { return ""; }
     }
     static int[] danas(Context c) { return prisutni(podaci(c), Calendar.getInstance()); }
 
@@ -179,16 +178,19 @@ public class Podsjetnik extends BroadcastReceiver {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         long[] t = sljedeci(Calendar.getInstance());
         PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", (int) t[1]), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (!ukljucen(c)) { am.cancel(p); return; }
-        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t[0], p);
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t[0], p);
+        if (!ukljucen(c)) am.cancel(p); else tacno(am, t[0], p);
+    }
+
+    private static void tacno(AlarmManager am, long kad, PendingIntent p) {
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, kad, p);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, kad, p);
     }
 
     @Override public void onReceive(Context c, Intent i) {
         if (PRESKOCI.equals(i.getAction())) { preskoci(c); return; }
         if (KASNIJE.equals(i.getAction())) {
             nm(c).cancel(SATI);
-            c.getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 2 * 3600000L,
+            tacno(c.getSystemService(AlarmManager.class), System.currentTimeMillis() + 2 * 3600000L,
                 PendingIntent.getBroadcast(c, 4, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", VECE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             return;
         }

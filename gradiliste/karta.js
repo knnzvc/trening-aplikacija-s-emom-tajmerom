@@ -71,27 +71,30 @@ const KARTA = (() => {
   const grad = m => m.v > 1 && (!m.dr || m.v > 2), ravno = (a, b) => Math.hypot((a.x - b.x) * .0797, (a.y - b.y) * .1112);
   /* „Ribnik“ je na karti „Donji Ribnik“ i „Gornji Ribnik“, a „Razboj“ „Razboj Župski“ */
   const siri = g => g.length > 3 ? K.mjesta.filter(m => m.v && !m.dr && m.imena.some(x => x.startsWith(g + ' ') || x.endsWith(' ' + g))) : [];
+  /* Genitiv: „iz Lukavca“, „kod Breze“, „iz Trebinja“ */
+  const gen = x => [x + 'a', x.replace(/a$/, 'e'), x.replace(/[eio]$/, 'a'), x.replace(/a(nj|[^aeiou])$/, '$1a')].filter(y => y !== x);
+  const IZ = /^(?:iz|kod|kraj|pored|blizu|okolina|okolica|centar) /;
   /* Grad pomenut u padežu: „kod Travnika“, „kod Banje Luke“ */
   function padez(t) {
     const p = t.split(' '); let naj = 3 * p.length, l = [];
     for (const m of K.mjesta) if (m.v) for (const x of m.imena) {
       const cio = x.split(' '), q = grad(m) && cio.length > p.length ? cio.filter(w => !DODATAK.test(w)) : cio; if (q.length !== p.length || !p.every((w, i) => w.slice(0, 3) === q[i].slice(0, 3))) continue;
-      const r = p.map((w, i) => w === q[i] + 'a' ? .5 : razlika(w, q[i], 2)); if (r.some(y => y > 2)) continue;
+      const r = p.map((w, i) => gen(q[i]).includes(w) ? .5 : razlika(w, q[i], 2)); if (r.some(y => y > 2)) continue;
       const z = r.reduce((a, y) => a + y, grad(m) ? (q === cio ? 0 : .5) : 1.5); if (z < naj) { naj = z; l = [m]; } else if (z === naj) l.push(m);
     }
     return l;
   }
   /* Upisano bez države na kraju i bez „selo“ ili „iz“ na početku, osim kad je to dio naziva */
-  const cist = x => { const y = ima(x).length ? x : x.replace(NA_KRAJU, '').replace(ISPRED, ''), z = y.replace(/(?: i)?(?: (?:grad|selo|mjesto|centar|okolina|okolica))+$/, ''), n = !ima(y).length && ima(z).length ? z : y; return DRUGI[x] || DRUGI[n] || n; };
+  const cist = x => { const y = ima(x).length ? x : x.replace(NA_KRAJU, '').replace(ISPRED, ''), KR = /(?: i)? (?:grad|selo|mjesto|centar|okolina|okolica)$/; let z = y; while (!ima(z).length && KR.test(z)) z = z.replace(KR, ''); const n = !ima(y).length && ima(z).length ? z : y; return DRUGI[x] || DRUGI[n] || n; };
   /* Mjesta na karti za ono što je korisnik upisao („Jelah“, „Jelah kod Tešnja“, „Teslić, Barići“, „Dervenat“), najvjerovatnije prvo */
   function nadji(tekst, gr) {
-    const cijelo = golo(tekst), dr = DRZAVA[DRZAVE[(cijelo.match(NA_KRAJU) || [])[1]]];
+    const cijelo = golo(tekst), dr = DRZAVA[DRZAVE[(cijelo.match(NA_KRAJU) || [])[1]] ?? DRZAVE[golo(tekst.split(/[,;(/]| - /)[0])]];
     /* Veće mjesto je vjerovatnije od manjeg, a bliže od daljeg: grad pobjeđuje selo istog imena, osim kad je selo tu, a grad jako daleko. Upisana država odlučuje,
        a bez nje strano selo dolazi u obzir samo ako je blizu. Kad postoje i „Koprivna Gornja“ i „Gornja Koprivna“, bira se bliža, malo prije ona kako je upisano. */
     const vaznost = (m, v = m.v) => { const d = gr ? km(gr, m) : 0; return d == null ? 0 : (m.dr ? [10, d > 100 ? 15 : 60, 2000, 10000] : [60, 500, 30000, 1e5])[v] / (d + 10) ** 2 * (m.dr === dr ? 1e6 : 1); };
     const red = (l, siri = []) => { const u = l.upisani, v = new Map([...new Set([...l, ...siri])].map(m => [m, l.includes(m) ? u ? vaznost(m, Math.max(1, m.v)) * (u.includes(m) ? 1 : .6) : vaznost(m) : vaznost(m) * (grad(m) ? 1 / 6 : .5)])); return [...v.keys()].sort((a, b) => v.get(b) - v.get(a)); };
     const oko = (l, c) => l.filter(m => m !== c && ravno(m, c) < 30).sort((a, b) => ravno(a, c) - ravno(b, c));
-    const dio = golo(tekst.replace(/[,;(/]| - /g, ' kod ')).split(/(?: (?:kod|kraj|pored|blizu|opstina|opcina))+(?: |$)/).filter((x, i) => x && (!i && ima(x).length || !(x in DRZAVE) && !(i && SUVISNE.includes(x)))).map(cist);
+    const dio = golo(tekst.replace(/[,;(/]| - /g, ' kod ')).split(/(?: (?:kod|kraj|pored|blizu|opstina|opcina))+(?: |$)/).filter((x, i, a) => x && (!i && ima(x).length || !(x in DRZAVE) && !((i || a[1]) && SUVISNE.includes(x)))).map(cist);
     if (dio.length > 1 || dr != null) { const l = red(ima(cijelo.replace(/ hr$/, ' hrvatska'))); if (l.length) return l; } // „Banja - Luka“, „Kostajnica, Hrvatska“
     /* „Karaula kod Travnika“, „Barići, Teslić“, „Teslić (Barići)“: mjesto tog imena oko tog grada, a ako ga karta nema, sam grad */
     if (dio.length > 1) {
@@ -101,16 +104,21 @@ const KARTA = (() => {
       const p = par.find(p => p[0].length); if (p) return [p[0][0], ...red([...p[1], ...p[2]].filter(m => m !== p[0][0]))];
     }
     const g = dio.join(' '), t = g ? ima(g) : []; if (!g) return []; let l = red(t); if (l.some(grad)) return l;
+    if (IZ.test(cijelo)) { const q = red([...new Set([...padez(g).filter(grad), ...t])]); if (q.some(grad)) return q; }
     /* I duži nazivi: „Brijesnica“ je Brijesnica Velika, a „Kotor“ Kotor Varoš. Kad postoji i selo tačno tog imena, gradu smije faliti samo uobičajen dodatak,
        pa „Luka“ nije Banja Luka, a kad je to selo blizu, isto važi i za druga sela. */
     const sela = l.filter(m => m.v && !m.dr), tu = gr && sela.some(m => km(gr, m) <= 60), uobicajen = m => m.imena.some(x => DODATAK.test(` ${x} `.replace(` ${g} `, ' ').trim()));
-    l = red(t, siri(g).filter(m => !(grad(m) ? sela.length : tu) || uobicajen(m))); if (l.length) return l;
-    if (g.includes(' ') || /^(?:iz|kod|kraj|pored|blizu|okolina|okolica) /.test(cijelo)) { l = red(padez(g)); if (l.some(grad)) return l; } // „Banje Luke“, „iz Zenice“
+    l = red(t, siri(g).filter(m => !(grad(m) ? sela.length : tu) || uobicajen(m)));
+    if (gr && l.length && km(gr, l[0]) > 60) l = [...new Set([...red(siri(g).filter(m => (grad(m) || !t.includes(l[0])) && km(gr, m) <= 60)), ...l])]; // „Novi“ kod Travnika je Novi Travnik
+    if (l.length) return l;
+    if (g.includes(' ') || IZ.test(cijelo)) { l = red(padez(g)); if (l.some(grad)) return l; } // „Banje Luke“, „iz Zenice“
     const sve = g.split(' ').filter(x => !['kod', 'kraj', 'opstina', 'opcina'].includes(x)), w = sve.filter(x => !['grad', 'selo'].includes(x));
     for (let i = sve.length; --i > 0;) for (const [a, b] of [[sve.slice(0, i), sve.slice(i)], [sve.slice(i), sve.slice(0, i)]]) for (const c of red(ima(b.join(' ')).filter(grad))) { l = oko(ima(a.join(' ')), c); if (l.length) return l; } // „Gračanica Pribava“
     for (const q of [sve, w]) for (let i = q.length; i--;) for (const [a, b] of [[q.slice(0, i), q.slice(i)], [q.slice(i), q.slice(0, i)]]) if (a.length && b.length) { l = ima(a.join(' ')).filter(m => m.uz.some(o => o.startsWith(b.join(' ').slice(0, 3)))); if (l.length) return red(l); }
+    if (g === 'krajina') return []; // predio, a ne mjesto (jedno slovo dijeli ga od Krapine)
     const gr1 = g.length > 8 ? 2 : g.length > 3 ? 1 : 0; let naj = gr1 + 1, bl = [];
     if (gr1) for (const m of K.mjesta) if (g.length > 4 ? m.v : grad(m)) for (const x of m.imena) { const r = razlika(g, x, gr1); if (r < naj) { naj = r; bl = [m]; } else if (r === naj && r <= gr1) bl.push(m); }
+    bl = bl.filter(m => !m.dr || m.dr === dr || m.v > 1 || !gr || km(gr, m) <= 100); // pogrešno slovo ne vodi u daleko strano selo
     if (naj < 2) return red(bl);
     for (let i = w.length; i; i--) { l = [w.slice(0, i), w.slice(-i)].flatMap(q => ima(q.join(' '))); if (l.length) return red(l); }
     return red(bl);

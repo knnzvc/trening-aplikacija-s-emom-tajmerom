@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="bs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гориво</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{color-scheme:light;--dlg:#fff;--bg:#fff;--ink:#1b1d1f;--mut:#5a5f64;--line:#d5d8db;--soft:#eceef0;--y:#ffc400;--yt:#fff1b8;--bar:#3a3f44;--okv:#00000038;--vb:#7360f2;--ok:#17713a}
+@media(prefers-color-scheme:dark){::placeholder{color:#8f959b}:root{color-scheme:dark;--bg:#15171a;--dlg:#1f2225;--ink:#eef0f2;--mut:#a3a9af;--line:#363b40;--soft:#2a2e32;--yt:#463a12;--bar:#24282b;--okv:#ffffff3d;--ok:#6fd394}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-padding:80px 0 120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Arimo,Arial,sans-serif;padding-bottom:calc(var(--traka,98px) + 12px)}
+h1,h2,p{margin:0}h1{font-size:min(24px,(100vw - 126px)*.1/var(--sl,1));line-height:1.15;font-weight:700}h2{font-size:20px;line-height:1.2;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;background:var(--soft);min-height:46px;padding:8px 14px;font-weight:600}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input,select{width:100%;min-height:50px;border:1px solid var(--mut);border-radius:8px;background:var(--bg);padding:8px 12px}
+label{display:grid;gap:4px;font-weight:500}
+.w{max-width:720px;margin:auto;padding:0 10px}
+.m{color:var(--mut);font-size:15px}.num{font-variant-numeric:tabular-nums}.bad:not(:empty){background:var(--yt);font-weight:700;border-radius:8px;padding:8px 12px}
+.pri{background:var(--y);color:#1b1d1f}.row{display:flex;gap:8px}.row>*{flex:1 1 auto}.dobro{color:var(--ok);font-weight:700}.zut{background:var(--yt);color:var(--ink);font-weight:700;border-radius:8px;padding:8px 12px}
+/* Kratko poslije otvaranja i zatvaranja prozora dodiri ne važe, da drugi dodir zaredom ne pogodi ono što se tek pojavilo */
+.mir{pointer-events:none}
+.sec{display:grid;gap:12px;padding:14px 12px}.sec,.note,dialog{border:1px solid var(--okv);border-radius:12px}main>*,#nasuto>*+*,#lista>*+*,#ostalo>*{margin-top:10px}#ostalo{margin:0}.note{background:var(--yt);padding:12px;display:grid;gap:10px}
+header{position:sticky;top:0;z-index:3;background:var(--bar);color:#fff}header .w{display:flex;align-items:center;gap:8px;min-height:68px}
+header .t{flex:1;text-align:center}header .t span{display:block;font-size:15px;color:#d0d4d7}header button{background:#ffffff1f;width:46px;flex:none;padding:0;font-size:24px;line-height:1}header :focus-visible{outline-color:var(--y)}header button:disabled{opacity:.35}
+header.stari{background:var(--y);color:#1b1d1f}header.stari .t span{color:#1b1d1f}header.stari button{background:#0000001f}header.stari :focus-visible{outline-color:#1b1d1f}main>button{width:100%}
+.li{border-top:1px solid var(--line)}.sec>div>.li:last-child{margin-bottom:-14px}
+.who{display:flex;align-items:center;gap:12px;width:100%;background:none;border-radius:0;text-align:left;padding:10px 0;min-height:56px}.who .g{flex:1;overflow-wrap:anywhere}.who small{display:block;font-weight:400;color:var(--mut);font-size:15px}.who>b{font-size:20px;white-space:nowrap}.who i{font-style:normal;font-size:15px;text-decoration:underline}.who:disabled{cursor:default}#nasuto .sec>.who{flex-wrap:wrap}#nasuto .sec>.who .g{flex-basis:3.6em;overflow-wrap:normal}
+.autor{text-align:center;color:var(--mut);font-size:13px;padding:18px 0 6px}
+.vb{background:var(--vb);color:#fff}.vb svg{width:1.3em;height:1.3em;fill:currentColor;vertical-align:-.28em;margin-right:.45em}
+.veliko{min-height:64px;font-size:30px;font-weight:700;text-align:center}
+.tip{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}.tip legend{font-weight:500;padding:0 0 4px}.tip label{flex:1 1 auto;display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:8px;padding:0 12px;min-height:48px;font-weight:600}.tip input{width:20px;min-height:20px;height:20px;flex:none;margin:0;accent-color:#b38600}
+footer{position:fixed;inset:auto 0 0;z-index:4;background:var(--bg);border-top:1px solid var(--line)}footer .w{display:grid;gap:4px;padding:8px 10px}footer button{min-height:54px;font-size:18px}footer p{text-align:center}
+dialog{background:var(--dlg);color:var(--ink);width:min(440px,calc(100% - 24px));padding:20px;max-height:90vh;overflow:auto}dialog::backdrop{background:#000a}dialog form,dialog .f{display:grid;gap:14px}
+#toast{position:fixed;z-index:5;inset:auto 12px calc(var(--traka,98px) + 12px);max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;min-height:52px}#toast span{flex:1}#toast button{background:none;text-decoration:underline}
+/* Uz otvorenu tastaturu donji red bi pokrio nađena imena */
+@media(max-height:480px){body:has(#trazi:focus) footer{display:none}body:has(#trazi:focus) #toast{bottom:12px}}
+</style></head>
+<body>
+<header id="top"></header><main id="app" class="w"></main>
+<footer><div class="w" id="dolje"></div></footer>
+<div id="toast" role="status" hidden></div><dialog id="dlg"></dialog>
+<script src="autor.js"></script>
+<script src="app.js"></script>
+</body></html>

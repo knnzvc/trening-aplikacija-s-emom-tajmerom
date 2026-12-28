@@ -14,17 +14,19 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
-import android.util.AtomicFile;
 import android.util.Base64;
 import android.webkit.*;
+import app.gradiliste.veza.Veza;
 import java.io.*;
 import java.util.*;
 import org.json.*;
 
-/** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Aplikacija nema pristup internetu. */
+/** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Stranica nema pristup internetu; koristi ga samo veza/Veza.java, za bazu preko koje stiže gorivo s drugog telefona. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
     static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7;
+    /** Otvorena aplikacija; dok je ima, novo gorivo upisuje ona, a ne Pozadina. */
+    static volatile Main otvorena;
     private WebView web;
     private boolean ready;
     private final List<String> queue = new ArrayList<>();
@@ -35,24 +37,18 @@ public class Main extends Activity {
         if (tamno()) setTheme(R.style.D);
         super.onCreate(state);
         if (state != null) { saveName = state.getString("saveName", ""); saveType = state.getString("saveType", ""); photoId = state.getString("photoId", ""); }
+        Pozadina.skloni();
+        Podaci.preuzmi(this);
+        otvorena = this;
         web = new WebView(this);
         if (tamno()) web.setBackgroundColor(TAMNA);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setAllowFileAccess(false);
+        s.setBlockNetworkLoads(true);
         web.addJavascriptInterface(new Bridge(), "Native");
         web.setWebViewClient(new WebViewClient() {
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                String p = r.getUrl().getPath();
-                if (HOST.equals(r.getUrl().getHost()) && p != null) {
-                    String f = p.length() < 2 ? "index.html" : p.substring(1);
-                    try {
-                        if (f.startsWith("racun/")) return new WebResourceResponse("image/jpeg", null, new FileInputStream(Slike.file(Main.this, f.substring(6))));
-                        return new WebResourceResponse(mime(f), "utf-8", getAssets().open(f));
-                    } catch (IOException e) { /* nema takvog fajla */ }
-                }
-                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
-            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return izPaketa(Main.this, r); }
             @Override public void onPageFinished(WebView v, String url) {
                 ready = true;
                 for (String code : queue) web.evaluateJavascript(code, null);
@@ -107,6 +103,8 @@ public class Main extends Activity {
     @Override protected void onStart() { super.onStart(); autoKopija(false); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); izObavjestenja(i); }
     private void izObavjestenja(Intent i) {
+        final Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
+        if (u != null) { primi(u); return; }
         String v = i.getStringExtra("vozilo");
         if (v != null) js("self.otvoriVozilo&&otvoriVozilo(" + JSONObject.quote(v) + ")");
         else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
@@ -117,6 +115,28 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("gorivo", false)) js("self.otvoriGorivo&&otvoriGorivo()");
         else if (i.getBooleanExtra("dnevnik", false)) js("self.otvoriDnevnik&&otvoriDnevnik()");
         else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
+    }
+
+    /** Fajl s gorivom, dodirnut u Viberu ili podijeljen iz druge aplikacije. app.js ga provjeri, upiše i pita samo za ono što ne može znati. */
+    private void primi(final Uri u) {
+        new Thread(new Runnable() { @Override public void run() {
+            String t = "";
+            if ("content".equals(u.getScheme())) try (InputStream in = getContentResolver().openInputStream(u)) { t = Kopija.tekst(in, 4 << 20); } catch (IOException | RuntimeException e) { /* prazan tekst: app.js javlja grešku */ }
+            js("self.stigloGorivo&&stigloGorivo(" + JSONObject.quote(t) + ")");
+        } }).start();
+    }
+
+    /** Fajlovi stranice i slike računa; sve ostalo ne postoji. */
+    static WebResourceResponse izPaketa(android.content.Context c, WebResourceRequest r) {
+        String p = r.getUrl().getPath();
+        if (HOST.equals(r.getUrl().getHost()) && p != null) {
+            String f = p.length() < 2 ? "index.html" : p.substring(1);
+            try {
+                if (f.startsWith("racun/")) return new WebResourceResponse("image/jpeg", null, new FileInputStream(Slike.file(c, f.substring(6))));
+                return new WebResourceResponse(mime(f), "utf-8", c.getAssets().open(f));
+            } catch (IOException e) { /* nema takvog fajla */ }
+        }
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
     }
 
     static String mime(String f) {
@@ -133,23 +153,17 @@ public class Main extends Activity {
 
     /** Pozivi iz app.js; stižu na pozadinskoj niti. */
     class Bridge {
-        private final AtomicFile file = new AtomicFile(new File(getFilesDir(), "podaci.json"));
-
-        @JavascriptInterface public synchronized String load() throws IOException {
-            try { return new String(file.readFully(), "UTF-8"); } catch (FileNotFoundException e) { return ""; }
-        }
+        @JavascriptInterface public String load() throws IOException { return Podaci.citaj(Main.this); }
 
         @JavascriptInterface public boolean dark() { return tamno(); }
         @JavascriptInterface public void theme(final boolean t) {
             if (t == tamno()) return;
             getPreferences(MODE_PRIVATE).edit().putBoolean("tamno", t).apply();
-            runOnUiThread(new Runnable() { @Override public void run() { tema(t); } });
+            runOnUiThread(new Runnable() { @Override public void run() { if (web != null) tema(t); } });
         }
 
-        @JavascriptInterface public synchronized boolean save(String t) {
-            FileOutputStream o = null;
-            try { o = file.startWrite(); o.write(t.getBytes("UTF-8")); file.finishWrite(o); }
-            catch (IOException e) { if (o != null) file.failWrite(o); return false; }
+        @JavascriptInterface public boolean save(String t) {
+            if (!Podaci.pisi(Main.this, Main.this, t)) return false;
             AutoKopija.izmijenjeno(Main.this);
             try { Podsjetnik.osvjezi(Main.this); } catch (RuntimeException e) { /* obavještenje ne smije pokvariti čuvanje */ }
             return true;
@@ -162,8 +176,8 @@ public class Main extends Activity {
         }
 
         /** Kopija: podaci i sve slike računa u jednom ZIP-u. */
-        @JavascriptInterface public synchronized void backup(String name) {
-            try { Kopija.zip(getFilesDir(), exportFile()); }
+        @JavascriptInterface public void backup(String name) {
+            try { Kopija.zip(Podaci.citaj(Main.this), getFilesDir(), exportFile()); }
             catch (IOException e) { saved(false, name, "", ""); return; }
             export(name, "application/zip");
         }
@@ -256,6 +270,48 @@ public class Main extends Activity {
             startActivity(Intent.createChooser(i, null));
         }
 
+        /** Otvara Viber s fajlom (spisak imena za aplikaciju gorivo/); ko ga dobija, bira korisnik. */
+        @JavascriptInterface public void sendFile(String ime, String podaci) {
+            try (OutputStream o = new FileOutputStream(Slike.spisak(Main.this))) { o.write(podaci.getBytes("UTF-8")); } catch (IOException e) { saved(false, ime, "", ""); return; }
+            Uri u = Slike.uri(Slike.SPISAK);
+            Intent i = new Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri("", u));
+            for (String t : new String[] { "application/json", "*/*" }) try { startActivity(new Intent(i).setType(t).setPackage(Podsjetnik.VIBER)); return; } catch (RuntimeException e) { /* Viber ne prima taj tip ili ga nema */ }
+            startActivity(Intent.createChooser(i, null));
+        }
+
+        /* Veza s aplikacijom gorivo/ preko baze koju je korisnik sam napravio. Ishodi stižu u app.js: 200 = u redu, 0 = nema interneta, ostalo je greška. */
+
+        @JavascriptInterface public void vezaProvjeri(final String unos, final String tajna) {
+            Pozadina.RED.execute(new Runnable() { @Override public void run() {
+                String[] r = Veza.provjeri(unos, tajna);
+                js("vezaProvjera(" + JSONObject.quote(r[0]) + "," + JSONObject.quote(r[1]) + ")");
+            } });
+        }
+        @JavascriptInterface public void vezaUzmi(String baza, String tajna, String poznato) { Pozadina.zakazi(Main.this); veza("vezaStiglo", baza, tajna, poznato); }
+        @JavascriptInterface public void vezaObjavi(String baza, String tajna, String spisak) { veza("vezaObjavljeno", baza, tajna, spisak); }
+        @JavascriptInterface public void vezaPrekini(String baza, String tajna, String poruka) { veza("vezaPrekinuta", baza, tajna, poruka); }
+
+        private void veza(final String ishod, final String baza, final String tajna, final String x) {
+            Pozadina.RED.execute(new Runnable() { @Override public void run() {
+                Veza.Odgovor o = new Veza.Odgovor(-1, "");
+                if (Veza.ispravna(baza)) try {
+                    Veza v = new Veza(baza, tajna);
+                    long t = System.currentTimeMillis();
+                    o = ishod.equals("vezaStiglo") ? v.novo(new JSONObject(x)) : ishod.equals("vezaObjavljeno") ? v.objaviSpisak(x, t) : v.prekini(x, t);
+                } catch (JSONException e) { /* ostaje -1 */ }
+                js(ishod + "(" + (o.ok() ? 200 : o.kod) + "," + JSONObject.quote(o.tekst) + ")");
+            } });
+        }
+
+        @JavascriptInterface public void kopiraj(final String t) {
+            runOnUiThread(new Runnable() { @Override public void run() { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("pravila", t)); } });
+        }
+        /** Stranica na kojoj korisnik pravi svoju bazu, u pretraživaču telefona. */
+        @JavascriptInterface public void firebase() {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://console.firebase.google.com/"))); } catch (RuntimeException e) { js("toast('Na telefonu nema pretraživača za internet.')"); }
+        }
+
         @JavascriptInterface public boolean open(String uri, String type) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
@@ -320,7 +376,14 @@ public class Main extends Activity {
     }
 
     private void js(final String code) {
-        runOnUiThread(new Runnable() { @Override public void run() { if (ready) web.evaluateJavascript(code, null); else queue.add(code); } });
+        runOnUiThread(new Runnable() { @Override public void run() { if (web == null) return; if (ready) web.evaluateJavascript(code, null); else queue.add(code); } });
+    }
+
+    /** Novo gorivo koje je preuzela Pozadina; gotovo = stranica ga je obradila. Poziva se na glavnoj niti. */
+    void gorivo(String t, final Runnable gotovo) {
+        String code = "self.vezaStiglo&&vezaStiglo(200," + JSONObject.quote(t) + ")";
+        if (web == null || !ready) { js(code); gotovo.run(); return; }
+        web.evaluateJavascript(code, new ValueCallback<String>() { @Override public void onReceiveValue(String v) { gotovo.run(); } });
     }
 
     private void saved(boolean ok, String name, String uri, String type) {
@@ -352,5 +415,5 @@ public class Main extends Activity {
         });
     }
 
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (otvorena == this) otvorena = null; web.destroy(); web = null; super.onDestroy(); }
 }

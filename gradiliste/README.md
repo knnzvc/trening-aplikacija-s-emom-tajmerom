@@ -1,10 +1,21 @@
 # Gradilište
 
-Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa satnicama ili fiksnom platom, spisak ljudi koji traže posao, spisak za svaki mjesec, dnevni upis prisustva i sati, iznos za banku koji se odbija od zarade, avans na rate, troškovi po danima sa slikom računa, pranje vozila po broju pranja i cijeni, blagajna (zaduženi keš minus troškovi), ukupan keš za preuzimanje u KM i EUR, dnevnik radova, gorivo po radniku i po vozilu i koliko ga kom radniku otprilike pripada po udaljenosti od gradilišta, registar vozila s registracijom, kvarovi mašina, ko je bio na kojoj mašini po danima, kišni dani, TO DO lista, mjesečna Excel tabela, svijetla i tamna tema. Svaki dan podsjeća na upis radnika i sati i priprema broj doručaka i večera za Viber (`Podsjetnik.java`), a šta još čeka, piše i na zvoncetu gore desno (`obavjestenja()` u `app.js`, po istim pravilima). Aplikacija nema pristup internetu; podaci su na telefonu, a dnevnu kopiju u izabrani fajl na Google Driveu pravi `AutoKopija.java` preko aplikacije Drive.
+Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa satnicama ili fiksnom platom, spisak ljudi koji traže posao, spisak za svaki mjesec, dnevni upis prisustva i sati, iznos za banku koji se odbija od zarade, avans na rate, troškovi po danima sa slikom računa, pranje vozila po broju pranja i cijeni, blagajna (zaduženi keš minus troškovi), ukupan keš za preuzimanje u KM i EUR, dnevnik radova, gorivo po radniku i po vozilu i koliko ga kom radniku otprilike pripada po udaljenosti od gradilišta (upisuje se ovdje ili stiže s drugog telefona iz aplikacije [Gorivo](../gorivo)), registar vozila s registracijom, kvarovi mašina, ko je bio na kojoj mašini po danima, kišni dani, TO DO lista, mjesečna Excel tabela, svijetla i tamna tema. Svaki dan podsjeća na upis radnika i sati i priprema broj doručaka i večera za Viber (`Podsjetnik.java`), a šta još čeka, piše i na zvoncetu gore desno (`obavjestenja()` u `app.js`, po istim pravilima). Podaci su na telefonu, a dnevnu kopiju u izabrani fajl na Google Driveu pravi `AutoKopija.java` preko aplikacije Drive. Stranica nema pristup internetu; koristi ga samo `veza/Veza.java`, i to tek kad korisnik poveže telefone.
 
 - `index.html`, `app.js` – ekran i logika
 - `znakovi.js`, `marke/` – znakovi proizvođača uz nazive mašina i vozila, s riječima i modelima po kojima se prepoznaju
 - `karta.js`, `karta/` – mjesta i putevi iz OpenStreetMap-a, za kilometre od mjesta do gradilišta bez interneta (licenca ODbL, vidi `karta/README.md`)
 - `xlsx.js` – pravljenje Excel fajla
 - `pdf.js` – PDF za telefon: isplata i poručeni obroci
+- `android/src/app/gradiliste/sati/` – omotač: `Main.java` prikazuje stranicu, `Podaci.java` čuva podatke, `Pozadina.java` svakih pola sata preuzima gorivo dok aplikacija nije otvorena
+- `android/src/app/gradiliste/veza/Veza.java` – put do baze, isti za obje aplikacije
 - `android/build.sh` – pravi potpisan APK (na vrhu piše šta treba). Nova verzija mora biti potpisana istim ključem i imati veći `versionCode`.
+
+## Gorivo s drugog telefona
+
+Korisnik na svom Google nalogu napravi besplatnu bazu (Firebase Realtime Database); koraci su u aplikaciji, kartica Gorivo, „Poveži telefone“. Aplikacija napravi tajnu i pošalje je pozivnicom na telefon čovjeka koji sipa. Iz tajne se računaju mjesto u bazi i ključ, pa je u bazi sve šifrovano, a pravila baze puštaju samo onoga ko zna cijelo mjesto. Adresa i tajna su samo na povezanim telefonima i u kopiji podataka, a ne u ovom repozitoriju.
+
+- `mjesto/spisak`: imena radnika i vozila, objavljuje ih Gradilište kad se promijene; kad se veza prekine, umjesto njih poruka o tome i vrijeme zadnjeg upisanog slanja sa svakog telefona, pa onaj telefon zna šta još nije stiglo
+- `mjesto/gorivo/telefon` i `mjesto/v/telefon`: svi upisi s tog telefona od prvog dana prošlog mjeseca (i raniji, ako su poslani tek u zadnjih mjesec dana) i vrijeme zadnjeg slanja
+
+Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj()` u `app.js`). Bez baze isto radi i preko fajla s Vibera.

@@ -3,13 +3,12 @@ package app.gradiliste.sati;
 import android.app.job.*;
 import android.content.*;
 import android.net.Uri;
-import android.util.AtomicFile;
 import java.io.*;
 import java.util.*;
 import org.json.*;
 
 /**
- * Dnevna kopija u fajl koji je korisnik jednom izabrao (Google Drive). Fajl na internet šalje aplikacija Drive; ova nema pristup internetu.
+ * Dnevna kopija u fajl koji je korisnik jednom izabrao (Google Drive). Fajl na internet šalje aplikacija Drive, a ne ova.
  * Pravi se poslije 18:00 ako je nešto mijenjano, a propuštena čim telefon dozvoli ili kad se aplikacija otvori.
  */
 public class AutoKopija extends JobService {
@@ -81,8 +80,9 @@ public class AutoKopija extends JobService {
             File f = new File(c.getCacheDir(), "autokopija");
             String greska = "";
             try {
-                if (!ispravni(new String(new AtomicFile(new File(c.getFilesDir(), Kopija.DATA)).readFully(), "UTF-8"))) throw new FileNotFoundException();
-                Kopija.zip(c.getFilesDir(), f);
+                String podaci = Podaci.citaj(c);
+                if (!ispravni(podaci)) throw new FileNotFoundException();
+                Kopija.zip(podaci, c.getFilesDir(), f);
             } catch (IOException e) { greska = "podaci"; }
             if (greska.isEmpty()) try (InputStream in = new FileInputStream(f); OutputStream o = c.getContentResolver().openOutputStream(Uri.parse(uri), "wt")) {
                 if (o == null) throw new IOException("nema fajla");
