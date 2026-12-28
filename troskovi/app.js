@@ -1,7 +1,7 @@
 'use strict';
 /* Podaci (jedan JSON, u aplikaciji fajl na telefonu, u pregledniku localStorage). Iznosi su cijeli brojevi u fenigima/centima.
    { v:1, valuta, tipovi:[{id, ime, ik, b, limit, arh}], troskovi:[{id, d:'2026-12-28', t:id tipa, i, n:napomena, k:vrijeme unosa}],
-     od:{'2026-12':iznos koji važi od tog mjeseca nadalje}, samo:{'2026-12':iznos samo za taj mjesec}, jutro:{on, u:'08:00'}, skriveno, rodj:[{ime, d:'MM-DD' ili ''}] } */
+     od:{'2026-12':iznos koji važi od tog mjeseca nadalje}, samo:{'2026-12':iznos samo za taj mjesec}, jutro:{on, u:'08:00'}, skriveno, rodj:[{ime, d:'MM-DD' ili '', o:odnos iz ODNOSI}] } */
 const N = self.Native || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -30,7 +30,9 @@ const pocetno = () => ({
 const broj = x => Number.isSafeInteger(x) && x >= 0;
 const jeDatum = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && iso(datum(s)) === s;
 /* Datumi se upisuju u podešavanjima, u kodu ih nema. Podaci iz verzije 1.0 nemaju rodj, pa se ovdje dopune. */
-const dopuni = s => { if (!s.rodj) s.rodj = ['Moj', 'Žena', 'Brat', 'Otac', 'Majka', 'Punica', 'Punac', 'Šurjak 1', 'Šurjak 2'].map(ime => ({ ime, d: '' })); return s; };
+const ODNOSI = { ja: 'Ja', zena: 'Žena', brat: 'Brat', otac: 'Otac', majka: 'Majka', punica: 'Punica', punac: 'Punac', surjak: 'Šurjak', drugo: 'Drugo' };
+const odnosPo = ime => /^(moj|ja)$/i.test(ime) ? 'ja' : (Object.entries(ODNOSI).find(([, n]) => ime.toLowerCase().startsWith(n.toLowerCase()) && n !== 'Ja') || ['drugo'])[0];
+const dopuni = s => { if (!s.rodj) s.rodj = ['Moj', 'Žena', 'Brat', 'Otac', 'Majka', 'Punica', 'Punac', 'Šurjak 1', 'Šurjak 2'].map(ime => ({ ime, d: '' })); for (const r of s.rodj) if (!r.o) r.o = odnosPo(r.ime); return s; }; // verzija 1.1 nema o
 /* Oštećen ili tuđ fajl ne smije zamijeniti dobre podatke */
 function ispravno(s) {
   try {
@@ -38,7 +40,7 @@ function ispravno(s) {
     const ids = new Set(s.tipovi.map(t => t.id));
     return s.v === 1 && VALUTE.includes(s.valuta) && iz(s.od) && iz(s.samo) && typeof s.jutro.on === 'boolean' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.jutro.u)
       && ids.size === s.tipovi.length && s.tipovi.every(t => /^\w+$/.test(t.id) && typeof t.ime === 'string' && t.ime && IKONE[t.ik] && BOJE[t.b] && broj(t.limit))
-      && (s.rodj === undefined || s.rodj.every(r => typeof r.ime === 'string' && r.ime && (r.d === '' || jeDatum('2024-' + r.d))))
+      && (s.rodj === undefined || s.rodj.every(r => typeof r.ime === 'string' && r.ime && (r.o === undefined || Object.hasOwn(ODNOSI, r.o)) && (r.d === '' || jeDatum('2024-' + r.d))))
       && s.troskovi.every(t => /^\w+$/.test(t.id) && jeDatum(t.d) && ids.has(t.t) && broj(t.i) && t.i > 0 && typeof t.n === 'string');
   } catch { return false; }
 }
@@ -151,6 +153,22 @@ function doba(T) {
 function doRodj(T, md) {
   for (let y = +T.slice(0, 4); ; y++) { const d = `${y}-${md}`, x = jeDatum(d) ? d : `${y}-02-28`; if (x >= T) return razmak(T, x); }
 }
+/* ---- Čestitka ---- */
+const POZDRAV = { zena: 'Ljubavi moja', brat: 'Brate', otac: 'Dragi tata', majka: 'Draga mama', punica: 'Draga punice', punac: 'Dragi punče', surjak: 'Šurjače' };
+/* Bez „ti“ i „Vi“ i bez roda, da odgovara svakome; za ženu su posebne */
+const ZELJE = ['Puno zdravlja, sreće i radosti, i da svaki dan bude lijep kao današnji!', 'Neka nova godina života donese zdravlje, mir i mnogo razloga za osmijeh.', 'Od srca želim dobro zdravlje, dug život i da se sve želje ostvare!', 'Sve najbolje, mnogo veselja i lijepih trenutaka sa dragim ljudima. Živjeli!'];
+const ZELJE_Z = ['Hvala ti za svaki dan koji dijelimo. Želim ti zdravlje, sreću i sve što poželiš. Volim te! ❤️', 'S tobom je svaki dan ljepši. Neka ti se ostvare sve želje. Volim te! ❤️', 'Ti si najbolje što mi se desilo. Neka ova godina bude tvoja najljepša do sada. Volim te! ❤️'];
+function cestitka(r, i) { const l = r.o === 'zena' ? ZELJE_Z : ZELJE; return `${POZDRAV[r.o] ? `${POZDRAV[r.o]}, s` : 'S'}rećan rođendan! 🎂 ${l[i % l.length]}`; }
+const slavljenici = T => S.rodj.map((r, x) => ({ r, x })).filter(q => q.r.d && doRodj(T, q.r.d) === 0);
+const vSlavlje = T => slavljenici(T).map(({ r, x }) => r.o === 'ja' ? '<section class="kar sla"><span class="zn" style="--b:var(--pl)">' + ik('gift') + '</span><b>Srećan ti rođendan!</b></section>'
+  : `<section class="kar sla"><span class="zn" style="--b:var(--pl)">${ik('gift')}</span><span class="g"><b>${esc(r.ime)}</b><span class="m">rođendan je danas</span></span><button class="sec" data-a="cest" data-v="${x}">Čestitaj</button></section>`).join('');
+function fCestitka() {
+  const f = forma;
+  otvori(`${glava(`Čestitka: ${f.ime}`)}<textarea class="t" id="ctxt" rows="6" aria-label="Tekst čestitke">${esc(f.txt)}</textarea><button class="sec" data-a="drugac">Druga čestitka</button>
+  <div class="dvo"><button class="sec vb" data-a="salji" data-v="viber">Viber</button><button class="sec wa" data-a="salji" data-v="whatsapp">WhatsApp</button></div><p class="m">Otvori se izbor razgovora s upisanom porukom. Ništa se ne šalje dok ti ne potvrdiš.</p>`);
+  $('#ctxt').oninput = e => { f.txt = e.target.value; };
+}
+
 function vDani(T) {
   const y = T.slice(0, 4), g = doba(T), r = S.rodj.filter(x => x.d).map(x => ({ ime: x.ime, n: doRodj(T, x.d) })).sort((a, b) => a.n - b.n);
   return `<section class="dni"><p>${razmak(y + '-01-01', T) + 1}. dan u godini, još ${nDana(razmak(T, y + '-12-31'))} do kraja</p><p>${g.ime} traje još ${nDana(g.jos)}</p>
@@ -163,7 +181,7 @@ function vDom() {
   const dani = [...new Set(l.map(t => t.d))];
   const danasPot = dan(T), dnevno = Math.max(0, Math.floor((ost + danasPot) / jos) - danasPot);
   return `${vrh()}
-  <section class="sal"><span>${ost === null ? 'Potrošeno' : ost < 0 ? 'Prekoračeno' : 'Ostalo novca'}</span><b class="n${ost < 0 ? ' los' : ''}">${kmV(ost === null ? pot : Math.abs(ost))}</b>
+  ${vSlavlje(T)}<section class="sal"><span>${ost === null ? 'Potrošeno' : ost < 0 ? 'Prekoračeno' : 'Ostalo novca'}</span><b class="n${ost < 0 ? ' los' : ''}">${kmV(ost === null ? pot : Math.abs(ost))}</b>
   ${ost !== null ? `<span class="tr${ost < 0 ? ' p' : ''}"><i style="width:${n ? Math.min(100, pot / n * 100) : pot ? 100 : 0}%"></i></span><span>Potrošeno ${km(pot)} od ${km(n)}</span>` : ''}
   ${ima ? `<button class="sec ot" data-a="dost">${ik(dost ? 'eye-off' : 'fingerprint')}${dost ? 'Sakrij raspoloživo' : 'Prikaži raspoloživo'}</button>` : `<button class="sec ot" data-a="tab" data-v="pod">Unesi mjesečni iznos</button>`}</section>
   ${ovaj ? `<section class="tri${ost === null ? ' dva' : ''}"><div class="kar"><span>Danas</span><b>${kmV(danasPot)}</b></div><div class="kar"><span>Juče</span><b>${kmV(dan(pomak(T, -1)))}</b></div>${ost === null ? '' : `<div class="kar"><span>Još danas</span><b>${kmV(dnevno)}</b></div>`}</section>` : ''}${vDani(T)}
@@ -274,7 +292,8 @@ function fRodj() {
   const f = forma;
   otvori(`${glava('Rođendan', f.x !== null ? `<button class="krug opa" data-a="brisirodj" aria-label="Obriši osobu">${ik('trash-2')}</button>` : '')}
   <label class="p">Ime<input class="t" id="rime" maxlength="20" value="${esc(f.ime)}" placeholder="npr. Žena" autocomplete="off"></label>
-  <label class="p">Dan i mjesec<input class="t" id="rdat" inputmode="decimal" maxlength="7" value="${esc(f.d)}" placeholder="npr. 15.4." autocomplete="off"></label><button class="pri" data-a="snimirodj">Sačuvaj</button>`);
+  <label class="p">Dan i mjesec<input class="t" id="rdat" inputmode="decimal" maxlength="7" value="${esc(f.d)}" placeholder="npr. 15.4." autocomplete="off"></label>
+  <div class="pils" role="group" aria-label="Ko ti je">${Object.entries(ODNOSI).map(([o, n]) => `<button data-a="rodo" data-v="${o}" class="${o === f.o ? 'on' : ''}" aria-pressed="${o === f.o}">${n}</button>`).join('')}</div><button class="pri" data-a="snimirodj">Sačuvaj</button>`);
   $('#rime').oninput = e => { f.ime = e.target.value; }; $('#rdat').oninput = e => { f.d = e.target.value; };
 }
 function fTip() {
@@ -333,11 +352,14 @@ const A = {
   brisi() { const id = forma.id; zatvori(); izmjena(() => { S.troskovi = S.troskovi.filter(x => x.id !== id); }, 'Trošak je obrisan.', true); },
   /* ---- podešavanja ---- */
   iznos() { fIznosZa(danas().slice(0, 7)); }, fmj(v) { fIznosZa(mjPomak(forma.k, +v)); },
-  rodn() { forma = { x: null, ime: '', d: '' }; fRodj(); },
-  rodu(v) { const r = S.rodj[v]; forma = { x: +v, ime: r.ime, d: r.d ? `${+r.d.slice(3)}.${+r.d.slice(0, 2)}.` : '' }; fRodj(); },
+  rodn() { forma = { x: null, ime: '', d: '', o: 'drugo' }; fRodj(); }, rodo(v) { forma.o = v; fRodj(); },
+  cest(v) { const r = S.rodj[v]; forma = { x: +v, i: +danas().slice(0, 4), ime: r.ime }; forma.txt = cestitka(r, forma.i); fCestitka(); },
+  drugac() { forma.txt = cestitka(S.rodj[forma.x], ++forma.i); fCestitka(); },
+  salji(v) { const t = forma.txt.trim(); if (!t) return toast('Upiši poruku.'); if (N) N.send(v, t); },
+  rodu(v) { const r = S.rodj[v]; forma = { x: +v, ime: r.ime, d: r.d ? `${+r.d.slice(3)}.${+r.d.slice(0, 2)}.` : '', o: r.o }; fRodj(); },
   snimirodj() {
     const f = forma, ime = f.ime.trim(), d = f.d.trim() ? uDan(f.d) : ''; if (!ime) return toast('Upiši ime.'); if (d === null) return toast('Upiši dan i mjesec, npr. 15.4.');
-    zatvori(); izmjena(() => { if (f.x === null) S.rodj.push({ ime, d }); else S.rodj[f.x] = { ime, d }; }, 'Rođendan je sačuvan.');
+    zatvori(); izmjena(() => { if (f.x === null) S.rodj.push({ ime, d, o: f.o }); else S.rodj[f.x] = { ime, d, o: f.o }; }, 'Rođendan je sačuvan.');
   },
   brisirodj() { const x = forma.x; zatvori(); izmjena(() => { S.rodj.splice(x, 1); }, 'Osoba je obrisana.', true); },
   snimiizn() { const f = forma, i = uFen(f.i || '0'), k = f.k; zatvori(); izmjena(() => { if (f.samo) S.samo[k] = i; else { delete S.samo[k]; S.od[k] = i; } }, `Iznos za ${mjIme(k).toLowerCase()} je sačuvan.`); },

@@ -32,6 +32,20 @@ final class Racun {
         return t.isAfter(sad) ? t : t.plusDays(1);
     }
 
+    /** Ko slavi rođendan na dan danas, osim vlasnika; prazno ako niko. 29. februar se u običnoj godini slavi 28. */
+    static String slavi(JSONObject s, LocalDate danas) {
+        JSONArray l = s.optJSONArray("rodj");
+        StringBuilder x = new StringBuilder();
+        for (int i = 0; l != null && i < l.length(); i++) {
+            JSONObject r = l.optJSONObject(i);
+            String d = r.optString("d");
+            if (d.isEmpty() || "ja".equals(r.optString("o"))) continue;
+            if (d.equals("02-29") && !danas.isLeapYear()) d = "02-28";
+            if (danas.toString().substring(5).equals(d)) x.append(x.length() > 0 ? ", " : "").append(r.optString("ime"));
+        }
+        return x.toString();
+    }
+
     /** { naslov, tekst } za dan prije datuma danas. */
     static String[] poruka(JSONObject s, LocalDate danas) throws JSONException {
         String juce = danas.minusDays(1).toString(), mj = juce.substring(0, 7), v = s.getString("valuta");

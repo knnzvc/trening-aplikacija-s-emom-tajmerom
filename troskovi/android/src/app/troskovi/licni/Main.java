@@ -135,6 +135,14 @@ public class Main extends Activity {
             try (OutputStream o = new FileOutputStream(izvoz())) { o.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (IOException e) { javi("Fajl nije sačuvan. Provjeri ima li na telefonu mjesta."); return; }
             pokreni(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").putExtra(Intent.EXTRA_TITLE, ime), IZVOZ);
         }
+        /** Otvara Viber ili WhatsApp s upisanom porukom; razgovor bira i slanje potvrđuje korisnik. */
+        @JavascriptInterface public void send(final String app, final String t) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                for (String p : "viber".equals(app) ? new String[] { "com.viber.voip" } : new String[] { "com.whatsapp", "com.whatsapp.w4b" })
+                    try { startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(p).putExtra(Intent.EXTRA_TEXT, t)); return; } catch (ActivityNotFoundException e) { /* probaj sljedeću */ }
+                js("toast(" + JSONObject.quote(("viber".equals(app) ? "Viber" : "WhatsApp") + " nije instaliran na ovom telefonu.") + ")");
+            } });
+        }
         @JavascriptInterface public String backupInfo() { return Podaci.stanje(Main.this); }
         @JavascriptInterface public void backupPick() { pokreni(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "troskovi-kopija.json"), KOPIJA); }
         @JavascriptInterface public void backupOff() { Podaci.iskljuci(Main.this, ""); }

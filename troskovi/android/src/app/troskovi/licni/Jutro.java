@@ -20,6 +20,8 @@ public class Jutro extends BroadcastReceiver {
             if (u != null && Racun.treba(u, sad, p.getString("jutro", ""))) {
                 p.edit().putString("jutro", sad.toLocalDate().toString()).commit();
                 prikazi(c, s);
+                String ko = Racun.slavi(s, sad.toLocalDate());
+                if (!ko.isEmpty()) objavi(c, 2, "Danas je rođendan: " + ko, "Dodirni za čestitku.", "Danas je rođendan");
             }
         } catch (IOException | JSONException | DateTimeException e) { /* još nema podataka */ }
         zakazi(c);
@@ -40,13 +42,17 @@ public class Jutro extends BroadcastReceiver {
 
     static void prikazi(Context c, JSONObject s) throws JSONException {
         String[] t = Racun.poruka(s, LocalDate.now());
+        objavi(c, 1, t[0], t[1], "Jutarnji pregled troškova");
+    }
+
+    private static void objavi(Context c, int id, String naslov, String tekst, String javniNaslov) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(KANAL, "Jutarnji pregled", NotificationManager.IMPORTANCE_HIGH));
         PendingIntent otvori = PendingIntent.getActivity(c, 2, new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         // ako telefon krije osjetljiv sadržaj, na zaključanom ekranu nema iznosa
-        Notification javno = new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setContentTitle("Jutarnji pregled troškova").build();
-        nm.notify(1, new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff3f6bff).setContentTitle(t[0]).setContentText(t[1])
-            .setStyle(new Notification.BigTextStyle().bigText(t[1])).setContentIntent(otvori).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER)
+        Notification javno = new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setContentTitle(javniNaslov).build();
+        nm.notify(id, new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff3f6bff).setContentTitle(naslov).setContentText(tekst)
+            .setStyle(new Notification.BigTextStyle().bigText(tekst)).setContentIntent(otvori).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(javno).build());
     }
 }

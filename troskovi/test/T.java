@@ -10,4 +10,6 @@ public class T { static void eq(Object a,Object b){ if(!a.equals(b)) throw new A
   eq(Racun.treba(u,LocalDateTime.parse("2026-12-28T07:59"),""),false); eq(Racun.treba(u,LocalDateTime.parse("2026-12-28T08:00"),"2026-12-27"),true);
   eq(Racun.treba(u,LocalDateTime.parse("2026-12-28T08:05"),"2026-12-28"),false); eq(Racun.treba(u,LocalDateTime.parse("2026-12-28T12:00"),""),false);
   eq(Racun.sljedeci(u,LocalDateTime.parse("2026-12-31T08:00")).toString(),"2027-01-01T08:00");
+  JSONObject r=new JSONObject("{rodj:[{ime:'Moj',d:'02-28',o:'ja'},{ime:'Žena',d:'02-28',o:'zena'},{ime:'Brat',d:'02-29',o:'brat'},{ime:'Otac',d:''}]}");
+  eq(Racun.slavi(r,LocalDate.parse("2027-02-28")),"Žena, Brat"); eq(Racun.slavi(r,LocalDate.parse("2028-02-28")),"Žena"); eq(Racun.slavi(r,LocalDate.parse("2028-02-29")),"Brat"); eq(Racun.slavi(s,LocalDate.parse("2027-01-01")),"");
   System.out.println("java ok"); } }
