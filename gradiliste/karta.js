@@ -11,11 +11,13 @@ const KARTA = (() => {
   const golo = t => slova([...t.toLowerCase()].map(c => CIR[c] || c).join('')).replace(/[^a-z0-9]+/g, ' ').trim();
 
   async function citaj() {
-    const [b, t] = await Promise.all([fetch('karta/putevi.bin').then(r => r.arrayBuffer()), fetch('karta/mjesta.txt').then(r => r.text())]), u = new Uint8Array(b);
+    const uzmi = async (f, kako) => { const r = await fetch('karta/' + f); if (!r.ok) throw new Error(f); return r[kako](); };
+    const [b, t] = await Promise.all([uzmi('putevi.bin', 'arrayBuffer'), uzmi('mjesta.txt', 'text')]), u = new Uint8Array(b);
     let i = 0; const br = () => { let x = 0, s = 0, c; do { c = u[i++]; x |= (c & 127) << s; s += 7; } while (c > 127); return x; };
     /* Za svaki čvor: broj puteva ka kasnijim čvorovima, pa za svaki razlika broja, dužina u desetinama metara i četvorostruka brzina */
     const n = br(), m = br(), a = new Int32Array(m), z = new Int32Array(m), l = new Int32Array(m), v = new Uint8Array(m), od = new Int32Array(n + 1);
     for (let x = 0, e = 0; x < n; x++) for (let k = br(); k; k--, e++) { a[e] = x; z[e] = x + br(); l[e] = br(); v[e] = u[i++]; od[x]++; od[z[e]]++; }
+    if (!n || i !== u.length) throw new Error('putevi.bin nije cijel');
     for (let x = 0, s = 0; x <= n; x++) { const k = od[x]; od[x] = s; s += k; }
     const ka = new Int32Array(2 * m), put = new Int32Array(2 * m), p = od.slice();
     for (let e = 0; e < m; e++) { ka[p[a[e]]] = z[e]; put[p[a[e]]++] = e; ka[p[z[e]]] = a[e]; put[p[z[e]]++] = e; }
@@ -56,21 +58,41 @@ const KARTA = (() => {
     return p[b.length];
   }
   /* Skraćeni, stari i česti pogrešni nazivi */
-  const DRUGI = { bl: 'banja luka', bluka: 'banja luka', bjelina: 'bijeljina', 'istocna ilidza': 'istocno sarajevo', zg: 'zagreb', 'slavonska pozega': 'pozega', bg: 'beograd', bgd: 'beograd', zemun: 'beograd', 'novi beograd': 'beograd', koviljaca: 'banja koviljaca', 'titovo uzice': 'uzice', titograd: 'podgorica' };
+  const DRUGI = { bl: 'banja luka', bluka: 'banja luka', bjelina: 'bijeljina', 'istocna ilidza': 'istocno sarajevo', zg: 'zagreb', 'slavonska pozega': 'pozega', bg: 'beograd', bgd: 'beograd', zemun: 'beograd', 'novi beograd': 'beograd', koviljaca: 'banja koviljaca', 'titovo uzice': 'uzice', titograd: 'podgorica', srbinje: 'foca', pucarevo: 'novi travnik', listica: 'siroki brijeg', 'siroki brig': 'siroki brijeg', 'krupa na uni': 'donji dubovik', sa: 'sarajevo', tz: 'tuzla' };
+  const DRZAVE = ['bih', 'fbih', 'rs', 'bosna', 'bosna i hercegovina', 'republika srpska', 'hrvatska', 'srbija', 'crna gora'];
   /* Mjesta tačno tog naziva, a ako ih nema, obrnuto („Donja Grapska“ je „Grapska Donja“) ili sa skraćenom prvom riječi („B. Krupa“, „Sl. Brod“) */
   function ima(g) {
     const l = K.po.get(g) || K.po.get(g.replace(/^(\S+) (.+)$/, '$2 $1')) || K.po.get(g.replace(/^(.+) (\S+)$/, '$2 $1')), s = !l && g.match(/^([a-z]{1,4}) (.+)$/);
     return l || (s ? K.mjesta.filter(m => m.imena.some(x => x.startsWith(s[1]) && x.slice(x.indexOf(' ') + 1) === s[2] && x.includes(' '))) : []);
   }
+  const grad = m => m.v > 1 && (!m.dr || m.v > 2), ravno = (a, b) => Math.hypot((a.x - b.x) * .0797, (a.y - b.y) * .1112);
+  /* „Ribnik“ je na karti „Donji Ribnik“ i „Gornji Ribnik“, a „Razboj“ „Razboj Župski“ */
+  const siri = g => g.length > 3 ? K.mjesta.filter(m => m.v && !m.dr && m.imena.some(x => x.startsWith(g + ' ') || x.endsWith(' ' + g))) : [];
+  /* Grad pomenut u padežu: „kod Travnika“, „kod Banje Luke“ */
+  function padez(t) {
+    const p = t.split(' '); let naj = 3 * p.length, l = [];
+    for (const m of K.mjesta) if (m.v) for (const x of m.imena) {
+      const q = x.split(' '); if (q.length !== p.length || !p.every((w, i) => w.slice(0, 3) === q[i].slice(0, 3))) continue;
+      const r = p.map((w, i) => razlika(w, q[i], 2)); if (r.some(y => y > 2)) continue;
+      const z = r.reduce((a, y) => a + y, grad(m) ? 0 : 1.5); if (z < naj) { naj = z; l = [m]; } else if (z === naj) l.push(m);
+    }
+    return l;
+  }
   /* Mjesta na karti za ono što je korisnik upisao („Jelah“, „Jelah kod Tešnja“, „Teslić, Barići“, „Dervenat“), najvjerovatnije prvo */
   function nadji(tekst, gr) {
-    /* Prvo gradovi iz BiH i strani veliki gradovi, pa ostala mjesta po udaljenosti; strano selo samo ako je mnogo bliže */
-    const grad = m => m.v > 1 && (!m.dr || m.v > 2), daleko = m => km(gr, m) + (m.dr && m.v < 2 ? 100 : 0);
-    const red = l => [...new Set(l)].sort((a, b) => grad(b) - grad(a) || (grad(a) ? b.v - a.v : 0) || (gr ? daleko(a) - daleko(b) : b.v - a.v));
-    const t = golo(tekst), g = DRUGI[t] || t; if (!g) return []; let l = red(ima(g)); if (l.length && grad(l[0])) return l;
-    /* „Ribnik“ je na karti „Donji Ribnik“ i „Gornji Ribnik“, a „Razboj“ „Razboj Župski“ */
-    const sire = g.length > 3 ? K.mjesta.filter(m => m.v && !m.dr && m.imena.some(x => x.startsWith(g + ' ') || x.endsWith(' ' + g))) : [];
-    if (l.some(m => m.v && !m.dr)) return [...new Set([...l, ...red(sire)])]; l = red([...l, ...sire]); if (l.length) return l;
+    /* Veće mjesto je vjerovatnije od manjeg, a bliže od daljeg: grad pobjeđuje selo istog imena, osim kad je selo tu, a grad jako daleko */
+    const vaznost = (m, v = m.v) => { const d = gr ? km(gr, m) : 0; return d == null ? 0 : (m.dr ? [10, 30, 2000, 10000] : [60, 500, 30000, 1e5])[v] / (d + 10) ** 2; };
+    /* „Luka“ je selo Luka, a ne Banja Luka: grad koji u nazivu ima samo tu riječ vrijedi kao selo kad postoji mjesto tačno tog imena */
+    const red = (l, siri = []) => { const v = new Map([...new Set([...l, ...siri])].map(m => [m, l.includes(m) ? vaznost(m) : vaznost(m, l.length ? Math.min(m.v, 1) : m.v) * .5])); return [...v.keys()].sort((a, b) => v.get(b) - v.get(a)); };
+    /* „Karaula kod Travnika“, „Barići, Teslić“, „Teslić (Barići)“: mjesto tog imena oko tog grada, a ako ga karta nema, sam grad */
+    const dio = golo(tekst.replace(/[,;(/]| - /g, ' kod ')).split(/(?: (?:kod|kraj|pored|blizu|opstina|opcina))+(?: |$)/).filter(x => x && !DRZAVE.includes(x)).map(x => DRUGI[x] || x);
+    if (dio.length > 1) {
+      let [sta, gdje] = dio; const v = x => Math.max(-1, ...ima(x).map(m => m.v)); if (/[,;(/]| - /.test(tekst) && v(sta) > v(gdje)) [sta, gdje] = [gdje, sta];
+      const tu = ima(gdje), c = red(tu.length ? tu : padez(gdje))[0], svi = [...new Set([...ima(sta), ...siri(sta)])];
+      if (c) { const l = svi.filter(m => m !== c && ravno(m, c) < 30).sort((a, b) => ravno(a, c) - ravno(b, c)); return l.length ? l : [c, ...red(svi.filter(m => m !== c))]; }
+    }
+    const g = dio.join(' '); if (!g) return []; let l = red(ima(g)); if (l.some(grad)) return l;
+    l = red(ima(g), siri(g)); if (l.length) return l;
     const sve = g.split(' ').filter(x => !['kod', 'kraj', 'opstina', 'opcina'].includes(x)), w = sve.filter(x => !['grad', 'selo'].includes(x));
     for (const q of [sve, w]) for (let i = q.length; i--;) for (const [a, b] of [[q.slice(0, i), q.slice(i)], [q.slice(i), q.slice(0, i)]]) if (a.length && b.length) { l = ima(a.join(' ')).filter(m => m.uz.some(o => o.startsWith(b.join(' ').slice(0, 3)))); if (l.length) return red(l); }
     const gr1 = g.length > 8 ? 2 : g.length > 3 ? 1 : 0; let naj = gr1 + 1, bl = [];
@@ -93,7 +115,7 @@ const KARTA = (() => {
   /* Po čemu se razlikuju mjesta istog imena */
   const isto = (m, t) => m.imena.includes(golo(t));
   /* Šta je nađeno na karti; prazno kad je očito (grad istog imena u BiH) */
-  const opis = (m, t) => m.v > 1 && !m.dr && isto(m, t) ? '' : [m.naziv, uz(m)].filter(Boolean).join(', ');
+  const opis = (m, t, gr) => m.v > 1 && !m.dr && isto(m, t) ? gr && ima(golo(t)).some(x => x.v === 1 && !x.dr && km(gr, x) * 3 < km(gr, m)) ? `grad ${m.naziv}, a ima i bliže selo tog imena` : '' : [m.naziv, uz(m)].filter(Boolean).join(', ');
   const uz = m => [m.grad && `najbliži grad ${m.grad}`, m.dr].filter(Boolean).join(', ');
   return { ucitaj, spremna: () => !!K, blizu, km, nadji, trazi, uz, isto, opis, podaci: () => K, kmOd };
 })();
