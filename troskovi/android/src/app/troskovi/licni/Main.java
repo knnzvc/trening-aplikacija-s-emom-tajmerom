@@ -1,0 +1,130 @@
+package app.troskovi.licni;
+
+import android.app.*;
+import android.content.*;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.Uri;
+import android.os.*;
+import android.webkit.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.*;
+import org.json.*;
+
+/** Prikazuje stranicu iz paketa. Ništa se ne učitava s interneta, a aplikacija nema ni dozvolu za njega. */
+public class Main extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final int OTKLJUCAJ = 1, KOPIJA = 2, VRATI = 3;
+    private WebView web;
+    private boolean spremna;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final Runnable kopija = new Runnable() { @Override public void run() { kopiraj(); } };
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.setBackgroundColor(0xff090b13);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setBlockNetworkLoads(true);
+        web.addJavascriptInterface(new Most(), "Native");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String p = r.getUrl().getPath();
+                if (HOST.equals(r.getUrl().getHost()) && p != null) {
+                    String f = p.length() < 2 ? "index.html" : p.substring(1);
+                    try { return new WebResourceResponse(mime(f), "utf-8", getAssets().open(f)); } catch (IOException e) { /* nema takvog fajla */ }
+                }
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
+            @Override public void onPageFinished(WebView v, String u) { spremna = true; }
+        });
+        setContentView(web);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+        web.loadUrl("https://" + HOST + "/");
+    }
+
+    private static String mime(String f) {
+        return f.endsWith(".html") ? "text/html" : f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
+    }
+
+    private void js(final String k) { runOnUiThread(new Runnable() { @Override public void run() { if (web != null && spremna) web.evaluateJavascript(k, null); } }); }
+    private void javi(String t) { js("javi(" + JSONObject.quote(t) + ")"); }
+
+    @Override protected void onStart() { super.onStart(); js("naPovratak()"); if (Podaci.cekaKopija(this)) kopiraj(); }
+    @Override protected void onStop() { js("naIzlaz()"); h.removeCallbacks(kopija); if (Podaci.cekaKopija(this)) kopiraj(); super.onStop(); }
+    @Override public void onRequestPermissionsResult(int q, String[] p, int[] g) { js("osvjezi()"); }
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("self.nazad?nazad():false", new ValueCallback<String>() { @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); } });
+    }
+
+    private void kopiraj() {
+        final Context c = getApplicationContext();
+        try { io.execute(new Runnable() { @Override public void run() { if (Podaci.cekaKopija(c)) { Podaci.kopiraj(c); js("osvjezi()"); } } }); } catch (RejectedExecutionException e) { /* pri sljedećem otvaranju */ }
+    }
+
+    /* ---- Otključavanje podešavanja: otisak ili lice, a ako ne uspije, PIN telefona ---- */
+    private void ishod(String s) { js("otkljucaj('" + s + "')"); }
+    private void otkljucaj() {
+        KeyguardManager km = getSystemService(KeyguardManager.class);
+        if (!km.isDeviceSecure()) { ishod("nema"); return; }
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                new BiometricPrompt.Builder(this).setTitle("Podešavanja").setDescription("Potvrdi da si ovo ti.").setConfirmationRequired(false)
+                    .setAllowedAuthenticators(0xff | 0x8000).build() // BIOMETRIC_WEAK | DEVICE_CREDENTIAL
+                    .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ishod("da"); }
+                        @Override public void onAuthenticationError(int k, CharSequence t) { ishod("ne"); }
+                    });
+            } else startActivityForResult(km.createConfirmDeviceCredentialIntent("Podešavanja", "Potvrdi da si ovo ti."), OTKLJUCAJ);
+        } catch (RuntimeException e) { ishod("ne"); }
+    }
+
+    @Override protected void onActivityResult(int q, int r, Intent d) {
+        super.onActivityResult(q, r, d);
+        if (q == OTKLJUCAJ) { ishod(r == RESULT_OK ? "da" : "ne"); return; }
+        final Uri u = r == RESULT_OK && d != null ? d.getData() : null;
+        if (u == null) return;
+        if (q == KOPIJA) { if (Podaci.ukljuci(this, u)) kopiraj(); else javi("Ovo mjesto ne dozvoljava stalni pristup. Izaberi Google Drive."); }
+        else if (q == VRATI) io.execute(new Runnable() { @Override public void run() {
+            String t = "";
+            try (InputStream in = getContentResolver().openInputStream(u)) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384];
+                for (int n; (n = in.read(b)) > 0 && o.size() < 20000000; ) o.write(b, 0, n);
+                t = new String(o.toByteArray(), StandardCharsets.UTF_8);
+            } catch (IOException | RuntimeException e) { /* prazan tekst: app.js javlja grešku */ }
+            js("vraceno(" + JSONObject.quote(t) + ")");
+        } });
+    }
+
+    private void pokreni(final Intent i, final int q) {
+        runOnUiThread(new Runnable() { @Override public void run() { try { startActivityForResult(i, q); } catch (ActivityNotFoundException e) { javi("Na telefonu nema birača fajlova."); } } });
+    }
+
+    /** Pozivi iz app.js; stižu na pozadinskoj niti. */
+    class Most {
+        @JavascriptInterface public String load() throws IOException { return Podaci.citaj(Main.this); }
+        @JavascriptInterface public boolean save(String t) {
+            if (!Podaci.pisi(Main.this, t)) return false;
+            try { Jutro.zakazi(Main.this); } catch (RuntimeException e) { /* obavještenje ne smije pokvariti čuvanje */ }
+            h.removeCallbacks(kopija);
+            if (Podaci.cekaKopija(Main.this)) h.postDelayed(kopija, 3000);
+            return true;
+        }
+        @JavascriptInterface public void unlock() { runOnUiThread(new Runnable() { @Override public void run() { otkljucaj(); } }); }
+        @JavascriptInterface public boolean notifOk() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
+        @JavascriptInterface public void notifSettings() { pokreni(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()), 0); }
+        @JavascriptInterface public void notifTest() {
+            try { Jutro.prikazi(Main.this, new JSONObject(Podaci.citaj(Main.this))); } catch (IOException | JSONException e) { javi("Prvo upiši bar jedan trošak."); }
+        }
+        @JavascriptInterface public String backupInfo() { return Podaci.stanje(Main.this); }
+        @JavascriptInterface public void backupPick() { pokreni(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "troskovi-kopija.json"), KOPIJA); }
+        @JavascriptInterface public void backupOff() { Podaci.iskljuci(Main.this, ""); }
+        @JavascriptInterface public void restorePick() { pokreni(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), VRATI); }
+    }
+
+    @Override protected void onDestroy() { h.removeCallbacks(kopija); io.shutdown(); web.destroy(); web = null; super.onDestroy(); }
+}
