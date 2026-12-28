@@ -1,12 +1,14 @@
 package app.gradiliste.sati;
 
 import android.app.Activity;
+import android.app.UiModeManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -30,9 +32,11 @@ public class Main extends Activity {
     private String saveName = "", saveType = "", photoId = "";
 
     @Override protected void onCreate(Bundle state) {
+        if (tamno()) setTheme(R.style.D);
         super.onCreate(state);
         if (state != null) { saveName = state.getString("saveName", ""); saveType = state.getString("saveType", ""); photoId = state.getString("photoId", ""); }
         web = new WebView(this);
+        if (tamno()) web.setBackgroundColor(TAMNA);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setAllowFileAccess(false);
@@ -64,6 +68,19 @@ public class Main extends Activity {
         AutoKopija.zakazi(this);
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) izObavjestenja(getIntent());
         if (state == null && Podsjetnik.ukljucen(this)) traziDozvolu();
+    }
+
+    /** Tamna tema iz podešavanja aplikacije: pozadina dok se stranica učitava, padajući meniji i početni ekran telefona. */
+    private static final int TAMNA = 0xff15171a;
+    private boolean tamno() { return getPreferences(MODE_PRIVATE).getBoolean("tamno", false); }
+    private void tema(boolean t) {
+        setTheme(t ? R.style.D : R.style.T);
+        web.setBackgroundColor(t ? TAMNA : 0xffffffff);
+        int traka = t || Build.VERSION.SDK_INT >= 29 ? 0xff24282b : 0xff3a3f44; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
+        getWindow().setStatusBarColor(traka);
+        getWindow().setNavigationBarColor(traka);
+        getWindow().setBackgroundDrawable(new ColorDrawable(t ? TAMNA : 0xffffffff));
+        if (Build.VERSION.SDK_INT >= 31) ((UiModeManager) getSystemService(UI_MODE_SERVICE)).setApplicationNightMode(t ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_AUTO);
     }
 
     private void traziDozvolu() {
@@ -120,6 +137,13 @@ public class Main extends Activity {
 
         @JavascriptInterface public synchronized String load() throws IOException {
             try { return new String(file.readFully(), "UTF-8"); } catch (FileNotFoundException e) { return ""; }
+        }
+
+        @JavascriptInterface public boolean dark() { return tamno(); }
+        @JavascriptInterface public void theme(final boolean t) {
+            if (t == tamno()) return;
+            getPreferences(MODE_PRIVATE).edit().putBoolean("tamno", t).apply();
+            runOnUiThread(new Runnable() { @Override public void run() { tema(t); } });
         }
 
         @JavascriptInterface public synchronized boolean save(String t) {
