@@ -113,6 +113,14 @@ nav{background:linear-gradient(#ffffff40,transparent 50%),var(--st);-webkit-back
 .pri,.kes,.vb{background-image:linear-gradient(#ffffff33,transparent 55%);box-shadow:inset 0 1px #ffffff59,0 3px 10px #1a3e6233}
 dialog{border-radius:18px;box-shadow:0 12px 40px #0e1a2759,inset 0 1px var(--rub)}dialog::backdrop{background:#0e1a2773;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 @media(max-height:700px){.poc .ploce{gap:9px}.poc .plo:not(.sir2){min-height:0;gap:7px;padding:11px 12px}.poc .plo:not(.sir2) .kr{width:38px;height:38px;border-radius:12px}.poc .sir2{min-height:104px}}
+/* Odsjaj koji prelazi preko stakla: sam svakih nekoliko sekundi, redom po dugmadima, a na dodir odmah i jače (klasa sjaj) */
+:where(.plo,nav button,.pri:not(.dno),.vb:not(.dno),.sec>button:not(.who,.dno),.sec>.row>button){position:relative;overflow:hidden}
+.plo::after,nav button::after,.pri:not(.dno)::after,.vb:not(.dno)::after,.sec>button:not(.who,.dno)::after,.sec>.row>button::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 30%,#ffffff17 40%,#ffffff6b 50%,#ffffff17 60%,transparent 70%);transform:translateX(-101%)}
+.plo::after,.pri:not(.dno)::after,.vb:not(.dno)::after,nav .dn::after{animation:sjaj 7s ease-in-out .5s infinite}.plo:nth-child(2)::after{animation-delay:.75s}.plo:nth-child(3)::after{animation-delay:1s}.plo:nth-child(4)::after{animation-delay:1.25s}.plo:nth-child(5)::after{animation-delay:1.5s}nav .dn::after{animation-delay:2s}
+.plo.sjaj::after,nav button.sjaj::after,.pri.sjaj:not(.dno)::after,.vb.sjaj:not(.dno)::after,.sec>button.sjaj:not(.who,.dno)::after,.sec>.row>button.sjaj::after{animation:sjajd .55s ease-out;background:linear-gradient(110deg,transparent 15%,#ffffffb3 50%,transparent 85%)}
+.tamno .sec .pri::after,.tamno dialog .pri::after{opacity:.6}
+@keyframes sjaj{0%{transform:translateX(-101%)}22%,100%{transform:translateX(101%)}}@keyframes sjajd{to{transform:translateX(101%)}}
+@media(prefers-reduced-motion:reduce){button::after{animation:none!important}}
 /* Početni ekran: isti plavi crtež kao pozdrav, da pozdrav pređe u njega */
 body.poc{padding-bottom:0}body.poc::before,.tamno body.poc::before{background:linear-gradient(#7baacd1f 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#7baacd1f 1px,transparent 1px) 0 0/40px 40px,radial-gradient(circle at 92% 12%,#4a80b5,transparent 46%),radial-gradient(circle at 4% 56%,#2f6093,transparent 50%),radial-gradient(circle at 96% 92%,#3e6c9f,transparent 44%),linear-gradient(#1a3e62,#0e2238)}
 .poc header{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;position:static}.poc main{--mut:#d3e2f0;color:#fff}.poc .sig img{filter:invert(1)}.poc .sig{padding-top:22px}

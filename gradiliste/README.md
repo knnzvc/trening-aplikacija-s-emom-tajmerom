@@ -17,7 +17,7 @@ Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa sa
 
 Korisnik na svom Google nalogu napravi besplatnu bazu (Firebase Realtime Database); koraci su u aplikaciji, kartica Gorivo, „Poveži telefone“. Aplikacija napravi tajnu i pošalje je pozivnicom na telefon čovjeka koji sipa. Iz tajne se računaju mjesto u bazi i ključ, pa je u bazi sve šifrovano, a pravila baze puštaju samo onoga ko zna cijelo mjesto. Adresa i tajna su samo na povezanim telefonima i u kopiji podataka, a ne u ovom repozitoriju.
 
-- `mjesto/spisak`: imena radnika i vozila, objavljuje ih Gradilište kad se promijene; kad se veza prekine, umjesto njih poruka o tome i vrijeme zadnjeg upisanog slanja sa svakog telefona, pa onaj telefon zna šta još nije stiglo
+- `mjesto/spisak`: imena radnika, vozila i ostalih koji sipaju (ostali idu uz vozila, da ih vidi i Гориво 1.0, a `ostali` kaže koji su to), objavljuje ih Gradilište kad se promijene; kad se veza prekine, umjesto njih poruka o tome i vrijeme zadnjeg upisanog slanja sa svakog telefona, pa onaj telefon zna šta još nije stiglo
 - `mjesto/gorivo/telefon` i `mjesto/v/telefon`: svi upisi s tog telefona od prvog dana prošlog mjeseca (i raniji, ako su poslani tek u zadnjih mjesec dana) i vrijeme zadnjeg slanja
 
 Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj()` u `app.js`). Bez baze isto radi i preko fajla s Vibera.

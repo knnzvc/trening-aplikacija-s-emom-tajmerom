@@ -1,10 +1,10 @@
 'use strict';
 /* Gorivo: čovjek koji sipa upisuje ko je koliko nasuo. Upisi sami odlaze u karticu Gorivo u Gradilištu, preko besplatne baze (Veza.java), a dok telefoni
    nisu povezani šalju se kao fajl preko Vibera.
-   Podaci: { v, uredjaj, veza: { url, tajna } iz pozivnice, spisak: { vrijeme, radnici: [{id, ime}], vozila: [{id, ime}] } ili null, dodato: [{id, ime, v}] imena kojih nema na spisku,
+   Podaci: { v, uredjaj, veza: { url, tajna } iz pozivnice, spisak: { vrijeme, radnici: [{id, ime}], vozila: [{id, ime}], ostali: [{id, ime}] } ili null, dodato: [{id, ime, v}] imena kojih nema na spisku,
      upisi: [{ id, dan: '2026-12-28', ko, v, ime, litara, poslano, t: vrijeme slanja koje još nije potvrđeno, kad: isto to vrijeme kad ga baza potvrdi, islo: bio je u nekom slanju, stari: ime telefona koji ga je poslao, kad to nije ovaj, obrisano }],
      ceka: [id] poslano na Viber, a još nije potvrđeno, poslano: kad je zadnji put sve poslano, stiglo: vrijeme zadnjeg slanja koje je baza primila, vrijeme: oznaka zadnjeg slanja, uvijek raste, telefon: na kojem su telefonu ovi podaci }
-   ko je id radnika ili vozila iz Gradilišta, v: 1 = vozilo. Ime stoji i uz upis, pa ostaje i kad novi spisak tu osobu više nema. */
+   ko je id radnika ili vozila iz Gradilišta, v: 1 = vozilo, 2 = ostali. Ime stoji i uz upis, pa ostaje i kad novi spisak tu osobu više nema. */
 const N = window.Native || null, KEY = 'gorivo', $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const MJ = ['januar', 'februar', 'mart', 'april', 'maj', 'juni', 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'];
 const DAN = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
@@ -27,7 +27,7 @@ const imena = l => Array.isArray(l) && l.every(x => x && ID.test(x.id) && typeof
 const prazno = () => ({ v: 1, uredjaj: 'g' + noviId(), veza: null, spisak: null, dodato: [], upisi: [], ceka: [], poslano: 0, stiglo: 0, vrijeme: 0 });
 /* Pozivnica: adresa baze i tajna. Druge adrese osim Googleove baze se ne primaju. */
 const BAZA = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.(firebaseio\.com|firebasedatabase\.app)$/, vezaOk = v => !!v && BAZA.test(v.url) && /^[0-9a-f]{32}$/.test(v.tajna);
-const valid = d => !!d && d.v === 1 && ID.test(d.uredjaj) && (!d.spisak || (imena(d.spisak.radnici) && imena(d.spisak.vozila))) && imena(d.dodato) && Array.isArray(d.ceka) && Number.isFinite(d.vrijeme)
+const valid = d => !!d && d.v === 1 && ID.test(d.uredjaj) && (!d.spisak || (imena(d.spisak.radnici) && imena(d.spisak.vozila) && (!d.spisak.ostali || imena(d.spisak.ostali)))) && imena(d.dodato) && Array.isArray(d.ceka) && Number.isFinite(d.vrijeme)
   && Array.isArray(d.upisi) && d.upisi.every(u => u && ID.test(u.id) && ISO.test(u.dan) && ID.test(u.ko) && typeof u.ime === 'string' && Number.isFinite(u.litara));
 let S = prazno(), losi = false;
 try { const t = N ? N.load() : localStorage.getItem(KEY); if (t) { const d = JSON.parse(t); if (valid(d)) { S = Object.assign(prazno(), d); if (!vezaOk(S.veza)) S.veza = null; } else losi = true; } } catch (e) { losi = true; }
@@ -68,9 +68,9 @@ document.addEventListener('click', e => {
 /* Upis s datumom koji još nije došao (sat na telefonu je bio pogrešan) vidi se uz današnje, da se može ispraviti */
 const zaDan = d => S.upisi.filter(u => (u.dan === d || (d === danas && u.dan > d)) && !u.obrisano), zbir = l => r2(l.reduce((s, u) => s + u.litara, 0));
 const poImenu = (a, b) => a.ime.localeCompare(b.ime, 'hr');
-const lista = v => [...(S.spisak ? S.spisak[v ? 'vozila' : 'radnici'] : []), ...S.dodato.filter(x => !!x.v === !!v)].sort(poImenu);
+const lista = v => [...(S.spisak && S.spisak[['radnici', 'vozila', 'ostali'][v]] || []), ...S.dodato.filter(x => (x.v || 0) === v)].sort(poImenu);
 const kad = t => { const d = new Date(t); return `${iso(d) === danas ? 'danas' : dmy(iso(d))} u ${d.getHours()}:${p2(d.getMinutes())}`; };
-const imaNaSpisku = s => `${rijec(s.radnici.length, 'radnik', 'radnika', 'radnika')}, ${rijec(s.vozila.length, 'vozilo', 'vozila', 'vozila')}`;
+const imaNaSpisku = s => `${rijec(s.radnici.length, 'radnik', 'radnika', 'radnika')}, ${rijec(s.vozila.length, 'vozilo', 'vozila', 'vozila')}${s.ostali && s.ostali.length ? `, ostali: ${s.ostali.length}` : ''}`;
 function toast(txt, nazad) {
   const el = $('#toast'); clearTimeout(tt); el.hidden = false; el.innerHTML = `<span>${esc(txt)}</span>${nazad ? '<button>Vrati</button>' : ''}`;
   if (nazad) el.querySelector('button').onclick = () => { mir(); izmjena(nazad); };
@@ -88,7 +88,7 @@ function vSpisak() {
     const l = lista(v).filter(x => w.every(y => prosto(x.ime).includes(y))); if (!l.length) return '';
     return `<div class="sec"><h2>${naslov}</h2><div>${l.map(x => { const n = zbir(danasnji.filter(u => u.ko === x.id)); return `<div class="li"><button class="who num" data-a="sipaj" data-v="${v}" data-id="${x.id}"><span class="g">${esc(x.ime)}</span>${n ? `<b>${fmt(n)} l</b>` : ''}</button></div>`; }).join('')}</div></div>`;
   };
-  return blok('Radnici', 0) + blok('Vozila i mašine', 1) || `<div class="sec"><p>Na spisku nema „${esc(trazi.trim())}“.</p></div>`;
+  return blok('Radnici', 0) + blok('Vozila i mašine', 1) + blok('Ostali', 2) || `<div class="sec"><p>Na spisku nema „${esc(trazi.trim())}“.</p></div>`;
 }
 /* Kako se telefon povezuje i odakle je spisak imena */
 function vPovezano() {
@@ -146,7 +146,7 @@ function formaSipaj(x, v) {
   otvori(`<form novalidate><div><h2>${esc(x.ime)}</h2><p class="m num${d0 === danas ? '' : ' zut'}">${d0 === danas ? 'Danas' : `Upisuješ za ${dmy(d0)}`}${bilo.length ? `, već upisano: ${bilo.map(u => `${fmt(u.litara)} l`).join(' + ')}` : ''}</p></div>${POLJE('')}
     <button class="pri">Upiši</button>${bilo.map(u => `<button type="button" data-a="uredi" data-id="${u.id}">Ispravi ${fmt(u.litara)} l</button>`).join('')}${S.dodato.includes(x) && !S.upisi.some(u => u.ko === x.id && !u.obrisano) ? `<button type="button" data-a="obrisiime" data-id="${x.id}">Obriši ime sa spiska</button>` : ''}<button type="button" data-a="zatvori">Zatvori</button></form>`, f => {
     const l = litre(f); if (l == null) return; zatvori();
-    const sad = [0, 1].flatMap(w => lista(w).map(y => [y, w])), z = sad.find(([y]) => y.id === x.id) || sad.find(([y]) => prosto(y.ime) === prosto(x.ime)); if (z) [x, v] = z; // ime je možda upravo stiglo na spisak
+    const sad = [0, 1, 2].flatMap(w => lista(w).map(y => [y, w])), z = sad.find(([y]) => y.id === x.id) || sad.find(([y]) => prosto(y.ime) === prosto(x.ime)); if (z) [x, v] = z; // ime je možda upravo stiglo na spisak
     trazi = ''; const id = noviId(); izmjena(() => S.upisi.push({ id, dan: d0, ko: x.id, v, ime: x.ime, litara: l, poslano: false }), `Upisano: ${x.ime}, ${fmt(l)} l${kratko(d0)}.`, () => ukloni(id)); scrollTo(0, 0);
   });
   dlg.querySelector('[name=l]').focus();
@@ -167,12 +167,12 @@ function formaUredi(u) {
 }
 function formaDodaj() {
   otvori(`<form novalidate><h2>Novo ime</h2><label>Ime i prezime ili vozilo<input name="i" maxlength="60" autocomplete="off" autocapitalize="words" value="${esc(trazi.trim())}"></label>
-    <fieldset class="tip"><legend>To je</legend><label><input type="radio" name="v" value="0" checked>Radnik</label><label><input type="radio" name="v" value="1">Vozilo ili mašina</label></fieldset><p class="bad" role="alert"></p>
+    <fieldset class="tip"><legend>To je</legend><label><input type="radio" name="v" value="0" checked>Radnik</label><label><input type="radio" name="v" value="1">Vozilo ili mašina</label><label><input type="radio" name="v" value="2">Ostali</label></fieldset><p class="bad" role="alert"></p>
     <button class="pri">Dodaj</button><button type="button" data-a="zatvori">Zatvori</button></form>`, f => {
     const ime = f.i.value.trim().replace(/\s+/g, ' '), v = +f.v.value; if (!/[\p{L}\p{N}]/u.test(ime)) { f.i.focus(); return greska('Upiši ime slovima.'); }
-    let x = [...lista(0), ...lista(1)].find(y => prosto(y.ime) === prosto(ime)); trazi = '';
+    let x = [...lista(0), ...lista(1), ...lista(2)].find(y => prosto(y.ime) === prosto(ime)); trazi = '';
     if (!x) { x = { id: 'x' + noviId(), ime, v }; izmjena(() => S.dodato.push(x)); } else render();
-    formaSipaj(x, lista(1).some(y => y.id === x.id) ? 1 : 0);
+    formaSipaj(x, [1, 2].find(w => lista(w).some(y => y.id === x.id)) || 0);
   });
 }
 
@@ -185,14 +185,15 @@ self.stiglo = t => {
   if (dlg.open && dlg.querySelector('form')) { spisakCeka = d; return; }
   zatvori(); primiSpisak(d);
 };
-const potpisSpiska = d => JSON.stringify([d.radnici, d.vozila]);
+const potpisSpiska = d => JSON.stringify([d.radnici, d.vozila, d.ostali || []]);
 const ispravanSpisak = d => !!d && d.gradiliste === 'spisak' && imena(d.radnici) && imena(d.vozila);
 function primiSpisak(d) {
-  const cist = l => l.map(x => ({ id: x.id, ime: x.ime.trim().slice(0, 80) })), s = { vrijeme: Number.isFinite(d.vrijeme) ? d.vrijeme : Date.now(), radnici: cist(d.radnici), vozila: cist(d.vozila) };
+  const ost = x => Array.isArray(d.ostali) && d.ostali.includes(x.id); // ostali stižu uz vozila, a ovdje su posebno
+  const cist = l => l.map(x => ({ id: x.id, ime: x.ime.trim().slice(0, 80) })), s = { vrijeme: Number.isFinite(d.vrijeme) ? d.vrijeme : Date.now(), radnici: cist(d.radnici), vozila: cist(d.vozila.filter(x => !ost(x))), ostali: cist(d.vozila.filter(ost)) };
   izmjena(() => {
     S.spisak = s;
     /* Ime koje je bilo dopisano rukom, a sada je na spisku, preuzima id sa spiska. Upis je i dalje isti, pa se ne šalje ponovo. */
-    for (const [l, v] of [[s.radnici, 0], [s.vozila, 1]]) for (const x of l) for (const y of S.dodato.filter(z => prosto(z.ime) === prosto(x.ime))) {
+    for (const [l, v] of [[s.radnici, 0], [s.vozila, 1], [s.ostali, 2]]) for (const x of l) for (const y of S.dodato.filter(z => prosto(z.ime) === prosto(x.ime))) {
       for (const u of S.upisi) if (u.ko === y.id) { u.ko = x.id; u.v = v; u.ime = x.ime; }
       S.dodato = S.dodato.filter(z => z !== y);
     }
@@ -204,7 +205,7 @@ function primiSpisak(d) {
    Gradilište iste upise prepozna po id-u, a po vremenu zna šta je novije. Zato vrijeme raste i kad se sat na telefonu vrati nazad. Uz upis koji je već stigao ide i vrijeme tog slanja (kad). ---- */
 function fajl() {
   const d = izIso(danas), l = S.upisi.filter(u => !u.stari), od = [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), ...l.filter(u => !u.poslano || Date.now() - u.kad < 31 * 864e5).map(u => u.dan)].sort()[0];
-  return { gradiliste: 'gorivo', v: 1, uredjaj: S.uredjaj, vrijeme: Math.max(Date.now(), S.vrijeme + 1), od, upisi: l.filter(u => u.dan >= od).map(u => ({ id: u.id, dan: u.dan, ...(u.obrisano ? { obrisano: true } : { ko: u.ko, v: u.v ? 1 : 0, ime: u.ime, litara: u.litara }), ...(u.poslano && u.kad ? { kad: u.kad } : {}) })) };
+  return { gradiliste: 'gorivo', v: 1, uredjaj: S.uredjaj, vrijeme: Math.max(Date.now(), S.vrijeme + 1), od, upisi: l.filter(u => u.dan >= od).map(u => ({ id: u.id, dan: u.dan, ...(u.obrisano ? { obrisano: true } : { ko: u.ko, v: u.v || 0, ime: u.ime, litara: u.litara }), ...(u.poslano && u.kad ? { kad: u.kad } : {}) })) };
 }
 function potvrda() {
   if (!S.ceka.length || dlg.open || losi) return;

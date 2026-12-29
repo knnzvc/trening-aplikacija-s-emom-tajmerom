@@ -3,6 +3,7 @@
 # ANDROID_JAR = android.jar (API 34), KEYSTORE = ključ za potpis (ne ide u repozitorij), KEYPASS = lozinka
 # SIFRA = šifra za brisanje svih troškova, samo cifre (ne ide u repozitorij)
 # PODACI = podaci.js s trasom, predmjerom i armaturom za karticu puta; može i bez njega (ugovoreni posao, ne ide u repozitorij)
+# OSTALI = početni spisak ostalih koji sipaju gorivo, imena odvojena sa |; može i bez njega (imena ne idu u repozitorij)
 # AUTOR = red ispod potpisa na dnu ekrana, npr. ime i telefon; može i bez njega (ne ide u repozitorij)
 set -euo pipefail
 cd "$(dirname "$0")"; : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}" "${SIFRA:?}"
@@ -10,6 +11,7 @@ B=build; rm -rf "$B"; mkdir -p "$B"/{cls,assets/fonts,npm}
 cp ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js ../karta.js ../predmjer.js ../recepti.js ../info.js "$B/assets/"; cp -r ../marke ../karta "$B/assets/"; rm "$B/assets/karta/README.md"
 [[ $SIFRA =~ ^[0-9]+$ ]]; echo "self.SIFRA='$SIFRA';" > "$B/assets/sifra.js"
 if [ -n "${PODACI:-}" ]; then cp "$PODACI" "$B/assets/podaci.js"; else echo "self.PODACI=null;" > "$B/assets/podaci.js"; fi
+printf '%s' "${OSTALI:-}" | python3 -c 'import json,sys; l=[x.strip() for x in sys.stdin.read().split("|") if x.strip()]; print("self.OSTALI=" + json.dumps(l or None) + ";")' >> "$B/assets/sifra.js"
 printf '%s' "${AUTOR:-}" | python3 -c 'import json,sys; print("self.AUTOR=" + json.dumps(sys.stdin.read()) + ";")' >> "$B/assets/sifra.js"
 font(){ # paket, naziv, debljine, verzija, pisma
   mkdir "$B/npm/$1"; (cd "$B/npm/$1" && npm pack --silent "@fontsource/$1@$4" >/dev/null && tar xzf ./*.tgz)
