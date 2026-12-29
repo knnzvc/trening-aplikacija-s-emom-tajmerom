@@ -302,6 +302,7 @@ function dnoKartice() {
 }
 const DANAS = () => { const d = DAN[new Date(T.y, T.m, T.d).getDay()]; return `${d[0].toUpperCase()}${d.slice(1)}, ${T.d}.${T.m + 1}.`; };
 function render() {
+  sacuvajDanas();
   tema(); document.documentElement.style.setProperty('--sl', parseFloat(getComputedStyle(document.body).fontSize) / 17 || 1); // koliko telefon uvećava slova; 17px je veličina iz index.html
   if (tab !== 'kes') kesVidi = false; if (tab !== 'info') infoPod = null;
   const fokus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
@@ -318,7 +319,7 @@ function render() {
   if (tab === 'pocetna') pocetnaSad = vPocetna();
   app.innerHTML = { pocetna: vPocetna, dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: vTroskovi, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, info: vInfo, vise: vVise }[tab]() +
     (!S.slika && !S.potpis && !self.AUTOR ? '' : `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}${self.AUTOR ? `<small class="autor">${esc(self.AUTOR)}</small>` : ''}</div>`);
-  if (fokus) { const e = document.querySelector(`[data-f="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (e.type === 'text') e.setSelectionRange(e.value.length, e.value.length); } }
+  if (fokus) { const e = document.querySelector(`[data-f="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (/^text/.test(e.type)) e.setSelectionRange(e.value.length, e.value.length); } }
 }
 
 /* Svi iznosi su sakriveni do otiska ili šifre, i ponovo kad aplikacija ode s ekrana.
@@ -504,11 +505,20 @@ function vMjesec() {
 }
 const danNaziv = d => `${d}. ${MJ[cur.m].toLowerCase()}, ${DAN[new Date(cur.y, cur.m, d).getDay()]}`;
 const ljudiDan = (d, k = mk()) => Object.keys(mj(k).dani[d] || {}).length;
+/* Današnji dan je na vrhu kartice i piše se odmah u nju; tekst se čuva sam, a najkasnije prije novog crtanja ekrana ili izlaska iz aplikacije */
+let dnevnikZ = 0;
+function sacuvajDanas() {
+  const e = $('#danas'); if (!dnevnikZ || !e) return; clearTimeout(dnevnikZ); dnevnikZ = 0;
+  const v = e.value.trim(), dan = +e.dataset.dan, k = e.dataset.k; if (v === ((mj(k).dnevnik || {})[dan] || '')) return;
+  const m = mjW(k); m.dnevnik = m.dnevnik || {}; if (v) m.dnevnik[dan] = v; else delete m.dnevnik[dan]; save(); osvjeziZvonce();
+}
+app.addEventListener('input', e => { if (e.target.id === 'danas') { clearTimeout(dnevnikZ); dnevnikZ = setTimeout(sacuvajDanas, 400); } });
 function vDnevnik() {
+  const isT0 = mk() === mk(T.y, T.m), ljudi = d => `${radnika(ljudiDan(d))}${(mj().kisa || {})[d] ? ', kišni dan' : ''}`;
   const t = mj().dnevnik || {}, kraj = mk() < mk(T.y, T.m) ? 31 : mk() > mk(T.y, T.m) ? 0 : T.d;
-  const l = Array.from({ length: dana() }, (_, i) => i + 1).filter(d => t[d] || (mj().kisa || {})[d] || (d <= kraj && ljudiDan(d))), ima = Object.keys(t).length;
-  return `<div class="sec"><button class="pri" data-a="dnevnik" data-v="${cur.d}">Upiši šta se radilo</button>${ima ? '<button data-a="xdnevnik">Preuzmi Excel tabelu</button>' : '<p class="m">Svaki dan opiši radove svojim riječima. Broj radnika se dodaje sam, iz kartice Rade danas.</p>'}</div>
-    <div class="gr">${l.map(d => `<div class="li"><button class="who" data-a="dnevnik" data-v="${d}" data-f="n${d}"><span class="g">${danNaziv(d)}<small class="num">${radnika(ljudiDan(d))}${(mj().kisa || {})[d] ? ', kišni dan' : ''}</small><span class="op${t[d] ? '' : ' m'}">${t[d] ? znak(t[d]) : 'Nije upisano šta se radilo.'}</span></span></button></div>`).join('')}</div>`;
+  const l = Array.from({ length: dana() }, (_, i) => i + 1).filter(d => !(isT0 && d === T.d) && (t[d] || (mj().kisa || {})[d] || (d <= kraj && ljudiDan(d)))).reverse(), ima = Object.keys(t).length;
+  return `<div class="sec">${isT0 ? `<h2>Danas, ${danNaziv(T.d)}</h2><p class="m num">Na poslu: ${ljudi(T.d)}</p><label>Šta se radi<textarea id="danas" data-f="danas" data-dan="${T.d}" data-k="${mk()}" rows="5" maxlength="4000" autocapitalize="sentences">${esc(t[T.d] || '')}</textarea></label><p class="m">Tekst se čuva sam dok pišeš.</p>${T.d > 1 ? `<button data-a="dnevnik" data-v="${T.d - 1}">Upiši za drugi dan</button>` : ''}` : `<button class="pri" data-a="dnevnik" data-v="${cur.d}">Upiši šta se radilo</button>`}${ima ? '<button data-a="xdnevnik">Preuzmi Excel tabelu</button>' : '<p class="m">Svaki dan opiši radove svojim riječima. Broj radnika se dodaje sam, iz kartice s današnjim datumom.</p>'}</div>${isT0 && l.length ? '<h2>Raniji dani</h2>' : ''}
+    <div class="gr">${l.map(d => `<div class="li"><button class="who" data-a="dnevnik" data-v="${d}" data-f="n${d}"><span class="g">${danNaziv(d)}<small class="num">${ljudi(d)}</small><span class="op${t[d] ? '' : ' m'}">${t[d] ? znak(t[d]) : 'Nije upisano šta se radilo.'}</span></span></button></div>`).join('')}</div>`;
 }
 /* Zbir goriva po radniku; vrijedi i za radnika koji je u međuvremenu skinut iz spiska */
 function gorivo(k = mk()) {
@@ -1865,7 +1875,7 @@ function zvuk(koji) {
 const A = {
   ...INFO_A,
   tab(b) {
-    const v = b.dataset.v, idi = () => { if (v === 'dan') { T = danas(); cur = { ...T }; } tab = v; grupa = b.dataset.g || grupa; traze = false; infoPod = null; render(); scrollTo(0, 0); };
+    const v = b.dataset.v, idi = () => { if (v === 'dan' || v === 'dnevnik') { T = danas(); cur = { ...T }; } tab = v; grupa = b.dataset.g || grupa; traze = false; infoPod = null; render(); scrollTo(0, 0); const p = $('#danas'); if (p && !p.value) p.focus({ preventScroll: true }); };
     if (v === 'vise' && tab !== 'vise') udjiUVise(idi); else idi(); if (v === 'gorivo') pratiVezu();
   },
   pomak(b) {
@@ -2096,7 +2106,7 @@ for (const a of ['uredi', 'banka', 'avans', 'noviavans', 'rata', 'trosak', 'zad'
 /* Svako otvaranje aplikacije počinje na početnom ekranu. Izuzeci: nedovršen unos u prozoru i povratak iz Vibera, dijeljenja i sl. */
 let izvana = false;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { zakljucaj(); izvana = Date.now() - vani < 10000; vani = 0; return; }
+  if (document.hidden) { sacuvajDanas(); zakljucaj(); izvana = Date.now() - vani < 10000; vani = 0; return; }
   ocistiZadatke();
   const bio = isT(), zad = $('#novizad'), obav = izObav; T = danas(); izObav = false; zapamtiProsle(); pratiGorivo(); pratiVezu();
   if ((dlg.open && dlg.querySelector('form,canvas')) || (zad && zad.t.value.trim())) return;
