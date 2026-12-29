@@ -27,7 +27,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -278,6 +278,25 @@ public class Podsjetnik extends BroadcastReceiver {
         return l;
     }
 
+    /** Neplaćene fakture za koje treba poslati poruku, isto kao cekaFaktura() u app.js: svaka 3 dana od zadnjeg slanja, a svaki dan dok nije nikome poslana. {id, firma, broj, "od kad se broji|koji put", poslana "da"/"ne"}. */
+    static List<String[]> fakture(String podaci, Calendar danas) {
+        List<String[]> l = new ArrayList<>();
+        try {
+            JSONArray a = new JSONObject(podaci).optJSONArray("fakture");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject f = a.getJSONObject(i), p = f.optJSONObject("poslano");
+                String od = f.optString("dan"), x = f.optString("podsjeceno");
+                if (x.compareTo(od) > 0) od = x;
+                if (p != null) for (Iterator<String> k = p.keys(); k.hasNext(); ) { x = p.optString(k.next()); if (x.compareTo(od) > 0) od = x; }
+                if (!f.optString("placeno").isEmpty() || !od.matches("\\d{4}-\\d\\d-\\d\\d")) continue;
+                boolean poslana = p != null && p.length() > 0;
+                long d = -dana(od, danas), n = poslana ? 3 : 1;
+                if (d >= n) l.add(new String[] { f.getString("id"), f.optString("firma"), f.optString("broj"), od + "|" + d / n, poslana ? "da" : "ne" });
+            }
+        } catch (JSONException e) { /* nema podataka */ }
+        return l;
+    }
+
     /** Kvarovi za koje treba ponovo poslati poruku, isto kao stariKvar() u app.js: {id, vozilo, opis, "od kad se broji|koji put", koliko dana traje, dan kvara}. */
     static List<String[]> kvarovi(String podaci, Calendar danas) {
         List<String[]> l = new ArrayList<>();
@@ -355,6 +374,7 @@ public class Podsjetnik extends BroadcastReceiver {
             case "reg": return REGISTRACIJA;
             case "htz": return HTZ;
             case "kvar": return KVAR;
+            case "fak": return FAKTURA;
             case "kopija": return KOPIJA;
             case "zadaci": return ZADACI;
             default: return NISTA;
@@ -397,6 +417,8 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context c, Intent i) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) Voznja.ugasen(c);
+        Voznja.kreni(c);
         if (PRESKOCI.equals(i.getAction())) { preskoci(c); return; }
         if (KASNIJE.equals(i.getAction())) {
             nm(c).cancel(SATI);
@@ -404,7 +426,7 @@ public class Podsjetnik extends BroadcastReceiver {
                 PendingIntent.getBroadcast(c, 4, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", VECE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             return;
         }
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); htz(c); kvarovi(c); kopija(c); }
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); htz(c); kvarovi(c); fakture(c); kopija(c); }
         if (ukljucen(c) && trebaPoruka(podaci(c), Calendar.getInstance())) poruka(c);
         if (ukljucen(c)) najbolji(c);
         if (ALARM.equals(i.getAction()) && ukljucen(c)) {
@@ -448,6 +470,18 @@ public class Podsjetnik extends BroadcastReceiver {
         }
     }
 
+    private static void fakture(Context c) {
+        if (!nm(c).areNotificationsEnabled()) return;
+        for (String[] f : fakture(podaci(c), Calendar.getInstance())) {
+            String kljuc = "faktura_" + f[0];
+            if (f[3].equals(pref(c).getString(kljuc, ""))) continue;
+            boolean poslana = "da".equals(f[4]);
+            PendingIntent p = PendingIntent.getActivity(c, 19, new Intent(c, Main.class).setAction("faktura:" + f[0]).putExtra("faktura", f[0]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            nm(c).notify(f[0], FAKTURA, gradi(c, (poslana ? "Da li je plaćena faktura: " : "Pošalji fakturu na plaćanje: ") + f[1], (f[2].isEmpty() ? "" : "Br. " + f[2] + ". ") + (poslana ? "Dodirni i pošalji podsjetnik ili označi da je plaćena." : "Dodirni i pošalji je.")).setContentIntent(p).build());
+            pref(c).edit().putString(kljuc, f[3]).apply();
+        }
+    }
+
     private static void kvarovi(Context c) {
         if (!nm(c).areNotificationsEnabled()) return;
         for (String[] q : kvarovi(podaci(c), Calendar.getInstance())) {
@@ -486,7 +520,7 @@ public class Podsjetnik extends BroadcastReceiver {
         List<String> obrisani = new ArrayList<>();
         if (id == HTZ) for (String x : kljuc.substring(4).split(",")) obrisani.add(x.split("\\|")[0]);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
-            if (s.getId() != id || ((id == REGISTRACIJA || id == KVAR || id == SIPANJE) && !k[1].equals(s.getTag()))) continue;
+            if (s.getId() != id || ((id == REGISTRACIJA || id == KVAR || id == FAKTURA || id == SIPANJE) && !k[1].equals(s.getTag()))) continue;
             if (id == HTZ) { // ostali radnici iz istog obavještenja ostaju
                 List<String> oznaka = new ArrayList<>(Arrays.asList(s.getTag().split(",")));
                 if (!oznaka.removeAll(obrisani)) continue;
@@ -606,6 +640,12 @@ public class Podsjetnik extends BroadcastReceiver {
                 boolean stoji = false;
                 for (String[] v : registracije(podaci(c), Calendar.getInstance())) stoji |= v[0].equals(s.getTag()) && nivo(Long.parseLong(v[3])) != null;
                 if (!stoji) nm(c).cancel(s.getTag(), REGISTRACIJA);
+                continue;
+            }
+            if (s.getId() == FAKTURA) { // plaćena, obrisana ili je ponovo poslana poruka
+                boolean stoji = false;
+                for (String[] f : fakture(podaci(c), Calendar.getInstance())) stoji |= f[0].equals(s.getTag());
+                if (!stoji) nm(c).cancel(s.getTag(), FAKTURA);
                 continue;
             }
             if (s.getId() == KVAR) { // popravljen, obrisan ili je poruka ponovo poslana

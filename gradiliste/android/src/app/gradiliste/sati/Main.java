@@ -8,10 +8,12 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.util.Base64;
@@ -27,7 +29,7 @@ import org.json.*;
 /** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Stranica nema pristup internetu; koristi ga samo veza/Veza.java, za bazu preko koje stiže gorivo s drugog telefona. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
-    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7, EXCEL = 8;
+    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7, EXCEL = 8, PDF = 9, LOKACIJA = 10, UVIJEK = 11;
     /** Otvorena aplikacija; dok je ima, novo gorivo upisuje ona, a ne Pozadina. */
     static volatile Main otvorena;
     private WebView web;
@@ -100,6 +102,10 @@ public class Main extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code == LOKACIJA) { // „uvijek“ Android dozvoljava tražiti tek poslije prve dozvole
+            if (Voznja.dozvola(this)) { Voznja.ukljuci(this, true); if (!Voznja.uvijek(this)) requestPermissions(new String[] { "android.permission.ACCESS_BACKGROUND_LOCATION" }, UVIJEK); }
+            js("self.stiglaLokacija&&stiglaLokacija(" + Voznja.dozvola(this) + ")"); return;
+        }
         if (code != IMENIK) { js("self.osvjezi&&osvjezi()"); return; }
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) citajImenik(); else js("imenik(null)");
     }
@@ -115,12 +121,23 @@ public class Main extends Activity {
         } }).start();
     }
     @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
-    @Override protected void onStart() { super.onStart(); autoKopija(false); }
+    @Override protected void onStart() { super.onStart(); Voznja.kreni(this); autoKopija(false); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); izObavjestenja(i); }
     private void izObavjestenja(Intent i) {
+        if (Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) { // više slika = strane iste fakture
+            List<Uri> l = new ArrayList<>(), sve = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (sve != null) for (Uri x : sve) if (x != null && "content".equals(x.getScheme())) l.add(x);
+            if (!l.isEmpty()) faktura(l, "fak" + Long.toString(System.currentTimeMillis(), 36), true);
+            return;
+        }
         final Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
-        if (u != null) { primi(u); return; }
-        String v = i.getStringExtra("vozilo"), q = i.getStringExtra("kvar");
+        if (u != null) {
+            String t = i.getType() == null ? "" : i.getType();
+            if ("content".equals(u.getScheme()) && (t.equals("application/pdf") || t.startsWith("image/") || String.valueOf(u.getLastPathSegment()).toLowerCase(Locale.ROOT).endsWith(".pdf"))) faktura(Collections.singletonList(u), "fak" + Long.toString(System.currentTimeMillis(), 36), true); else primi(u);
+            return;
+        }
+        String v = i.getStringExtra("vozilo"), q = i.getStringExtra("kvar"), fk = i.getStringExtra("faktura");
+        if (fk != null) { js("self.otvoriFakturu&&otvoriFakturu(" + JSONObject.quote(fk) + ")"); return; }
         if (q != null) { js("self.otvoriKvar&&otvoriKvar(" + JSONObject.quote(q) + ")"); return; }
         if (v != null) js("self.otvoriVozilo&&otvoriVozilo(" + JSONObject.quote(v) + ")");
         else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
@@ -231,6 +248,41 @@ public class Main extends Activity {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             i.setClipData(ClipData.newRawUri("", u));
             start(i, SHOT);
+        }
+
+        @JavascriptInterface public String gps() { return Voznja.stanje(Main.this); }
+        @JavascriptInterface public void gpsOn(final boolean da) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (!da) Voznja.ukljuci(Main.this, false);
+                else if (Voznja.dozvola(Main.this) && Voznja.uvijek(Main.this) && Auto.dozvola(Main.this)) Voznja.ukljuci(Main.this, true);
+                else requestPermissions(Build.VERSION.SDK_INT < 31 ? new String[] { "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION" } : new String[] { "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION", "android.permission.BLUETOOTH_CONNECT" }, LOKACIJA);
+                js("self.stiglaLokacija&&stiglaLokacija(true)");
+            } });
+        }
+        @JavascriptInterface public void gpsCar(String adresa) { Auto.izaberi(Main.this, adresa); }
+        /** Postavke lokacije telefona, ili dozvole ove aplikacije. */
+        @JavascriptInterface public void gpsSettings(boolean dozvole) {
+            try { startActivity(dozvole ? new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)) : new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)); } catch (RuntimeException e) { /* nema ih */ }
+        }
+
+        /** PDF fakture; strane stižu u stiglaFaktura() u app.js. */
+        @JavascriptInterface public void pdfPages(String id) {
+            photoId = id;
+            start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), PDF);
+        }
+
+        /** Slike strana fakture u Viber ili WhatsApp; kome ide, bira korisnik. Viber uz slike često ne uzme tekst, zato je i kopiran. */
+        @JavascriptInterface public boolean sendPages(String kome, String ids, final String tekst) {
+            runOnUiThread(new Runnable() { @Override public void run() { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("poruka", tekst)); } });
+            ArrayList<Uri> l = new ArrayList<>();
+            for (String s : ids.split(",")) l.add(Slike.uri(s + ".jpg"));
+            Intent i = new Intent(l.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_TEXT, tekst).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (l.size() > 1) i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, l); else i.putExtra(Intent.EXTRA_STREAM, l.get(0));
+            ClipData c = ClipData.newRawUri("", l.get(0));
+            for (int n = 1; n < l.size(); n++) c.addItem(new ClipData.Item(l.get(n)));
+            i.setClipData(c);
+            for (String p : "viber".equals(kome) ? new String[] { Podsjetnik.VIBER } : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) try { startActivity(new Intent(i).setPackage(p)); return true; } catch (RuntimeException e) { /* nema je */ }
+            return false;
         }
 
         /** Briše slike koje nijedan trošak ne koristi, ali tek 30 dana poslije nastanka. */
@@ -428,7 +480,7 @@ public class Main extends Activity {
             boolean ok = false;
             try {
                 if (picked != null) try (InputStream in = getContentResolver().openInputStream(picked); OutputStream o = new FileOutputStream(Slike.camera(Main.this))) { Kopija.copy(in, o); }
-                Slike.shrink(Slike.camera(Main.this), Slike.file(Main.this, id + ".jpg"));
+                Slike.shrink(Slike.camera(Main.this), Slike.file(Main.this, id + ".jpg"), id.startsWith("fak") ? STRANA : Slike.MAX);
                 ok = true;
             } catch (IOException | RuntimeException | OutOfMemoryError e) { /* javlja se ispod */ }
             Slike.camera(Main.this).delete();
@@ -436,9 +488,50 @@ public class Main extends Activity {
         } }).start();
     }
 
+    /** Faktura iz PDF-a ili slike (izabrana ili podijeljena iz Vibera): svaka strana postane slika koju Viber prikazuje kao fotografiju. */
+    static final int STRANA = 2200, STRANA_NAJVISE = 20;
+    private void faktura(final List<Uri> fajlovi, final String id, final boolean podijeljena) {
+        new Thread(new Runnable() { @Override public void run() {
+            JSONArray ids = new JSONArray();
+            File f = new File(getCacheDir(), id);
+            boolean ok = true;
+            String ime = "";
+            try (Cursor k = getContentResolver().query(fajlovi.get(0), new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) { if (k != null && k.moveToFirst() && k.getString(0) != null) ime = k.getString(0); } catch (RuntimeException e) { /* bez imena */ }
+            try {
+                for (Uri u : fajlovi) {
+                    try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(f)) { Kopija.copy(in, o); }
+                    if (jePdf(f)) try (android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY))) {
+                        for (int n = 0; n < r.getPageCount() && ids.length() < STRANA_NAJVISE; n++) try (android.graphics.pdf.PdfRenderer.Page p = r.openPage(n)) {
+                            float s = (float) STRANA / Math.max(p.getWidth(), p.getHeight());
+                            Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(p.getWidth() * s)), Math.max(1, Math.round(p.getHeight() * s)), Bitmap.Config.ARGB_8888);
+                            b.eraseColor(0xffffffff);
+                            p.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                            String strana = id + "_" + (ids.length() + 1);
+                            try (OutputStream o = new FileOutputStream(Slike.file(Main.this, strana + ".jpg"))) { if (!b.compress(Bitmap.CompressFormat.JPEG, 85, o)) throw new IOException("strana nije upisana"); }
+                            b.recycle();
+                            ids.put(strana);
+                        }
+                    } else if (ids.length() < STRANA_NAJVISE) {
+                        String strana = id + "_" + (ids.length() + 1);
+                        Slike.shrink(f, Slike.file(Main.this, strana + ".jpg"), STRANA);
+                        ids.put(strana);
+                    }
+                }
+            } catch (IOException | RuntimeException | OutOfMemoryError e) { ok = false; /* i zaključan PDF: app.js javlja grešku */ }
+            f.delete();
+            js("self.stiglaFaktura&&stiglaFaktura(" + ids + "," + ok + "," + JSONObject.quote(ime) + "," + podijeljena + ")");
+        } }).start();
+    }
+    static boolean jePdf(File f) throws IOException {
+        byte[] b = new byte[1024];
+        int n;
+        try (InputStream in = new FileInputStream(f)) { n = in.read(b); }
+        return n > 4 && new String(b, 0, n, "ISO-8859-1").contains("%PDF-");
+    }
+
     private void start(final Intent i, final int code) {
         runOnUiThread(new Runnable() { @Override public void run() {
-            try { startActivityForResult(i, code); } catch (RuntimeException e) { if (code == SHOT || code == GALLERY) js("uslikano('',false)"); else saved(false, "fajl", "", ""); }
+            try { startActivityForResult(i, code); } catch (RuntimeException e) { if (code == SHOT || code == GALLERY) js("uslikano('',false)"); else if (code == PDF) js("self.stiglaFaktura&&stiglaFaktura([],false)"); else saved(false, "fajl", "", ""); }
         } });
     }
 
@@ -484,7 +577,8 @@ public class Main extends Activity {
                 } catch (IOException | RuntimeException e) { b = ""; /* prazno: info.js javlja grešku */ }
                 js("stigaoExcel(" + JSONObject.quote(ime) + ",'" + b + "')");
             } }).start();
-        } else if (code == SHOT && result == RESULT_OK) photoDone(null);
+        } else if (code == PDF && u != null) faktura(Collections.singletonList(u), photoId, false);
+        else if (code == SHOT && result == RESULT_OK) photoDone(null);
         else if (code == GALLERY && u != null) photoDone(u);
     }
 

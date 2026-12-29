@@ -29,7 +29,8 @@ public class Slike extends ContentProvider {
         return new File(d, name);
     }
 
-    static void shrink(File in, File out) throws IOException {
+    static void shrink(File in, File out) throws IOException { shrink(in, out, MAX); }
+    static void shrink(File in, File out, int MAX) throws IOException {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(in.getPath(), o);

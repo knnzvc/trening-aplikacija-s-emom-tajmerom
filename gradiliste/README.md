@@ -25,3 +25,8 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 ## Izdanje za Google Play
 
 `android/play.sh` od istog koda pravi `build/play/gradiliste.aab` za Play Console i `gradiliste-play.apk` za probu. To izdanje ima svoj ID (`app.gradiliste.evidencija`), cilja Android 16, nema znakova proizvođača, imenika, interneta ni ugrađene šifre (`JAVNA` u `app.js`). Za svaku novu verziju na Play Storeu povećaj `KOD` i `VERZIJA`. Politika privatnosti i tekst za prodavnicu su u `play/`.
+
+## Fakture i kilometraža (8.0)
+
+- Fakture: slika ili PDF (i podijeljen iz PDF čitača ili Vibera); strane PDF-a postaju slike (`Main.faktura`). Imena onih koji plaćaju daje `PLATIOCI` pri pravljenju APK-a. Pravilo „svaka 3 dana“ je u `cekaFaktura()` (`app.js`) i `Podsjetnik.fakture()`.
+- Kilometraža: `Voznja.java` (servis), `Kilometri.java` (račun, bez Androida) i `Auto.java` (Bluetooth veza s autom). Pamti se samo zbir po danima i zadnja tačka. Dan u kojem lokacija duže nije radila računa se iz putanje.
