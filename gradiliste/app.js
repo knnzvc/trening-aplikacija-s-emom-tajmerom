@@ -415,6 +415,8 @@ function vSpisak() {
 /* Zarada i banka za mjesec; banka je undefined dok se ne upiše */
 const KURS = 1.95583; // KM za 1 € (zakonski fiksan kurs)
 /* Isplata po radniku ide na prvi veći cijeli broj, posebno u KM i posebno u EUR; zbirovi se računaju od zaokruženih. */
+/* Ko je u mjesecu radio, ne može se skinuti sa spiska: ima sate, ili je na fiksnoj plati (sati mu nisu obavezni) i bio je na poslu */
+function radio(id, k = mk()) { const z = zarada(id, k); return z.sati > 0 || z.dnevno > 0 || (z.dan > 0 && id in (mj(k).fiksno || {})); }
 const gore = n => Math.ceil(r2(n)) + 0;
 const cijeli = n => money(n).replace(/,00$/, '');
 const uEuru = () => S.valuta === '€', dvije = () => ['KM', 'BAM', '€'].includes(S.valuta);
@@ -1973,12 +1975,12 @@ const A = {
   uspisku(b) {
     const id = b.dataset.id, m = mjW();
     if (!(id in m.spisak)) return izmjena(() => { uMjesec(m, id); });
-    const z = zbir(id);
-    saVracanjem(`${radnik(id).ime}: uklonjen iz ovog mjeseca${z.sati ? `, zajedno sa ${fmt(z.sati)} h` : ''}.`, () => { delete m.spisak[id]; for (const d in m.dani) saPosla(m, d, id); if (m.banka) delete m.banka[id]; if (m.korekcija) delete m.korekcija[id]; if (m.fiksno) delete m.fiksno[id]; for (const a of S.avansi) if (a.radnik === id) delete a.izmjene[mk()]; });
+    if (radio(id)) { const z = zarada(id, mk()); return toast(`${radnik(id).ime} se ne može ukloniti sa spiska. U ovom mjesecu ima ${z.sati ? `${fmt(z.sati)} h` : rijec(z.dan, 'dan', 'dana', 'dana')} rada.`); }
+    saVracanjem(`${radnik(id).ime}: uklonjen iz ovog mjeseca.`, () => { delete m.spisak[id]; for (const d in m.dani) saPosla(m, d, id); if (m.banka) delete m.banka[id]; if (m.korekcija) delete m.korekcija[id]; if (m.fiksno) delete m.fiksno[id]; for (const a of S.avansi) if (a.radnik === id) delete a.izmjene[mk()]; });
   },
   brisi(b) {
-    const id = b.dataset.id, z = zbir(id), dug = avansi(id).dug, ima = z.sati || z.fali || (mj().banka || {})[id] != null || id in (mj().fiksno || {}); zatvori();
-    saVracanjem(`${radnik(id).ime}: obrisan iz baze.${ima ? ' U ovom mjesecu ostaje dok mu ne skineš kvačicu.' : ''}${dug ? ` Duguje avans ${money(dug)} ${S.valuta}.` : ''}`, () => { radnik(id).arhiva = true; if (!ima && S.mjeseci[mk()]) delete mj().spisak[id]; });
+    const id = b.dataset.id, z = zbir(id), dug = avansi(id).dug, rad = radio(id), ima = rad || z.fali || (mj().banka || {})[id] != null || id in (mj().fiksno || {}); zatvori();
+    saVracanjem(`${radnik(id).ime}: obrisan iz baze.${rad ? ' U ovom mjesecu ostaje na spisku, jer je radio.' : ima ? ' U ovom mjesecu ostaje dok mu ne skineš kvačicu.' : ''}${dug ? ` Duguje avans ${money(dug)} ${S.valuta}.` : ''}`, () => { radnik(id).arhiva = true; if (!ima && S.mjeseci[mk()]) delete mj().spisak[id]; });
   },
   kalendar(b) { kalendar(b.dataset.id); },
   async pdf(b) {
