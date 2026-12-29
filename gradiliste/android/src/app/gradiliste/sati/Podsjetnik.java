@@ -298,7 +298,7 @@ public class Podsjetnik extends BroadcastReceiver {
     private static Notification.Builder gradi(Context c, String naslov, String tekst) {
         NotificationChannel k = new NotificationChannel(KANAL, "Podsjetnici", NotificationManager.IMPORTANCE_HIGH);
         nm(c).createNotificationChannel(k);
-        return new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff1a3e62).setContentTitle(naslov).setContentText(tekst)
+        return new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff1f5a47).setContentTitle(naslov).setContentText(tekst)
             .setStyle(new Notification.BigTextStyle().bigText(tekst)).setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true);
     }
 

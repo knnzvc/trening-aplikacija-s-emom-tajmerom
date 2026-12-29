@@ -121,7 +121,7 @@ const dijelovi = k => { const v = ['stiglo:', 'htz:', 'fale:'].find(p => k.start
 /* Do verzije 6.1 se pamtilo samo šta je pogledano, bez vremena */
 const urediVidjeno = v => Object.fromEntries((Array.isArray(v) ? v.filter(k => typeof k === 'string').flatMap(k => dijelovi(k)).map(k => [k, Date.now()]) : Object.entries(jeObjekat(v) ? v : {})).filter(([, t]) => Number.isFinite(t)));
 /* Verzija 1 je imala € kao početnu valutu; satnice su u KM */
-const ucitaj = d => { const x = Object.assign(prazno(), d); if (x.v < 2) { x.v = 2; x.valuta = 'KM'; } if (!Array.isArray(x.avansi)) x.avansi = []; for (const p of ['redovni', 'vozila', 'kvarovi', 'zadaci', 'gradovi', 'traze', 'gradilista', 'pranje']) if (!Array.isArray(x[p])) x[p] = []; x.vidjeno = urediVidjeno(x.vidjeno); for (const r of x.radnici) if ('htz' in r && !htzOk(r.htz)) delete r.htz; if (!jeObjekat(x.naKarti)) x.naKarti = {}; if (jeObjekat(x.sipac)) x.sipac = urediSipca(x.sipac); else delete x.sipac; if (d.karta !== KARTA_V) { x.karta = KARTA_V; for (const g of x.gradilista) g.km = {}; for (const t in x.naKarti) if (!x.naKarti[t].sam) delete x.naKarti[t]; } for (const m of Object.values(x.mjeseci)) for (const p of ['putnici', 'selidbe', 'gorivoJavljeno', 'gorivoPitanje']) if (p in m && !jeObjekat(m[p])) delete m[p]; if (typeof x.pozdrav !== 'string') x.pozdrav = ''; if (!Array.isArray(d.mjesta)) x.mjesta = [...new Set((Array.isArray(x.radnici) ? x.radnici : []).map(r => r && r.mjesto).filter(Boolean))]; return x; };
+const ucitaj = d => { const x = Object.assign(prazno(), d); for (const k in infoOk) if (k in x && !infoOk[k](x[k])) delete x[k]; if (x.v < 2) { x.v = 2; x.valuta = 'KM'; } if (!Array.isArray(x.avansi)) x.avansi = []; for (const p of ['redovni', 'vozila', 'kvarovi', 'zadaci', 'gradovi', 'traze', 'gradilista', 'pranje']) if (!Array.isArray(x[p])) x[p] = []; x.vidjeno = urediVidjeno(x.vidjeno); for (const r of x.radnici) if ('htz' in r && !htzOk(r.htz)) delete r.htz; if (!jeObjekat(x.naKarti)) x.naKarti = {}; if (jeObjekat(x.sipac)) x.sipac = urediSipca(x.sipac); else delete x.sipac; if (d.karta !== KARTA_V) { x.karta = KARTA_V; for (const g of x.gradilista) g.km = {}; for (const t in x.naKarti) if (!x.naKarti[t].sam) delete x.naKarti[t]; } for (const m of Object.values(x.mjeseci)) for (const p of ['putnici', 'selidbe', 'gorivoJavljeno', 'gorivoPitanje']) if (p in m && !jeObjekat(m[p])) delete m[p]; if (typeof x.pozdrav !== 'string') x.pozdrav = ''; if (!Array.isArray(d.mjesta)) x.mjesta = [...new Set((Array.isArray(x.radnici) ? x.radnici : []).map(r => r && r.mjesto).filter(Boolean))]; return x; };
 const N = self.Native;
 /* Poziv koji otvara drugu aplikaciju; povratak iz nje nije novo otvaranje */
 let vani = 0; const drugaApp = () => { vani = Date.now(); return N; };
@@ -237,12 +237,11 @@ function zbir(id, k = mk()) {
   return { sati: Math.max(0, r2(sati + kor)), dnevno: r2(sati), kor, dan, fali };
 }
 
-/* Pozdrav pri otvaranju, 2,4 s: iscrta se šljem, riječi izrone jedna po jedna, pa se sve podigne kao zavjesa (vidi index.html). Ne smeta dodirima. */
-const SLJEM = '<svg viewBox="0 0 120 92"><g class="lin"><path pathLength="1" d="M18 66C18 38 34 22 50 17M70 17C86 22 102 38 102 66"/><path pathLength="1" d="M50 46V14Q50 9 55 9H65Q70 9 70 14V46"/><path pathLength="1" d="M12 66H108Q114 66 114 72Q114 78 108 78H12Q6 78 6 72Q6 66 12 66Z"/></g><g class="pun"><path d="M18 66C18 38 34 22 50 17V46H70V17C86 22 102 38 102 66Z"/><path d="M50 46V14Q50 9 55 9H65Q70 9 70 14V46Z"/><path d="M12 66H108Q114 66 114 72Q114 78 108 78H12Q6 78 6 72Q6 66 12 66Z"/></g></svg>';
+/* Pozdrav pri otvaranju, 2,6 s: iza brda se podignu krila spomenika na Tjentištu, put dođe do njih, riječi izrone, pa se sve podigne kao zavjesa (vidi index.html). Ne smeta dodirima. */
 function pozdrav() {
   const t = S.pozdrav.trim(), staro = $('#pozdrav'); if (staro) staro.remove(); if (!t) return;
   const e = document.createElement('div'); e.id = 'pozdrav'; e.setAttribute('aria-hidden', 'true'); 
-  e.innerHTML = `<div class="sr"><div class="zn">${SLJEM}</div><b>${t.split(/\s+/).map((r, i) => `<span><i style="animation-delay:${Math.round(450 + Math.min(i, 6) * 80)}ms">${esc(r)}</i></span>`).join(' ')}</b><hr></div><p>est. 2026 by <em>Knežević</em></p>`;
+  e.innerHTML = `<div class="sr"><div class="zn"><u></u>${SPOMENIK}<svg class="brdo" viewBox="0 0 400 90" preserveAspectRatio="none"><path d="M0 60L50 34L92 52L140 26L186 44L232 30L282 50L334 22L400 56V90H0Z"/><path d="M0 74Q100 48 200 56T400 66V90H0Z"/><path class="cest" d="M193 56H207L252 90H148Z"/><path class="crta" d="M200 57V90"/></svg></div><b>${t.split(/\s+/).map((r, i) => `<span><i style="animation-delay:${Math.round(450 + Math.min(i, 6) * 80)}ms">${esc(r)}</i></span>`).join(' ')}</b>${JAVNA ? '' : `<div class="prs">${PUTEVI}<span>Putevi<br>Republike Srpske</span></div>`}</div><p>est. 2026 by <em>Knežević</em></p>`;
   e.onanimationend = x => { if (x.target === e) e.remove(); }; document.body.append(e);
 }
 let tt;
@@ -266,17 +265,17 @@ function tema() {
 }
 function render() {
   tema(); document.documentElement.style.setProperty('--sl', parseFloat(getComputedStyle(document.body).fontSize) / 17 || 1); // koliko telefon uvećava slova; 17px je veličina iz index.html
-  if (tab !== 'kes') kesVidi = false;
+  if (tab !== 'kes') kesVidi = false; if (tab !== 'info') infoPod = null;
   const fokus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
   const poDanu = tab === 'dan', dt = new Date(cur.y, cur.m, cur.d);
   $('#top').className = poDanu ? 'zuto' : '';
-  $('#top').innerHTML = `<div class="w">${tab === 'vise' ? '<i></i><h1 class="t">Podešavanja</h1>' : tab === 'todo' ? `<i></i><div class="t"><h1>TO DO</h1><span>${DAN[new Date(T.y, T.m, T.d).getDay()]}, ${T.d}.${T.m + 1}.${T.y}.</span></div>` : `<button data-a="pomak" data-v="-1" data-f="p-" aria-label="${poDanu ? 'Prethodni dan' : 'Prethodni mjesec'}">‹</button>
+  $('#top').innerHTML = `<div class="w">${tab === 'info' ? `${infoPod ? '<button data-a="infoNazad" data-f="p-" aria-label="Nazad">‹</button>' : '<i></i>'}<div class="t"><h1>${esc(infoNaslov()[0])}</h1><span>${esc(infoNaslov()[1])}</span></div>` : tab === 'vise' ? '<i></i><h1 class="t">Podešavanja</h1>' : tab === 'todo' ? `<i></i><div class="t"><h1>TO DO</h1><span>${DAN[new Date(T.y, T.m, T.d).getDay()]}, ${T.d}.${T.m + 1}.${T.y}.</span></div>` : `<button data-a="pomak" data-v="-1" data-f="p-" aria-label="${poDanu ? 'Prethodni dan' : 'Prethodni mjesec'}">‹</button>
     <div class="t">${poDanu ? `<h1>${cur.d}. ${MJ[cur.m].toLowerCase()} ${cur.y}.</h1><span>${isT() ? 'danas, ' : ''}${DAN[dt.getDay()]}</span>` : `<h1>${naziv(mk())}.</h1><span>${{ spisak: traze ? 'ko traži posao' : 'spisak radnika', mjesec: 'pregled mjeseca', troskovi: 'troškovi', kes: 'keš za preuzimanje', dnevnik: 'dnevnik radova', gorivo: 'gorivo', kvarovi: 'kvarovi', vozila: 'vozila i mašine' }[tab]}</span>`}</div>
     <button data-a="pomak" data-v="1" data-f="p+" aria-label="${poDanu ? 'Sljedeći dan' : 'Sljedeći mjesec'}">›</button>`}${zvonce()}</div>`;
   if (poDanu) doba = kojeDoba();
-  $('#nav').innerHTML = [['dan', 'RADE DANAS'], ['todo', `TO DO${otvoreni().length ? ` (${otvoreni().length})` : ''}`], ['spisak', 'Radnici'], ['dnevnik', 'Dnevnik'], ['gorivo', 'Gorivo'], ['vozila', 'Vozila'], ['kvarovi', 'Kvarovi'], ['troskovi', 'Troškovi'], ['mjesec', 'Mjesec'], ['kes', 'Keš'], ['vise', ZUPC]]
-    .map(([k, t]) => `<button data-a="tab" data-v="${k}" data-f="t${k}" class="${{ dan: 'dn', vise: 'vs' }[k] || ''}${tab === k ? ' on' : ''}"${tab === k ? ' aria-current="page"' : ''}${k === 'vise' ? ' aria-label="Podešavanja"' : ''}>${t}</button>`).join('');
-  app.innerHTML = { dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: vTroskovi, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, vise: vVise }[tab]() +
+  $('#nav').innerHTML = [['dan', 'RADE DANAS'], ['todo', `TO DO${otvoreni().length ? ` (${otvoreni().length})` : ''}`], ['spisak', 'Radnici'], ['dnevnik', 'Dnevnik'], ['gorivo', 'Gorivo'], ['vozila', 'Vozila'], ['kvarovi', 'Kvarovi'], ['troskovi', 'Troškovi'], ['mjesec', 'Mjesec'], ['kes', 'Keš'], ['info', INFO_SVG], ['vise', ZUPC]]
+    .map(([k, t]) => `<button data-a="tab" data-v="${k}" data-f="t${k}" class="${{ dan: 'dn', vise: 'vs', info: 'in' }[k] || ''}${tab === k ? ' on' : ''}"${tab === k ? ' aria-current="page"' : ''}${k === 'vise' ? ' aria-label="Podešavanja"' : k === 'info' ? ' aria-label="Info"' : ''}>${t}</button>`).join('');
+  app.innerHTML = { dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: vTroskovi, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, info: vInfo, vise: vVise }[tab]() +
     (!S.slika && !S.potpis && !self.AUTOR ? '' : `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}${self.AUTOR ? `<small class="autor">${esc(self.AUTOR)}</small>` : ''}</div>`);
   if (fokus) { const e = document.querySelector(`[data-f="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (e.type === 'text') e.setSelectionRange(e.value.length, e.value.length); } }
 }
@@ -686,15 +685,15 @@ async function slikaKes() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   await Promise.all(['600', '800'].map(d => document.fonts.load(`${d} 40px Montserrat`, 'Plaćš')));
   const t = (s, X, y, vel, boja, deb = 600, kraj = 'left', sir = W) => { g.fillStyle = boja; g.textAlign = kraj; do g.font = `${deb} ${vel}px ${F}`; while (g.measureText(s).width > sir && (vel -= 2) > 16); g.fillText(s, X, y); };
-  g.fillStyle = '#e0ebf5'; g.fillRect(0, 0, W, H); g.fillStyle = '#1a3e62'; g.fillRect(0, 0, W, 450);
-  t(`Keš, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 100, 48, '#fff', 800); t('Ukupno keša za preuzeti', 60, 200, 36, '#c3d9ec');
-  t(`${KM(x.uk, x.uk2)} ${v1}`, 60, 305, 92, '#fff', 800, 'left', W - 120); if (dva) t(`${E(x.uk, x.uk2)} EUR`, 60, 390, 56, '#c3d9ec', 800, 'left', W - 120);
-  t(v1, dva ? 770 : 1020, 520, 32, '#4a6078', 600, 'right'); if (dva) t('EUR', 1020, 520, 32, '#4a6078', 600, 'right');
+  g.fillStyle = '#e4eae5'; g.fillRect(0, 0, W, H); g.fillStyle = '#232a27'; g.fillRect(0, 0, W, 450);
+  t(`Keš, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 100, 48, '#fff', 800); t('Ukupno keša za preuzeti', 60, 200, 36, '#f5c542');
+  t(`${KM(x.uk, x.uk2)} ${v1}`, 60, 305, 92, '#fff', 800, 'left', W - 120); if (dva) t(`${E(x.uk, x.uk2)} EUR`, 60, 390, 56, '#f5c542', 800, 'left', W - 120);
+  t(v1, dva ? 770 : 1020, 520, 32, '#56635c', 600, 'right'); if (dva) t('EUR', 1020, 520, 32, '#56635c', 600, 'right');
   [[x.red ? 'Plate i redovni troškovi' : 'Plate u kešu', x.plate, x.plate2], ['Troškovi', x.tr, x.tr2], ['Ukupno', x.uk, x.uk2]].forEach(([n, a, b], i) => {
-    const y = 545 + i * 105, jak = i === 2; g.fillStyle = jak ? '#3e6c9f' : '#fff'; g.fillRect(40, y, W - 80, 95); const boja = jak ? '#fff' : '#12263a', d = jak ? 800 : 600;
+    const y = 545 + i * 105, jak = i === 2; g.fillStyle = jak ? '#1f5a47' : '#fff'; g.fillRect(40, y, W - 80, 95); const boja = jak ? '#fff' : '#1b2420', d = jak ? 800 : 600;
     t(n, 60, y + 61, 38, boja, d, 'left', dva ? 460 : 640); t(KM(a, b), dva ? 770 : 1020, y + 61, 38, boja, d, 'right', 235); if (dva) t(E(a, b), 1020, y + 61, 38, boja, d, 'right', 225);
   });
-  t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905, 28, '#4a6078'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965, 30, '#a3200d');
+  t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905, 28, '#56635c'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965, 30, '#a3200d');
   preuzmi(`Kes-${mk()}.png`, Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), z => z.charCodeAt(0)), PNG);
 }
 function podsjetnici(st) {
@@ -1807,8 +1806,9 @@ function zvuk(koji) {
 
 /* ---- Radnje ---- */
 const A = {
+  ...INFO_A,
   tab(b) {
-    const v = b.dataset.v, idi = () => { tab = v; traze = false; render(); scrollTo(0, 0); };
+    const v = b.dataset.v, idi = () => { tab = v; traze = false; infoPod = null; render(); scrollTo(0, 0); };
     if (v === 'vise' && tab !== 'vise') udjiUVise(idi); else idi(); if (v === 'gorivo') pratiVezu();
   },
   pomak(b) {
@@ -2050,7 +2050,7 @@ document.addEventListener('visibilitychange', () => {
 /* Kad dođe vrijeme za kišni dan ili sate, otvoren ekran se sam promijeni */
 const kojeDoba = () => [nudiSate(), nudiKisu()].join();
 setInterval(() => { ocistiZadatke(); if (!document.hidden) { osvjeziZvonce(); pratiVezu(); } if (tab !== 'dan' || dlg.open || document.hidden) return; const x = kojeDoba(); if (x !== doba) render(); }, 20000);
-self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (tab === 'spisak' && traze) { traze = false; render(); scrollTo(0, 0); return true; } if (tab !== 'dan') { tab = 'dan'; render(); return true; } return false; };
+self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (tab === 'spisak' && traze) { traze = false; render(); scrollTo(0, 0); return true; } if (tab === 'info' && infoNazad()) return true; if (tab !== 'dan') { tab = 'dan'; render(); return true; } return false; };
 const nacrt = S.nacrt; if (nacrt && /^\d{4}-\d\d$/.test(nacrt.k)) { cur = { y: +nacrt.k.slice(0, 4), m: nacrt.k.slice(5) - 1, d: 1 }; if (mk() === mk(T.y, T.m)) cur.d = T.d; tab = 'troskovi'; }
 if (N && N.pozadina) { // Pozadina.java: aplikacija nije otvorena, pa se samo upiše novo gorivo i javi ko je prešao predviđeno
   zapamtiProsle(); self.vezaStiglo(200, N.pozadina()); const kraj = () => racunaKm ? setTimeout(kraj, 300) : N.gotovo(); kraj();

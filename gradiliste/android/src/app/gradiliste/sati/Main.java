@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.*;
@@ -26,7 +27,7 @@ import org.json.*;
 /** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Stranica nema pristup internetu; koristi ga samo veza/Veza.java, za bazu preko koje stiže gorivo s drugog telefona. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
-    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7;
+    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7, EXCEL = 8;
     /** Otvorena aplikacija; dok je ima, novo gorivo upisuje ona, a ne Pozadina. */
     static volatile Main otvorena;
     private WebView web;
@@ -62,7 +63,7 @@ public class Main extends Activity {
         });
         if (Build.VERSION.SDK_INT >= 35 && getApplicationInfo().targetSdkVersion >= 35) { // Android tada crta stranicu i ispod traka telefona, pa joj se ostavi mjesto
             android.widget.FrameLayout okvir = new android.widget.FrameLayout(this);
-            okvir.setBackgroundColor(0xff1a3e62);
+            okvir.setBackgroundColor(0xff232a27);
             okvir.addView(web);
             okvir.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets w) {
@@ -81,12 +82,12 @@ public class Main extends Activity {
     }
 
     /** Tamna tema iz podešavanja aplikacije: pozadina dok se stranica učitava, padajući meniji i početni ekran telefona. */
-    private static final int TAMNA = 0xff0e1a27;
+    private static final int TAMNA = 0xff111715;
     private boolean tamno() { return getPreferences(MODE_PRIVATE).getBoolean("tamno", false); }
     private void tema(boolean t) {
         setTheme(t ? R.style.D : R.style.T);
         web.setBackgroundColor(t ? TAMNA : 0xffffffff);
-        int traka = 0xff1a3e62; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
+        int traka = 0xff232a27; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
         getWindow().setStatusBarColor(traka);
         getWindow().setNavigationBarColor(traka);
         getWindow().setBackgroundDrawable(new ColorDrawable(t ? TAMNA : 0xffffffff));
@@ -283,6 +284,11 @@ public class Main extends Activity {
             start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK);
         }
 
+        /** Predmjer u Excelu; stranica ga čita sama (predmjer.js). */
+        @JavascriptInterface public void pickExcel() {
+            start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), EXCEL);
+        }
+
         @JavascriptInterface public void share(String uri, String type) {
             Uri u = Uri.parse(uri);
             Intent i = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -434,6 +440,18 @@ public class Main extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(u)) { t = Kopija.read(in, getFilesDir()); }
                 catch (IOException | RuntimeException e) { /* prazan tekst: app.js javlja grešku */ }
                 js("ucitano(" + JSONObject.quote(t) + ")");
+            } }).start();
+        } else if (code == EXCEL && u != null) {
+            new Thread(new Runnable() { @Override public void run() {
+                String ime = "predmjer.xlsx", b = "";
+                try (Cursor k = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (k != null && k.moveToFirst() && k.getString(0) != null) ime = k.getString(0); }
+                catch (RuntimeException e) { /* bez imena */ }
+                try (InputStream in = getContentResolver().openInputStream(u)) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] d = new byte[1 << 16];
+                    for (int n; in != null && (n = in.read(d)) > 0; ) { o.write(d, 0, n); if (o.size() > 20 << 20) throw new IOException("prevelik"); }
+                    b = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+                } catch (IOException | RuntimeException e) { b = ""; /* prazno: info.js javlja grešku */ }
+                js("stigaoExcel(" + JSONObject.quote(ime) + ",'" + b + "')");
             } }).start();
         } else if (code == SHOT && result == RESULT_OK) photoDone(null);
         else if (code == GALLERY && u != null) photoDone(u);
