@@ -763,9 +763,9 @@ const sipac = () => S.sipac || praznoS(), sipacW = () => S.sipac = S.sipac || pr
 const sipanja = n => rijec(n, 'sipanje', 'sipanja', 'sipanja');
 const danasIso = () => { const t = danas(); return iso(t.y, t.m, t.d); };
 const kadJe = t => { const d = new Date(t); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}. u ${d.getHours()}:${p2(d.getMinutes())}`; };
-function spisakZaSipaca() { // radnici iz ovog mjeseca, a dok spisak nije napravljen iz zadnjeg; samo imena, bez satnica i brojeva
-  const k = zadnjiSpisak();
-  return { gradiliste: 'spisak', v: 1, radnici: k ? spisak(k).map(r => ({ id: r.id, ime: r.ime })) : [], vozila: [...vozila().map(v => ({ id: v.id, ime: v.naziv })), ...ostali().map(o => ({ id: o.id, ime: o.ime }))], ostali: ostali().map(o => o.id) }; // Гориво 1.0 ne zna za ostale, pa ih prikazuje uz vozila
+function spisakZaSipaca() { // svi radnici iz baze, i oni koji ovog mjeseca nisu na spisku; samo imena, bez satnica i brojeva
+  const k = zadnjiSpisak(), uSpisku = new Set(k ? spisak(k).map(r => r.id) : []);
+  return { gradiliste: 'spisak', v: 1, radnici: S.radnici.filter(r => !r.arhiva || uSpisku.has(r.id)).sort(poImenu).map(r => ({ id: r.id, ime: r.ime })), vozila: [...vozila().map(v => ({ id: v.id, ime: v.naziv })), ...ostali().map(o => ({ id: o.id, ime: o.ime }))], ostali: ostali().map(o => o.id) }; // Гориво 1.0 ne zna za ostale, pa ih prikazuje uz vozila
 }
 const ispravnoGorivo = d => !!d && d.gradiliste === 'gorivo' && typeof d.uredjaj === 'string' && ID.test(d.uredjaj) && Number.isFinite(d.vrijeme) && ISO.test(d.od) && Array.isArray(d.upisi) && d.upisi.length <= 20000 && d.upisi.every(ispravanUpis);
 const koJe = g => g.vozilo ? 'v:' + g.vozilo : g.ostali ? 'o:' + g.ostali : 'r:' + g.radnik, imeKo = x => x[0] === 'v' ? vozilo(x.slice(2)).naziv : (x[0] === 'o' ? ostalo : radnik)(x.slice(2)).ime, kakoPise = x => x[0] === 'v' ? znakV(imeKo(x)) : esc(imeKo(x));

@@ -78,22 +78,48 @@ function toast(txt, nazad) {
 }
 /* Drugi dodir zaredom ne smije pogoditi ono što se upravo pojavilo ispod prsta */
 let mt; const mir = (ms = 350) => { document.body.classList.add('mir'); clearTimeout(mt); mt = setTimeout(() => document.body.classList.remove('mir'), ms); };
+const ikona = d => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const KAMION = ikona('<path d="M2 6h12v11H2zM14 10h4l4 4v3h-8"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>'), KAP = ikona('<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>');
+const GRUPE = [['Radnici', 'Radnici'], ['Vozila i mašine', 'Vozila'], ['Ostali', 'Ostali']];
+let vrsta = -1; // koja se grupa gleda, -1 = sve
+/* Red s imenom: znak, ime i koliko je tog dana već nasuto */
+function red(x, v, danasnji, znak = true) {
+  const n = zbir(danasnji.filter(u => u.ko === x.id)), slova = x.ime.split(/\s+/).map(y => (y.match(/[\p{L}\p{N}]/u) || [''])[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+  return `<button class="who num" data-a="sipaj" data-v="${v}" data-id="${esc(x.id)}">${znak ? v ? `<span class="av">${v === 1 ? KAMION : KAP}</span>` : `<span class="av" aria-hidden="true" data-s="${esc(slova)}"></span>` : ''}<span class="g">${esc(x.ime)}</span>${n ? `<b>${fmt(n)} l</b>` : ''}</button>`;
+}
+/* Kome je u zadnjih mjesec dana najčešće sipano, da se u dugom spisku ne traži */
+function cesti() {
+  const od = iso(new Date(izIso(danas).getTime() - 30 * 864e5)), n = new Map(); for (const u of S.upisi) if (!u.obrisano && u.dan >= od) n.set(u.ko, (n.get(u.ko) || 0) + 1);
+  const svi = [0, 1, 2].flatMap(v => lista(v).map(x => [x, v])); if (svi.length < 9) return [];
+  return svi.filter(([x]) => n.get(x.id) > 1).sort(([a], [b]) => n.get(b.id) - n.get(a.id) || poImenu(a, b)).slice(0, 4);
+}
+function vCesto() {
+  const l = trazi.trim() || vrsta >= 0 ? [] : cesti(), d = zaDan(dan);
+  return l.length > 1 ? `<div class="sec"><h2>Najčešće</h2><div>${l.map(([x, v]) => red(x, v, d, false)).join('')}</div></div>` : '';
+}
+function vIzbor() {
+  const ima = [0, 1, 2].filter(v => lista(v).length); if (ima.length < 2) return '';
+  return `<div class="izb" role="group" aria-label="Koga prikazati">${[-1, ...ima].map(v => `<button data-a="grupa" data-v="${v}" aria-pressed="${v === vrsta}">${v < 0 ? 'Svi' : GRUPE[v][1]}</button>`).join('')}</div>`;
+}
+/* Sve ispod polja za traženje */
+const crtajSpisak = () => { if (vrsta >= 0 && !lista(vrsta).length) vrsta = -1; $('#izb').innerHTML = vIzbor(); $('#cesto').innerHTML = vCesto(); $('#lista').innerHTML = vSpisak(); };
 function vNasuto() {
-  const l = zaDan(dan);
-  return `<div class="sec"><button class="who num" data-a="sve" aria-expanded="${sve && !!l.length}"${l.length ? '' : ' disabled'}><span class="g">Nasuto ${dan === danas ? 'danas' : dmy(dan).slice(0, -5)}<small>${l.length ? upisa(l.length) : 'još ništa'}</small></span>${l.length ? `<b>${fmt(zbir(l))} l</b><i>${sve ? 'Sakrij' : 'Pogledaj'}</i>` : ''}</button>${sve && l.length ? `<div>${l.map(u =>
+  const l = zaDan(dan), ceka = l.some(u => !u.poslano);
+  return `<div class="sec"><button class="who num" data-a="sve" aria-expanded="${sve && !!l.length}"${l.length ? '' : ' disabled'}><span class="g">Nasuto ${dan === danas ? 'danas' : dmy(dan).slice(0, -5)}<small>${l.length ? upisa(l.length) : 'još ništa'}</small></span>${l.length ? `${ikona(ceka ? '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' : '<path d="M4 13l5 5L20 6"/>').replace('class="ik"', `class="ik st${ceka ? ' ceka' : ''}"`)}<b>${fmt(zbir(l))} l</b><i>${sve ? 'Sakrij' : 'Pogledaj'}</i>` : ''}</button>${sve && l.length ? `<div>${l.map(u =>
     `<div class="li"><button class="who num" data-a="uredi" data-id="${u.id}"><span class="g">${esc(u.ime)}${u.dan > danas ? `<small>datum ${dmy(u.dan)}, dodirni i ispravi</small>` : ''}${u.poslano ? '' : '<small>nije poslano</small>'}</span><b>${fmt(u.litara)} l</b></button></div>`).join('')}</div>` : ''}</div>`;
 }
 function vSpisak() {
-  const w = prosto(trazi).split(/\s+/).filter(Boolean), danasnji = zaDan(dan), blok = (naslov, v) => {
+  const w = prosto(trazi).split(/\s+/).filter(Boolean), danasnji = zaDan(dan), blok = v => {
+    if (vrsta >= 0 && v !== vrsta) return '';
     const l = lista(v).filter(x => w.every(y => prosto(x.ime).includes(y))); if (!l.length) return '';
-    return `<div class="sec"><h2>${naslov}</h2><div>${l.map(x => { const n = zbir(danasnji.filter(u => u.ko === x.id)); return `<div class="li"><button class="who num" data-a="sipaj" data-v="${v}" data-id="${x.id}"><span class="g">${esc(x.ime)}</span>${n ? `<b>${fmt(n)} l</b>` : ''}</button></div>`; }).join('')}</div></div>`;
+    return `<div class="sec"><h2>${GRUPE[v][0]}<small class="num">${l.length}</small></h2><div>${l.map(x => `<div class="li">${red(x, v, danasnji)}</div>`).join('')}</div></div>`;
   };
-  return blok('Radnici', 0) + blok('Vozila i mašine', 1) + blok('Ostali', 2) || `<div class="sec"><p>Na spisku nema „${esc(trazi.trim())}“.</p></div>`;
+  return blok(0) + blok(1) + blok(2) || `<div class="sec"><p>Na spisku nema „${esc(trazi.trim())}“.</p></div>`;
 }
 /* Kako se telefon povezuje i odakle je spisak imena */
 function vPovezano() {
   const zal = N && N.zalijepi ? 1 : 0, od = S.spisak ? `Spisak od ${dmy(iso(new Date(S.spisak.vrijeme)))}: ${imaNaSpisku(S.spisak)}.` : '';
-  if (povezan()) return `<div class="sec"><p class="m num">Telefon je povezan s aplikacijom Градилиште. ${od ? `${od} Novi stiže sam.` : 'Spisak imena stiže sam, čim bude interneta.'}</p><button data-a="zalijepi">Zalijepi novu pozivnicu</button></div>`;
+  if (povezan()) return `<div class="sec"><details><summary><span class="dobro">Povezano s Gradilištem ✓</span></summary><div class="f"><p class="m num">Telefon je povezan s aplikacijom Градилиште. ${od ? `${od} Novi stiže sam.` : 'Spisak imena stiže sam, čim bude interneta.'}</p><button data-a="zalijepi">Zalijepi novu pozivnicu</button></div></details></div>`;
   return `<div class="sec">${zal ? `<h2>Poveži se s Gradilištem</h2><p>Pozivnicu ti na Viber šalje onaj ko vodi gradilište. Dugo dodirni tu poruku, izaberi „Kopiraj“, pa se vrati ovdje. Spisak imena onda stiže sam, a tvoji upisi se sami šalju.</p><button class="${S.spisak ? '' : 'pri'}" data-a="zalijepi">Zalijepi pozivnicu</button>` : ''}
     <p class="m num">${od || 'Ako si na Viberu dobio spisak imena kao fajl, dodirni ga i izaberi Гориво, ili ga učitaj ovdje.'}</p><button data-a="ucitaj">${S.spisak ? 'Učitaj novi spisak' : 'Učitaj spisak iz fajla'}</button></div>`;
 }
@@ -116,9 +142,9 @@ function render() {
   }
   /* Polje za traženje se ne crta ponovo, da se tastatura ne zatvori kad nešto stigne dok se kuca */
   if (S.spisak || S.dodato.length) {
-    if (!$('#trazi')) app.innerHTML = '<div id="nasuto"></div><label>Kome sipaš?<input id="trazi" type="search" autocomplete="off" placeholder="Traži ime ili vozilo"></label><div id="lista"></div><button data-a="dodaj">Dodaj ime kojeg nema na spisku</button><div id="ostalo"></div>';
+    if (!$('#trazi')) app.innerHTML = '<div id="nasuto"></div><label>Kome sipaš?<input id="trazi" type="search" autocomplete="off" placeholder="Traži ime ili vozilo"></label><div id="izb"></div><div id="cesto"></div><div id="lista"></div><button data-a="dodaj">Dodaj ime kojeg nema na spisku</button><div id="ostalo"></div>';
     if ($('#trazi').value !== trazi) $('#trazi').value = trazi;
-    $('#nasuto').innerHTML = `${stari ? `<div class="note"><p>Upisuješ za ${DAN[d.getDay()].replace(/a$/, 'u')}, ${dmy(dan)}</p><button data-a="nadanas">Vrati na danas</button></div>` : ''}${vNasuto()}`; $('#lista').innerHTML = vSpisak();
+    $('#nasuto').innerHTML = `${stari ? `<div class="note"><p>Upisuješ za ${DAN[d.getDay()].replace(/a$/, 'u')}, ${dmy(dan)}</p><button data-a="nadanas">Vrati na danas</button></div>` : ''}${vNasuto()}`; crtajSpisak();
     $('#ostalo').innerHTML = vPovezano() + autor();
   } else app.innerHTML = `${vPovezano()}<div class="sec"><p class="m">Možeš početi i bez spiska.</p><button data-a="dodaj">Upiši ime sam</button></div>${autor()}`;
   $('#dolje').innerHTML = vDolje();
@@ -141,13 +167,18 @@ function litre(f) {
   return l;
 }
 const kratko = d => d === danas ? '' : `, ${dmy(d).slice(0, -6)}`;
+/* Litre na jedan dodir: prvo koliko je ta osoba ili vozilo zadnji put sipalo, pa okrugle količine */
+function brzo(ko) {
+  const l = [...new Set([...S.upisi.filter(u => u.ko === ko && !u.obrisano).reverse().map(u => u.litara), 20, 30, 50, 100])].slice(0, 4);
+  return `<div class="brzo num" role="group" aria-label="Brzi izbor litara">${l.map(n => `<button type="button" data-a="litre" data-l="${n}">${fmt(n)}</button>`).join('')}</div>`;
+}
 function formaSipaj(x, v) {
   const d0 = dan, bilo = zaDan(d0).filter(u => u.ko === x.id); // dan kad je prozor otvoren važi i ako u međuvremenu prođe ponoć
-  otvori(`<form novalidate><div><h2>${esc(x.ime)}</h2><p class="m num${d0 === danas ? '' : ' zut'}">${d0 === danas ? 'Danas' : `Upisuješ za ${dmy(d0)}`}${bilo.length ? `, već upisano: ${bilo.map(u => `${fmt(u.litara)} l`).join(' + ')}` : ''}</p></div>${POLJE('')}
+  otvori(`<form novalidate><div><h2>${esc(x.ime)}</h2><p class="m num${d0 === danas ? '' : ' zut'}">${d0 === danas ? 'Danas' : `Upisuješ za ${dmy(d0)}`}${bilo.length ? `, već upisano: ${bilo.map(u => `${fmt(u.litara)} l`).join(' + ')}` : ''}</p></div>${POLJE('')}${brzo(x.id)}
     <button class="pri">Upiši</button>${bilo.map(u => `<button type="button" data-a="uredi" data-id="${u.id}">Ispravi ${fmt(u.litara)} l</button>`).join('')}${S.dodato.includes(x) && !S.upisi.some(u => u.ko === x.id && !u.obrisano) ? `<button type="button" data-a="obrisiime" data-id="${x.id}">Obriši ime sa spiska</button>` : ''}<button type="button" data-a="zatvori">Zatvori</button></form>`, f => {
     const l = litre(f); if (l == null) return; zatvori();
     const sad = [0, 1, 2].flatMap(w => lista(w).map(y => [y, w])), z = sad.find(([y]) => y.id === x.id) || sad.find(([y]) => prosto(y.ime) === prosto(x.ime)); if (z) [x, v] = z; // ime je možda upravo stiglo na spisak
-    trazi = ''; const id = noviId(); izmjena(() => S.upisi.push({ id, dan: d0, ko: x.id, v, ime: x.ime, litara: l, poslano: false }), `Upisano: ${x.ime}, ${fmt(l)} l${kratko(d0)}.`, () => ukloni(id)); scrollTo(0, 0);
+    trazi = ''; vrsta = -1; const id = noviId(); izmjena(() => S.upisi.push({ id, dan: d0, ko: x.id, v, ime: x.ime, litara: l, poslano: false }), `Upisano: ${x.ime}, ${fmt(l)} l${kratko(d0)}.`, () => ukloni(id)); scrollTo(0, 0);
   });
   dlg.querySelector('[name=l]').focus();
 }
@@ -267,6 +298,8 @@ self.zalijepljeno = t => {
 const A = {
   zatvori,
   pomak(b) { const d = izIso(dan); d.setDate(d.getDate() + +b.dataset.v); if (iso(d) <= danas) { dan = iso(d); sve = false; render(); scrollTo(0, 0); } },
+  grupa(b) { vrsta = +b.dataset.v; if (trazi) { trazi = ''; $('#trazi').value = ''; } crtajSpisak(); },
+  litre(b) { const f = b.form; f.l.value = fmt(+b.dataset.l); greska(''); },
   nadanas() { dan = danas; sve = false; render(); scrollTo(0, 0); },
   sve() { sve = !sve; $('#nasuto .sec').outerHTML = vNasuto(); },
   sipaj(b) { const x = lista(+b.dataset.v).find(y => y.id === b.dataset.id); if (x) formaSipaj(x, +b.dataset.v); },
@@ -286,7 +319,7 @@ const A = {
   nisam() { zatvori(); izmjena(() => { S.ceka = []; }); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b); });
-document.addEventListener('input', e => { if (e.target.id === 'trazi') { trazi = e.target.value; $('#lista').innerHTML = vSpisak(); } });
+document.addEventListener('input', e => { if (e.target.id === 'trazi') { trazi = e.target.value; if (trazi.trim()) vrsta = -1; crtajSpisak(); } });
 dlg.addEventListener('click', e => { const r = dlg.getBoundingClientRect(); if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) zatvori(); });
 /* Novi dan ili povratak u aplikaciju. Drugi dan ostaje dok se na njemu radi, a poslije deset minuta mirovanja ili u ponoć opet je današnji. */
 function noviDan() {
@@ -295,7 +328,7 @@ function noviDan() {
 }
 self.osvjezi = () => { noviDan(); if (nijeSacuvano && save()) osvjeziDolje(); veza(); potvrda(); };
 self.nijePoslano = () => { zatvori(); izmjena(() => { S.ceka = []; }); toast('Fajl nije poslan. Provjeri da li je Viber na ovom telefonu.'); };
-self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (trazi) { trazi = ''; render(); return true; } if (dan !== danas) { A.nadanas(); return true; } return false; };
+self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (trazi || vrsta >= 0) { trazi = ''; vrsta = -1; render(); return true; } if (dan !== danas) { A.nadanas(); return true; } return false; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) self.osvjezi(); });
 self.addEventListener('online', veza);
 /* Kad se otvori tastatura, polje za traženje ide pod zaglavlje, da se ispod njega vide nađena imena */

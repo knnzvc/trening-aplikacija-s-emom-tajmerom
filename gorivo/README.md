@@ -4,7 +4,7 @@ Mala Android aplikacija za čovjeka koji sipa gorivo na gradilištu. Na svom tel
 
 1. U Gradilištu, kartica Gorivo, „Poveži telefone“, pa „Pošalji pozivnicu na Viber“.
 2. Čovjek koji sipa kopira tu poruku i u ovoj aplikaciji dodirne „Zalijepi pozivnicu“. Spisak imena stiže sam.
-3. Bira ime i upisuje litre. Upis odlazi odmah, a ako nema interneta, čim ga opet bude, i kad je aplikacija zatvorena.
+3. Bira ime (iz najčešćih, po grupi ili traženjem) i upisuje litre, ili dodirne količinu koju je ta osoba zadnji put sipala. Upis odlazi odmah, a ako nema interneta, čim ga opet bude, i kad je aplikacija zatvorena.
 
 Bez baze isto ide preko Vibera: iz Gradilišta stigne `Spisak-za-gorivo.json` (samo imena, bez satnica i brojeva telefona), a „Pošalji na Viber“ šalje `Gorivo-dan-mjesec-godina.json`, koji se dodirne i otvori u Gradilištu.
 

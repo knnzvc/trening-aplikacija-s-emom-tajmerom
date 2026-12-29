@@ -47,7 +47,7 @@ public class Podsjetnik extends BroadcastReceiver {
         String[] t = tekst(n, Slanje.povezan(c));
         NotificationManager m = c.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel(KANAL, "Podsjetnik za slanje", NotificationManager.IMPORTANCE_HIGH));
-        m.notify(1, new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xffffc400).setAutoCancel(true)
+        m.notify(1, new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff3e6c9f).setAutoCancel(true)
             .setContentTitle(t[0]).setContentText(t[1]).setStyle(new Notification.BigTextStyle().bigText(t[1]))
             .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
     }
