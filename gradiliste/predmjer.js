@@ -68,16 +68,19 @@ const PREDMJER = (() => {
     ['cijevi', 'Plastične cijevi i šahtovi', 'PEHD, PVC, drenaže, šahtovi i poklopci'], ['rigoli', 'Rigoli, kanalete i ivičnjaci', 'Betonski elementi uz put'], ['asfalt', 'Asfalt', 'Nosivi i habajući sloj'],
     ['kamen', 'Kamen, šljunak i pijesak', 'Tamponi, nasipi, bankine i filter'], ['izolacija', 'Hidroizolacija i geotekstil', 'Trake, premazi, ploče i geotekstil'], ['ograda', 'Odbojne ograde i oprema puta', 'Ograde, završni elementi i smjerokazi'],
     ['znakovi', 'Saobraćajni znakovi i stubovi', 'Znakovi i nosači'], ['oznake', 'Oznake na kolovozu', 'Bijela i žuta boja'], ['elektro', 'Elektro materijal i rasvjeta', 'Kablovi, stubovi, svjetiljke i ormari'],
-    ['most', 'Oprema mosta', 'Nosači, ležajevi, kablovi i dilatacije'], ['radovi', 'Radovi i ostale stavke', 'Iskopi, iskolčenje, ispitivanja i ostalo bez nabavke materijala']
+    ['most', 'Oprema mosta', 'Nosači, ležajevi, kablovi i dilatacije'], ['zemljani', 'Zemljani radovi', 'Iskopi, zatrpavanje, planum, humus i čišćenje terena'], ['oplata', 'Oplata i skela', 'Oplata zidova, stubova i ploče, i nepomična skela'], ['radovi', 'Pripremni i završni radovi', 'Iskolčenje, geodetska snimanja, ispitivanja i ostalo']
   ];
-  const radSamo = /^(mašinski |široki |iznalaženje|formiranje gradilišta|geodetsk|geološk)|\biskop\b|iskolč|obilježavanj|snimanj|izmještanj|uklanjanj|čišćenj|planiranj|uređenj|humuzir|ispitivanj|pregled svih|ostali |troškovi izgradnje|^bušenje|premještanj|završetak pripremnih|poprečnog profila|priprema podloge|^zasipanje izvršiti|montaža sandučast/i;
+  const radSamo = /^(mašinski |široki |iznalaženje|formiranje gradilišta|geodetsk|geološk)|\biskop\b|iskolč|obilježavanj|snimanj|izmještanj|uklanjanj|čišćenj|planiranj|uređenj|humuzir|ispitivanj|pregled svih|^ostali |troškovi izgradnje|^bušenje|premještanj|završetak pripremnih|poprečnog profila|^zasipanje izvršiti/i;
+  const iskopi = /^(mašinski |široki )*iskop\b|^zasipanje izvršiti|^zatrpavanj|planiranje dna|uređenje planuma|humuzir|^uklanjanje (grmlja|drveća)|^čišćenje terena/i;
   /* Bušeni šipovi (piloti). Njihov beton i armatura stoje i uz ostali beton i armaturu, jer se mogu nabavljati i odvojeno. */
   const sip = s => !!s.sip || s.k === 'sipovi' || (s.k == null && /temelj/.test(s.odj) && /^bušenje|armaturnog koša|^betoniranje pod vodom|bušaće garniture|radne platforme/i.test(s.opis));
+  const samoRad = t => radSamo.test(t) && !/^nabavka/i.test(t);
   function kat(s) {
     if (s.k) return s.k; if (sip(s) && !/^(kg|m³)$/.test(s.jm)) return 'sipovi'; const t = s.opis.toLowerCase(), el = /elektro/i.test(s.list), ima = re => re.test(t);
-    if (s.jm === 'pauš.' || radSamo.test(s.opis)) return 'radovi';
+    if (iskopi.test(s.opis)) return 'zemljani'; if (/^(nepomična skela|(dvostrana )?oplata)/i.test(s.opis)) return 'oplata';
+    if (s.jm === 'pauš.' || samoRad(s.opis)) return el ? 'elektro' : 'radovi';
     if (s.jm === 'kg' && ima(/armatur/)) return 'armatura';
-    if (ima(/hidroizolacij|geotekstil|prionljivost|zaptivanj|xps/)) return 'izolacija';
+    if (ima(/hidroizolacij|geotekstil|prionljivost|zaptivanj|xps|pjeskarenj/)) return 'izolacija';
     if (el) return ima(/temelj/) && ima(/oplat/) ? 'beton' : ima(/pijeska i šljunka/) ? 'kamen' : 'elektro';
     if (ima(/ležaj|sandučast|prednapre|dilatacij|odvodnje mosta/) && s.jm !== 'm³') return 'most';
     if (ima(/temelj/) && s.jm === 'kom') return 'beton';
@@ -94,6 +97,10 @@ const PREDMJER = (() => {
   }
   /* Zapreminska masa asfalta za okvirnu težinu u tonama */
   const T_ASF = 2.4;
+  /* Okvirna težina zbijenog materijala, t/m³: samo za procjenu prevoza */
+  const T_KAM = { 'Kamen za nasip': 2, 'Drobljeni kamen za kolovoz': 2.2, 'Šljunak za tampon': 2, 'Filterski sloj': 1.7, 'Pijesak za kablove': 1.7, 'Kameni nabačaj': 1.8, 'Materijal za vještačko ostrvo': 1.9 };
+  /* Grupe u kojima se zbir različitih stvari ne prikazuje */
+  const MJESOVITO = /^(Ostali elektro|Elektroradovi|Priprema, premazi|Odbojne ograde i elementi|Odvodnja mosta|Most[ ,]|Stubovi, lire|Šahtovi|Pripremni i|Ispitivanja|Iskolčenje|Zaštitne ploče|Znakovi$|Stubovi za znakove$|Temelji, po)/;
   function grupa(k, s) {
     if (s.g && k !== 'sipovi') return s.g; const t = s.opis, m = re => (re.exec(t) || [])[1];
     if (k === 'sipovi') return s.faza === 'Most Sutjeska' ? 'Most Sutjeska' : `Bušeni šipovi, ${s.faza}`;
@@ -103,18 +110,23 @@ const PREDMJER = (() => {
     if (k === 'betcijevi') return `Prečnik ${m(/D=(\d+ cm)/) || ''}`.trim();
     if (k === 'rigoli') return /ivičnjak/i.test(t) ? 'Betonski ivičnjaci 18/24' : /kanalet/i.test(t) ? 'Kanalete, B=0,7 m' : /R ?3/.test(t) ? 'Rigol R 3 (35x50x12)' : 'Rigoli, B=0,75 m';
     if (k === 'kamen') return /nasip|tvrde stijene/i.test(t) ? 'Kamen za nasip' : /0\/8/.test(t) ? 'Drobljeni kamen 0/8, bankine i berme' : /drobljenog/i.test(t) ? 'Drobljeni kamen za kolovoz' : /nabačaj/i.test(t) ? 'Kameni nabačaj' : /pijeska/i.test(t) ? 'Pijesak za kablove' : /filter/i.test(t) ? 'Filterski sloj' : 'Šljunak za tampon';
-    if (k === 'cijevi') return /šaht|poklop/i.test(t) ? 'Šahtovi i poklopci' : /PEHD/.test(t) ? 'PEHD cijevi' : 'Drenažne i PVC cijevi';
-    if (k === 'elektro') return /razvodnog ormara|razvodni ormar/i.test(t) && s.jm === 'kompl.' ? 'Razvodni ormari' : /svjetiljka za osvj/i.test(t) ? 'Svjetiljke' : /(metalnog|betonskog) stuba|jednokrake lire|anker|umetka/i.test(t) && !/kabla tip/i.test(t) ? 'Stubovi, lire i ankeri' : /kabla|SKS/i.test(t) && s.jm === 'm' ? 'Kablovi' : 'Ostali elektro materijal';
+    if (k === 'cijevi') return /šaht|poklop/i.test(t) ? 'Šahtovi i poklopci' : /PEHD/.test(t) ? 'PEHD cijevi' : /barbakan/i.test(t) ? `Barbakane${m(/(Ø ?\d+)/) ? ' ' + m(/(Ø ?\d+)/) : ''}` : 'Drenažne cijevi';
+    if (k === 'elektro') return s.jm === 'pauš.' || samoRad(t) ? 'Elektroradovi, za izvođača' : /razvodnog ormara|razvodni ormar/i.test(t) && s.jm === 'kompl.' ? 'Razvodni ormari' : /svjetiljka za osvj/i.test(t) ? 'Svjetiljke' : /(metalnog|betonskog) stuba|jednokrake lire|anker|umetka/i.test(t) && !/kabla tip/i.test(t) ? 'Stubovi, lire i ankeri' : /kabla|SKS/i.test(t) && s.jm === 'm' ? 'Kablovi' : 'Ostali elektro materijal';
     if (k === 'znakovi') return /stub/i.test(t.slice(0, 60)) ? 'Stubovi za znakove' : 'Znakovi';
-    if (k === 'izolacija') return /geotekstil/i.test(t) ? 'Geotekstil' : 'Hidroizolacija';
-    if (k === 'radovi') return s.odj ? s.odj[0].toUpperCase() + s.odj.slice(1) : 'Ostalo';
+    if (k === 'izolacija') return /geotekstil/i.test(t) ? 'Geotekstil' : /xps|pjenast/i.test(t) ? 'Zaštitne ploče' : /trakama/i.test(t) ? 'Hidroizolacija kolovoza trakama' : /iznad projektovanog propusta/i.test(t) ? 'Hidroizolacija iznad propusta' : 'Priprema, premazi i zaptivanje';
+    if (k === 'ograda') return /smjerokaz/i.test(t) ? 'Smjerokazi' : /pješak/i.test(t) ? 'Ograde za pješake' : /betonske/i.test(t) ? 'Betonska sigurnosna ograda' : 'Odbojne ograde i elementi';
+    if (k === 'oznake') return /uzdužn/i.test(t) ? 'Uzdužne oznake' : 'Poprečne i ostale oznake';
+    if (k === 'most') return `Most, ${s.faza}`;
+    if (k === 'oplata') return /skela/i.test(t) ? 'Skela' : 'Oplata';
+    if (k === 'zemljani') return /^uklanjanje|^čišćenje/i.test(t) ? 'Čišćenje terena' : /humuzir/i.test(t) ? 'Humus i zatravljivanje' : /planum|^planiranje/i.test(t) ? 'Uređenje planuma i dna rovova' : /^zasip|^zatrp/i.test(t) ? 'Zasipanje i zatrpavanje' : 'Iskopi';
+    if (k === 'radovi') return /iskolč|geodetsk|profila|obnova i|reper/i.test(t) ? 'Iskolčenje i geodetski radovi' : /ispitiv|testa|provjera sistema|pregled svih/i.test(t) ? 'Ispitivanja i završne provjere' : 'Pripremni i ostali radovi';
     return '';
   }
   /* Opis iz predmjera bez rečenica o obračunu */
   function skrati(k, s) {
-    let t = s.opis; if (k === 'radovi') return t;
+    let t = s.opis; if (['radovi', 'zemljani', 'oplata'].includes(k)) return t.trim();
     t = t.replace(/\s*Obračun(ava)?(ju)? (po|u|prema|se)\b[^.]*\.?/gi, '').replace(/\s*U količinu uračunata količina za [^.]*\./gi, '').replace(/\s*Stavka obuhvata (nabavku, transport i sav rad|rad na)[^.]*\./gi, '').replace(/\s*Nivo složenosti armiranja[^.]*\./gi, '').replace(/\s*U cijen[ue] (stavke ulazi|uračunata)[^.]*\./gi, '').replace(/\s*Svi troškovi ugradnje[^.]*\./gi, '')
-      .replace(/\bya sonic/, 'za sonic').replace(/\b(d=\d+ ?cm), \1/g, '$1').replace(/\bD D=/, 'D=').replace(/\s+/g, ' ').trim();
+      .replace(/\bya sonic/, 'za sonic').replace(/\b(d=\d+ ?cm), \1/g, '$1').replace(/\bD D=/, 'D=').replace(/\bD\. D=/, 'D=').replace(/\) podlozi/, 'na podlozi').replace(/, od čega:\s*$/, '').replace(/\s+/g, ' ').trim();
     if (t.length < 60 && s.odj && /^(armaturni|betonski) radovi/i.test(t)) t += ` – ${s.odj}`;
     return t;
   }
@@ -130,7 +142,8 @@ const PREDMJER = (() => {
       }
       const grupe = [...G].map(([naziv, M]) => {
         const stavke = [...M.values()], z = {}; for (const s of stavke) z[s.jm] = r3((z[s.jm] || 0) + s.kol); const zbir = Object.entries(z).map(([jm, kol]) => ({ jm, kol }));
-        const d = k === 'asfalt' && /(\d+) cm$/.exec(naziv); return { naziv, stavke, zbir, ...(d && z['m²'] ? { tona: Math.round(z['m²'] * d[1] / 100 * T_ASF) } : {}) };
+        const d = k === 'asfalt' && /(\d+) cm$/.exec(naziv); const t = d && z['m²'] ? z['m²'] * d[1] / 100 * T_ASF : k === 'kamen' && T_KAM[naziv] && z['m³'] ? z['m³'] * T_KAM[naziv] : 0;
+        return { naziv, stavke, zbir, ...(MJESOVITO.test(naziv) && stavke.length > 1 ? { mjes: true } : {}), ...(t ? { tona: Math.round(t), kamiona: Math.ceil(t / 25) } : {}), ...(k === 'beton' && z['m³'] ? { miksera: Math.ceil(z['m³'] / 9) } : {}) };
       }).sort((a, b) => a.naziv.localeCompare(b.naziv, 'hr'));
       return { kat: k, naziv, opis, grupe, n: grupe.reduce((n, g) => n + g.stavke.length, 0) };
     }).filter(m => m.n);

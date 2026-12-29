@@ -306,6 +306,13 @@ public class Main extends Activity {
             return false;
         }
 
+        /** Otvara WhatsApp s tekstom; kome ide, bira korisnik. false ako ga nema. */
+        @JavascriptInterface public boolean whatsapp(String tekst) {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tekst);
+            for (String p : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) try { startActivity(new Intent(i).setPackage(p)); return true; } catch (RuntimeException e) { /* nema je */ }
+            return false;
+        }
+
         /** Otvara Viber s fajlom (spisak imena za aplikaciju gorivo/); ko ga dobija, bira korisnik. */
         @JavascriptInterface public void sendFile(String ime, String podaci) {
             try (OutputStream o = new FileOutputStream(Slike.spisak(Main.this))) { o.write(podaci.getBytes("UTF-8")); } catch (IOException e) { saved(false, ime, "", ""); return; }

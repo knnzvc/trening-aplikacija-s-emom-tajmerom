@@ -5,7 +5,7 @@ Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa sa
 - `index.html`, `app.js` – ekran i logika
 - `znakovi.js`, `marke/` – znakovi proizvođača uz nazive mašina i vozila, s riječima i modelima po kojima se prepoznaju
 - `karta.js`, `karta/` – mjesta i putevi iz OpenStreetMap-a, za kilometre od mjesta do gradilišta bez interneta (licenca ODbL, vidi `karta/README.md`)
-- `info.js` – kartica Info: trasa, procenat završenosti, materijali i zahtjevi za ponudu; `predmjer.js` čita predmjer iz Excela na telefonu i razvrstava stavke u materijale
+- `info.js` – kartica puta: trasa, procenat završenosti, materijali i zahtjevi za ponudu; `recepti.js` su okvirne recepture za beton, `predmjer.js` čita predmjer iz Excela na telefonu i razvrstava stavke u materijale
 - `podaci.js` – podaci o ugovorenom poslu, nije u repozitoriju, dodaje ga `android/build.sh` ako je zadat `PODACI`
 - `xlsx.js` – pravljenje Excel fajla
 - `pdf.js` – PDF za telefon: isplata, poručeni obroci, zahtjevi za ponudu

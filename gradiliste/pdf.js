@@ -91,7 +91,7 @@ const PDF = (() => {
         for (const [q, mali] of r) { if (y + 15 > DNO) nova(); t(q, L + 26, y + 7, F(500, mali ? 11 : 12), mali ? '#53605a' : '#1b1d1f'); y += 15; } y += 5; x.fillStyle = '#d0d8d2'; x.fillRect(L, y, D - L, 1);
       } else if (b.v === 'uk') { mjesta(26); t(b.t, L + 26, y + 13, F(700, 13)); t(b.kol, D, y + 13, F(700, 13), '#1b1d1f', true); y += 30; }
       else {
-        const k = b.glave.length, kol = i => (i ? L + 60 + (D - L - 66) * i / (k - 1) : L + 6), red = (r, f, boja, pod) => { if (pod) { x.fillStyle = pod; x.fillRect(L, y, D - L, 19); } r.forEach((s, i) => t(String(s), kol(i), y + 10, f, boja, i > 0)); y += 19; }, glava = () => red(b.glave, F(600, 11.5), '#fff', '#1f5a47');
+        const k = b.glave.length, o = b.sir || 60, kol = i => (i ? L + o + (D - L - o - 6) * i / (k - 1) : L + 6), red = (r, f, boja, pod) => { if (pod) { x.fillStyle = pod; x.fillRect(L, y, D - L, 19); } r.forEach((s, i) => t(String(s), kol(i), y + 10, f, boja, i > 0)); y += 19; }, glava = () => red(b.glave, F(600, 11.5), '#fff', '#1f5a47');
         mjesta(60); glava(); b.redovi.forEach((r, i) => { if (y + 19 > DNO) { nova(); glava(); } red(r, F(500, 12), '#1b1d1f', i % 2 ? '#fff' : '#edf2ee'); }); if (b.uk) { if (y + 19 > DNO) { nova(); glava(); } red(b.uk, F(700, 12.5), '#1b1d1f', '#c9dfd3'); } y += 10;
       }
     });
