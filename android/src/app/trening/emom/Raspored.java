@@ -18,6 +18,13 @@ final class Raspored {
 
     static String key(JSONObject e) { return e.optString("k") + ":" + e.optString("d"); }
 
+    /** Označena kupovina (vrste na "z") važi i za sve naredne dane, ostalo samo za svoj dan. */
+    static boolean gotov(JSONObject e, Set<String> done) {
+        String k = e.optString("k");
+        if (k.startsWith("z")) { for (String d : done) if (d.startsWith(k + ":")) return true; return false; }
+        return done.contains(key(e));
+    }
+
     /** Događaji u (from, to], bez završenih; oni stariji od STARO se preskaču. */
     static List<JSONObject> due(String json, long from, long to, Set<String> done) throws JSONException {
         List<JSONObject> out = new ArrayList<>();
@@ -25,7 +32,7 @@ final class Raspored {
         for (int i = 0; i < a.length(); i++) {
             JSONObject e = a.getJSONObject(i);
             long t = ms(e.getString("at"));
-            if (t > from && t <= to && to - t <= STARO && !done.contains(key(e))) out.add(e);
+            if (t > from && t <= to && to - t <= STARO && !gotov(e, done)) out.add(e);
         }
         return out;
     }
@@ -37,7 +44,7 @@ final class Raspored {
         for (int i = 0; i < a.length(); i++) {
             JSONObject e = a.getJSONObject(i);
             long t = ms(e.getString("at"));
-            if (t > now && (best == 0 || t < best) && !done.contains(key(e))) best = t;
+            if (t > now && (best == 0 || t < best) && !gotov(e, done)) best = t;
         }
         return best;
     }

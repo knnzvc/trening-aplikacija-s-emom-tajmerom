@@ -4,7 +4,6 @@ const PARK=['Kod kuće prije izlaska: swing 18 kg × 15, pa 28 kg 2 × 15'];
 const NECK=()=>({n:'Vrat',m:'seq',rest:45,mins:5,note:'Polako i bez trzaja. Trnci, oštra bol ili vrtoglavica: prekini.',ex:[
  {n:'Ekstenzija vrata s harnessom',sets:3,lo:15,hi:20,kg:'8',top:25,up:'3 × 25: uspori na 3 s gore i 3 s dolje',cue:'Sjedi nagnut naprijed, ruke na koljenima. 2 s gore, 2 s dolje. Na 14 kg tek kad 8 kg ide lagano, počni s 3 × 8.'},
  {n:'Fleksija vrata ležeći',sets:2,lo:12,hi:20,kg:'',cue:'Na leđima, glava preko ivice kreveta. Uvuci bradu pa podigni glavu, polako spusti.'}]});
-const VIS={n:'Držanje girji u mjestu',kg:'28 + 32'};
 const PLAN=[
 {id:'t1',name:'Prsa + veslanje',day:0,place:'kuća',min:35,bell:'28',extra:'na kraju vrat',warm:GRIJ,blocks:[
  {n:'Blok A',m:'set',rounds:4,rest:60,note:'A1 pa A2 bez pauze, zatim odmor.',ex:[
@@ -31,26 +30,26 @@ const PLAN=[
   {n:'Plank s punom napetošću',sets:2,u:'s',lo:15,hi:20,kg:'',cue:'Stisni šake, gluteus i trbuh što jače možeš, laktove vuci prema stopalima. Zato traje samo 20 s.'}]}]},
 {id:'t3',name:'Zgibovi, držanje, hvat',day:2,place:'park',min:30,bell:'',extra:'trbuh u visu + vrat',warm:[...PARK,'U parku: 2 × 8 podizanja lopatica u visu'],blocks:[
  {n:'Blok A',m:'set',rounds:4,rest:75,note:'A1 pa A2, zatim odmor.',ex:[
-  {n:'Zgibovi nathvat',fail:1,kg:'',cue:'Iz punog visa, brada preko šipke. Ako nema 4 čista: skoči gore i spuštaj se 5 s, 4 × 3–4.',alt:{n:'Veslanje jednom rukom',kg:'32',lo:8,hi:8,side:'po ruci',cue:'Zamjena za zgibove. Leđa ravna, lakat vuci ka kuku, zadrži 1 s.'}},
+  {n:'Zgibovi nathvat',fail:1,kg:'',cue:'Iz punog visa, brada preko šipke. Ako nema 4 čista: skoči gore i spuštaj se 5 s, 4 × 3–4.'},
   {n:'Sklekovi lagani',lo:15,hi:15,kg:'',cue:'Daleko od otkaza, čista forma. Dodatni volumen za prsa bez umora.'}]},
  {n:'Blok B',m:'set',rounds:3,rest:60,note:'B1 pa B2, zatim odmor.',ex:[
-  {n:'Australijski zgibovi',lo:8,hi:12,kg:'',cue:'Niska šipka, tijelo ravno, vuci prsa do šipke i zadrži 1 s. Lakše: viša šipka. Teže: noge na klupi.',alt:{n:'Veslanje u pretklonu s dvije girje',kg:'2 × 18',lo:8,hi:12,cue:'Zamjena za australijske zgibove.'}},
-  {n:'Podizanje koljena u visu',lo:8,hi:12,kg:'',top:12,up:'3 × 12: ispružene noge',cue:'Bez ljuljanja, karlicu podvij prema gore, polako spusti.',alt:{n:'Podizanje nogu ležeći',kg:'',lo:8,hi:12,cue:'Zamjena za koljena u visu.'}}]},
+  {n:'Australijski zgibovi',lo:8,hi:12,kg:'',cue:'Niska šipka, tijelo ravno, vuci prsa do šipke i zadrži 1 s. Lakše: viša šipka. Teže: noge na klupi.'},
+  {n:'Podizanje koljena u visu',lo:8,hi:12,kg:'',top:12,up:'3 × 12: ispružene noge',cue:'Bez ljuljanja, karlicu podvij prema gore, polako spusti.'}]},
  {n:'Hvat + vrat',m:'seq',rest:60,mins:7,note:'Pauza 45–60 s između visova.',ex:[
-  {n:'Mrtvi vis',sets:3,u:'s',lo:45,hi:60,tgt:'do 5 s prije otkaza, cilj 45–60 s',kg:'',cue:'Pun hvat, ramena aktivna.',alt:{...VIS,u:'s',lo:45,hi:60,cue:'Zamjena za mrtvi vis.'}},
-  {n:'Vis na peškiru',sets:2,u:'s',lo:20,hi:30,tgt:'maksimalno, cilj 20–30 s',kg:'',cue:'Peškir prebaci preko šipke i drži oba kraja. Najjača vježba za stisak.',alt:{n:'Držanje girje na peškiru',kg:'28',u:'s',lo:20,hi:30,tgt:'maksimalno, cilj 20–30 s',cue:'Peškir kroz ručku 28-ice, drži za krajeve.'}},
+  {n:'Mrtvi vis',sets:3,u:'s',lo:45,hi:60,tgt:'do 5 s prije otkaza, cilj 45–60 s',kg:'',cue:'Pun hvat, ramena aktivna.'},
+  {n:'Vis na peškiru',sets:2,u:'s',lo:20,hi:30,tgt:'maksimalno, cilj 20–30 s',kg:'',cue:'Peškir prebaci preko šipke i drži oba kraja. Najjača vježba za stisak.'},
   {n:'Vrat izometrija',sets:2,u:'s',lo:10,hi:10,tgt:'10 s u 4 smjera',seq:['Naprijed','Nazad','Lijevo','Desno'],kg:'',cue:'Dlanom pritisni glavu naprijed, nazad, lijevo i desno. Glava se ne miče, oko 70 % snage.'}]}]},
 {id:'t4',name:'Prsa 2 + leđa',day:4,place:'park',min:30,bell:'',extra:'donja leđa + hvat',warm:[...PARK,'U parku: 10 laganih sklekova','2 × 8 podizanja lopatica u visu'],blocks:[
  {n:'Blok A',m:'set',rounds:4,rest:75,note:'A1 pa A2, zatim odmor.',ex:[
-  {n:'Propadanja na niskom vratilu',fail:1,lo:6,hi:12,kg:'',cue:'Šipka u visini kukova, hvat malo širi od ramena, nagni se naprijed i spusti prsa do šipke. Ako ramenima ne odgovara, uzmi zamjenu za kuću.',alt:{n:'Floor press s dvije girje',kg:'2 × 18',lo:12,hi:15,cue:'Spuštanje 3 s.'}},
-  {n:'Zgibovi pothvat',fail:1,kg:'',cue:'Dlanovi prema sebi, širina ramena. Zamjena: spuštanje iz zgiba 5 s ili veslanje jednom rukom 32 kg.',alt:{n:'Veslanje jednom rukom',kg:'32',lo:8,hi:8,side:'po ruci',cue:'Leđa ravna, lakat vuci ka kuku, zadrži 1 s.'}}]},
+  {n:'Propadanja na niskom vratilu',fail:1,lo:6,hi:12,kg:'',cue:'Šipka u visini kukova, hvat malo širi od ramena, nagni se naprijed i spusti prsa do šipke. Ako ramenima ne odgovara, uzmi trening za stan.'},
+  {n:'Zgibovi pothvat',fail:1,kg:'',cue:'Dlanovi prema sebi, širina ramena. Zamjena: spuštanje iz zgiba 5 s ili veslanje jednom rukom 32 kg.'}]},
  {n:'Blok B',m:'set',rounds:3,rest:60,note:'B1 pa B2, zatim odmor.',ex:[
   {n:'Sklekovi s nogama na klupi',fail:1,lo:10,hi:15,kg:'',top:15,up:'3 × 15: noge više ili ruksak s girjom',cue:'Spuštanje 3 s, laktovi oko 45°, tijelo ravno.'},
-  {n:'Australijski zgibovi prema licu',lo:8,hi:12,kg:'',cue:'Širok hvat, laktovi visoko, vuci šipku prema čelu, zadrži 1 s. Zadnje rame i držanje.',alt:{n:'Veslanje s laktom u stranu',kg:'14',lo:8,hi:12,cue:'Zamjena za zgibove prema licu.'}}]},
+  {n:'Australijski zgibovi prema licu',lo:8,hi:12,kg:'',cue:'Širok hvat, laktovi visoko, vuci šipku prema čelu, zadrži 1 s. Zadnje rame i držanje.'}]},
  {n:'Blok C',m:'set',rounds:2,rest:60,note:'C1, C2 i C3 redom, zatim odmor.',ex:[
   {n:'Sklekovi u nizu',tgt:'do otkaza, ukupan broj',kg:'',cue:'Bez pauze: uski, odmah obični, odmah s rukama na klupi. Bilježi ukupan broj. Jedina vježba u sedmici koja ide do otkaza.'},
   {n:'Superman sa zadrškom',lo:12,hi:12,kg:'',cue:'Na stomaku, podigni prsa i noge, zadrži 2 s, polako spusti. Izdržljivost donjih leđa.'},
-  {n:'Mrtvi vis',u:'s',tgt:'do 5 s prije otkaza',kg:'',cue:'Druga doza za hvat u sedmici.',alt:{...VIS,u:'s',tgt:'do 5 s prije otkaza',cue:'Zamjena za mrtvi vis.'}}]}]},
+  {n:'Mrtvi vis',u:'s',tgt:'do 5 s prije otkaza',kg:'',cue:'Druga doza za hvat u sedmici.'}]}]},
 {id:'t5',name:'Girja kondicija',day:5,place:'kuća',min:35,bell:'18',extra:'clean, snatch, nošenje',warm:GRIJ,blocks:[
  {n:'Blok A',m:'set',rounds:2,rest:0,mins:5,note:'5 min, bez žurbe. Ovo je ujedno trening trbuha i ramena.',ex:[
   {n:'Tursko ustajanje',lo:1,hi:1,side:'po strani',kg:'14 pa 18',cue:'Prvo ponavljanje s 14 kg, drugo s 18 kg. Zastani u svakoj poziciji, pogled na girju. Kad 18 kg ide lagano: 28 kg za 1 po strani.'}]},
@@ -61,6 +60,34 @@ const PLAN=[
  {n:'Blok D',m:'set',rounds:2,rest:30,note:'Lijeva pa desna strana, 30 s odmora između.',ex:[
   {n:'Nošenje u jednoj ruci',u:'s',lo:30,hi:40,side:'po strani',seq2:1,kg:'32',cue:'Hodaj uspravno, ne naginji se ni prema girji ni od nje. Kosi trbušni, hvat i bočna stabilnost donjih leđa.'}]},
  NECK()]}];
+// Kiša ili hladno: cijeli trening u stanu umjesto parka, s girjama, peškirom i stolicom. Iste mišićne grupe kao u parku.
+const STAN={
+t3:{min:35,blocks:[
+ {n:'Blok A',m:'set',rounds:4,rest:75,note:'A1 pa A2, zatim odmor.',ex:[
+  {n:'Veslanje jednom rukom',lo:8,hi:8,side:'po ruci',kg:'32',cue:'Umjesto zgibova nathvat. Slobodna ruka na stolici, leđa ravna, lakat vuci ka kuku, zadrži 1 s, spuštanje 3 s.'},
+  {n:'Sklekovi lagani',lo:15,hi:15,kg:'',cue:'Daleko od otkaza, čista forma. Dodatni volumen za prsa bez umora.'}]},
+ {n:'Blok B',m:'set',rounds:3,rest:60,note:'B1 pa B2, zatim odmor.',ex:[
+  {n:'Veslanje u pretklonu s dvije girje',lo:8,hi:12,kg:'2 × 18',cue:'Umjesto australijskih zgibova. Kukovi nazad, leđa ravna, vuci obje girje ka kukovima i zadrži 1 s.'},
+  {n:'Povlačenje girje iza glave ležeći',lo:10,hi:12,kg:'14',top:15,up:'3 × 15: uzmi 18 kg',cue:'Na leđima, stopala na podu, girju čvrsto drži objema rukama za ručku sa strane. Polako je spusti iza glave na skoro ispruženim rukama, pa povuci leđima iznad prsa. Donja leđa ostaju na podu.'}]},
+ {n:'Blok C',m:'set',rounds:2,rest:60,note:'C1 pa C2, zatim odmor.',ex:[
+  {n:'Biceps pregib s girjom',lo:10,hi:12,kg:'18',top:15,up:'2 × 15: spuštanje 4 s',cue:'Objema rukama drži ručku sa strane, laktovi uz tijelo, bez ljuljanja. Spuštanje 3 s.'},
+  {n:'Podizanje nogu ležeći',lo:8,hi:12,kg:'',cue:'Umjesto koljena u visu. Donja leđa pritisni uz pod, noge spuštaj polako.'}]},
+ {n:'Hvat + vrat',m:'seq',rest:60,mins:7,note:'Pauza 45–60 s između držanja.',ex:[
+  {n:'Držanje girji u mjestu',sets:3,u:'s',lo:45,hi:60,kg:'28 + 32',cue:'Umjesto mrtvog visa. Uspravno, ramena dolje i nazad. Svaku seriju zamijeni girje u rukama.'},
+  {n:'Držanje girje na peškiru',sets:2,u:'s',lo:20,hi:30,tgt:'maksimalno, cilj 20–30 s',kg:'28',cue:'Umjesto visa na peškiru. Peškir provuci kroz ručku i drži za krajeve, girja nisko iznad poda.'},
+  {n:'Vrat izometrija',sets:2,u:'s',lo:10,hi:10,tgt:'10 s u 4 smjera',seq:['Naprijed','Nazad','Lijevo','Desno'],kg:'',cue:'Dlanom pritisni glavu naprijed, nazad, lijevo i desno. Glava se ne miče, oko 70 % snage.'}]}]},
+t4:{min:35,blocks:[
+ {n:'Blok A',m:'set',rounds:4,rest:75,note:'A1 pa A2, zatim odmor.',ex:[
+  {n:'Floor press s dvije girje',lo:12,hi:15,kg:'2 × 18',cue:'Umjesto propadanja. Spuštanje 3 s, nadlaktice kratko stanu na pod.'},
+  {n:'Veslanje jednom rukom',lo:8,hi:8,side:'po ruci',kg:'32',cue:'Umjesto zgibova pothvat. Leđa ravna, lakat vuci ka kuku, zadrži 1 s.'}]},
+ {n:'Blok B',m:'set',rounds:3,rest:60,note:'B1 pa B2, zatim odmor.',ex:[
+  {n:'Sklekovi na ručkama girji, noge na stolici',fail:1,lo:10,hi:15,kg:'',cue:'Ručke dvije 18-ice na podlozi koja ne kliže. Spuštanje 3 s, prsa ispod nivoa šaka.'},
+  {n:'Veslanje s laktom u stranu',lo:8,hi:12,side:'po ruci',kg:'14',cue:'Umjesto zgibova prema licu. Lakat visoko i u stranu, zadrži 1 s. Zadnje rame i držanje.'}]},
+ {n:'Blok C',m:'set',rounds:2,rest:60,note:'C1 do C4 redom, zatim odmor.',ex:[
+  {n:'Triceps s girjom ležeći',lo:10,hi:12,kg:'8',top:15,up:'2 × 15: uzmi 14 kg',cue:'Na leđima, girju čvrsto drži objema rukama iznad grudi. Savij samo laktove i polako je spusti prema čelu, pa ispruži. Ne idi do otkaza.'},
+  {n:'Sklekovi u nizu',tgt:'do otkaza, ukupan broj',kg:'',cue:'Bez pauze: uski, odmah obični, odmah s rukama na stolici uza zid. Bilježi ukupan broj.'},
+  {n:'Superman sa zadrškom',lo:12,hi:12,kg:'',cue:'Na stomaku, podigni prsa i noge, zadrži 2 s, polako spusti. Izdržljivost donjih leđa.'},
+  {n:'Držanje girji u mjestu',u:'s',tgt:'do 5 s prije otkaza',kg:'28 + 32',cue:'Umjesto mrtvog visa. Uspravno, ramena dolje i nazad.'}]}]}};
 const TESTS=[['sklek','Sklekovi, maks. u seriji','35'],['press','Strict press 18 kg, po ruci','8'],['swing','Swing 32 kg','15'],['goblet','Goblet čučanj 32 kg','15'],['bug','Bugarski čučanj 18 kg, po nozi','6'],['clean','Clean 18 kg','15'],['snatch','Snatch 18 kg','10–12'],['zgib','Zgibovi nathvat, maks.',''],['vis','Mrtvi vis, sekunde',''],['floor','Floor press 28 kg, po ruci','']];
 const NAVIKE=[['drz','Držanje, 2 min'],['kor','8–10 hiljada koraka'],['pro','Protein 170–190 g'],['kre','Kreatin 3–5 g'],['san','San 7–8 sati']];
 const VODIC=[
@@ -93,6 +120,9 @@ const ZAM={
 'Veslanje s laktom u stranu':{bw:{n:'Y-T-W na stomaku',lo:18,hi:18,tgt:'6 + 6 + 6',kg:'',cue:'Lezi na stomak, palčevi gore. Podigni ruke u Y, pa T, pa W, svaki put zadrži 1 s.'}},
 'Sklekovi na ručkama girji, noge na stolici':{handles:1,bw:{n:'Sklekovi, noge na stolici',fail:1,lo:10,hi:15,kg:'',cue:'Dlanovi na podu, spuštanje 3 s, tijelo ravno.'}},
 'Stisak-potisak s poda':{max:28,bw:{n:'Uski sklekovi',fail:1,lo:8,hi:12,kg:'',cue:'Dlanovi ispod prsa, laktovi uz tijelo, spuštanje 3 s.'}},
+'Povlačenje girje iza glave ležeći':{bw:{n:'Superman s povlačenjem laktova',lo:12,hi:15,kg:'',cue:'Na stomaku, ruke ispružene naprijed. Podigni prsa i povuci laktove ka rebrima, zadrži 1 s.'}},
+'Biceps pregib s girjom':{bw:{n:'Biceps pregib s peškirom',lo:10,hi:12,side:'po ruci',kg:'',cue:'Sjedi, peškir prebaci ispod stopala i vuci ga rukom, a nogom pruži otpor. Spuštanje 3 s.'}},
+'Triceps s girjom ležeći':{bw:{n:'Uski sklekovi',fail:1,lo:8,hi:12,kg:'',cue:'Dlanovi ispod prsa, laktovi uz tijelo, spuštanje 3 s.'}},
 'Strict press jednom rukom':{bw:{n:'Pike sklekovi',lo:6,hi:10,kg:'',cue:'Kukovi visoko, tijelo u obliku slova V, tjemenom prema podu između šaka.'}},
 'Ekstenzija vrata s harnessom':{fix:1,bw:{n:'Vrat izometrija',u:'s',lo:10,hi:10,tgt:'10 s u 4 smjera',seq:['Naprijed','Nazad','Lijevo','Desno'],kg:'',cue:'Dlanom pritisni glavu naprijed, nazad, lijevo i desno. Glava se ne miče, oko 70 % snage.'}},
 'Swing dvoručni':{heavy:1,bw:{n:'Most za gluteus',lo:15,hi:15,kg:'',cue:'Na leđima, stopala na podu. Podigni kukove i gore jako stisni gluteus 1 s.'}},

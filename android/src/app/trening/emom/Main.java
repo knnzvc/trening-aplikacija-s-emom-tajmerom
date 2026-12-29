@@ -96,7 +96,9 @@ public class Main extends Activity {
                 if (!s.contains("last")) e.putLong("last", System.currentTimeMillis());
                 Set<String> done = Podsjetnik.set(Main.this, "done"), keep = new HashSet<>();
                 String old = java.time.LocalDate.now().minusDays(10).toString();
-                for (String k : done) if (k.substring(k.indexOf(':') + 1).compareTo(old) >= 0) keep.add(k);
+                // označena kupovina prigušuje podsjetnike samo dok je stranica ne preuzme (uzmi)
+                Set<String> ceka = Podsjetnik.set(Main.this, "pending");
+                for (String k : done) if (k.startsWith("z") ? ceka.contains(k) : k.substring(k.indexOf(':') + 1).compareTo(old) >= 0) keep.add(k);
                 e.putStringSet("done", keep).commit();
             }
             Podsjetnik.obradi(Main.this);
@@ -113,6 +115,14 @@ public class Main extends Activity {
         @JavascriptInterface public boolean dozvola() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
         @JavascriptInterface public void postavke() {
             startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
+        /** Otvara Claude s gotovim pitanjem; pitanje je i u međuspremniku. */
+        @JavascriptInterface public void pitaj(final String q) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Pitanje", q));
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new?q=" + Uri.encode(q)))); }
+                catch (ActivityNotFoundException e) { drive("greska", "Na telefonu nema preglednika."); }
+            }});
         }
         @JavascriptInterface public String driveInfo() { String u = sp().getString("uri", ""); return u.isEmpty() ? "" : Uri.parse(u).getAuthority(); }
         @JavascriptInterface public void driveNovi() { biraj(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "trening-napredak.json"), 11); }
