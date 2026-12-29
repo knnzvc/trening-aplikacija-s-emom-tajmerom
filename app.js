@@ -192,7 +192,7 @@ const dogadjaji=()=>{const r=rem(),P=plan(),D=all('day'),o=[],t0=key(),m=+new Da
  for(let i=0;i<60;i++){const d=plusD(t0,i),y=D[d]||{},w=P.find(w=>w.day===wd(fromKey(d)));
   if(r.kre.on&&!y.kre)for(const t of r.kre.t)o.push({at:d+'T'+t,k:'kre',d,t:'Popij kreatin',x:'Jedna kesica, 3–5 g. Kad popiješ, označi kvačicom.',b:'Popio sam'});
   if(r.tr.on&&w&&!(d<nx&&L.some(l=>l.wid===w.id)))for(const t of r.tr.t)o.push({at:d+'T'+t,k:'tr',d,t:`Danas: ${w.id.toUpperCase()} ${w.name}`,x:`${w.place} · oko ${w.min} min · ${w.blocks.map(b=>b.ex[0].n).slice(0,3).join(', ')}`});
-  if(r.inj.on&&r.inj.start&&razD(r.inj.start,d)>=0&&razD(r.inj.start,d)%r.inj.every===0&&!y.inj)for(const t of r.inj.t)o.push({at:d+'T'+t,k:'inj',d,t:r.inj.name,x:'Danas je termin. Kad primiš, označi kvačicom. Sljedeći: '+dt(fromKey(plusD(d,r.inj.every))),b:'Primljeno'});
+  if(r.inj.on&&r.inj.start&&razD(r.inj.start,d)>=0&&razD(r.inj.start,d)%r.inj.every===0&&!y.inj)for(const t of r.inj.t)o.push({at:d+'T'+t,k:'inj',d,t:r.inj.name,x:'Danas je termin. Kad primiš, dodirni „Primljeno“. Sljedeći: '+dt(fromKey(plusD(d,r.inj.every))),b:'Primljeno'});
   if(r.sej.on&&y.sejAt&&!y.sej)o.push({at:y.sejAt,k:'sej',d,t:'Popij proteinski šejk',x:'Trening je gotov. Šejk se računa u dnevnih 170–190 g proteina.',b:'Popio sam'})}
  return o};
 let rt=0,dtm=0;let testAt=0;const zakazi=()=>{if(A5&&Date.now()>testAt+5000)A5.raspored(JSON.stringify(dogadjaji()))};
@@ -219,9 +219,10 @@ self.drive=(w,x)=>{
 const gotovoD=()=>{dprvi=0;const d=new Date();setD('Zadnja sinhronizacija: '+dt(d)+' u '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))};
 
 const chk=(k,d,n,v)=>`<label class="chk"><input type="checkbox" id="h-${k}" data-hab="${k}" data-d="${d}" ${v?'checked':''}><span>${n}</span></label>`;
-const danasB=()=>{const t=key(),D=all('day'),y=D[t]||{},i=inj();let h=chk('kre',t,'Kreatin, 3–5 g',y.kre);
+// periodični podsjetnik: ne prikazuje se na početnoj, kvačica i termin su u Plan → Podsjetnici
+const injP=()=>{const i=inj(),t=key();if(!i)return'';const ok=i.last&&all('day')[i.last]?.inj;return(i.last?chk('inj',i.last,'Primljeno '+(i.last===t?'danas':dt(fromKey(i.last))),ok):'')+`<small>Sljedeći termin: ${dt(fromKey(i.next))} (${DANI[wd(fromKey(i.next))].toLowerCase()})</small>`};
+const danasB=()=>{const t=key(),D=all('day'),y=D[t]||{};let h=chk('kre',t,'Kreatin, 3–5 g',y.kre);
  if(y.sejAt||y.sej||logs().some(l=>key(l.at)===t))h+=chk('sej',t,'Proteinski šejk poslije treninga',y.sej);
- if(i){const ok=i.last&&D[i.last]?.inj;if(i.last&&(i.last===t||!ok))h+=chk('inj',i.last,esc(i.r.name)+(i.last===t?', danas':', nije označeno za '+dt(fromKey(i.last))),ok);h+=`<small>${esc(i.r.name)}, sljedeći termin: ${dt(fromKey(i.next))} (${DANI[wd(fromKey(i.next))].toLowerCase()})</small>`}
  return`<section style="margin-bottom:14px">${h}</section>`};
 const vr=(k,r)=>`<div class="row">${r.t.map((t,i)=>`<span class="vr"><input type="time" id="rt-${k}-${i}" data-rt="${k}-${i}" value="${esc(t)}" aria-label="Vrijeme ${i+1}">${r.t.length>1?`<button data-a="rx1" data-v="${k}-${i}" aria-label="Ukloni ${esc(t)}">×</button>`:''}</span>`).join('')}<button class="lnk" data-a="ra" data-v="${k}">Dodaj vrijeme</button></div>`;
 const remV=()=>{const r=rem(),sw=(k,n)=>`<label class="chk"><input type="checkbox" id="ro-${k}" data-ro="${k}" ${r[k].on?'checked':''}><h3>${n}</h3></label>`;
@@ -229,7 +230,7 @@ const remV=()=>{const r=rem(),sw=(k,n)=>`<label class="chk"><input type="checkbo
  <div class="ed">${sw('tr','Trening po planu')}<small>Na dan treninga, dok ga ne sačuvaš.</small>${r.tr.on?vr('tr',r.tr):''}</div>
  <div class="ed">${sw('kre','Kreatin, svaki dan')}${r.kre.on?vr('kre',r.kre):''}</div>
  <div class="ed">${sw('sej','Proteinski šejk poslije treninga')}${r.sej.on?`<label>Koliko minuta poslije treninga<input id="r-min" data-rf="sej-min" inputmode="numeric" value="${esc(r.sej.min)}"></label>`:''}</div>
- <div class="ed">${sw('inj','Lijek na svakih nekoliko dana')}${r.inj.on?`<label>Naziv u obavještenju<input id="r-name" data-rf="inj-name" value="${esc(r.inj.name)}"></label><div class="row"><label class="g">Svakih (dana)<input id="r-every" data-rf="inj-every" inputmode="numeric" value="${esc(r.inj.every)}"></label><label class="g">Počevši od<input type="date" id="r-start" data-rf="inj-start" value="${esc(r.inj.start)}"></label></div>${vr('inj',r.inj)}<small>Drugi podsjetnik istog dana stiže samo ako termin nije označen.</small>`:''}</div>
+ <div class="ed">${sw('inj','Lijek na svakih nekoliko dana')}${r.inj.on?`<label>Naziv u obavještenju<input id="r-name" data-rf="inj-name" value="${esc(r.inj.name)}"></label><div class="row"><label class="g">Svakih (dana)<input id="r-every" data-rf="inj-every" inputmode="numeric" value="${esc(r.inj.every)}"></label><label class="g">Počevši od<input type="date" id="r-start" data-rf="inj-start" value="${esc(r.inj.start)}"></label></div>${vr('inj',r.inj)}<small>Drugi podsjetnik istog dana stiže samo ako termin nije označen. Na početnoj stranici se ne prikazuje.</small>${injP()}`:''}</div>
  ${A5?'<button data-a="ntest">Pošalji probno obavještenje za 1 minut</button>':''}</section>
  ${A5?`<section class="w sec"><h2>Google Drive</h2>${A5.driveInfo()?`<p id="dst">${esc(dst)}</p><div class="row"><button class="g" data-a="dnow">Sinhronizuj sada</button><button class="lnk" data-a="doff">Isključi</button></div><small>Fajl na Driveu ostaje i kad isključiš sinhronizaciju.</small>`:`<p>Napredak se sam čuva u jednom fajlu na tvom Driveu, poslije svake izmjene. U biraču izaberi Google Drive.</p><div class="row"><button class="pri g" data-a="dnew">Napravi fajl na Driveu</button><button class="g" data-a="dold">Imam fajl, poveži ga</button></div>`}</section>`:''}`};
 
