@@ -28,5 +28,6 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 
 ## Fakture i kilometraža (8.0)
 
+- `fakture.js` čita firmu, broj, datum, rok i iznos sa slike, na telefonu i bez interneta. Tesseract (Apache 2.0) i jezici `bos` i `srp` preuzimaju se s npm-a pri pravljenju APK-a.
 - Fakture: slika ili PDF (i podijeljen iz PDF čitača ili Vibera); strane PDF-a postaju slike (`Main.faktura`). Imena onih koji plaćaju daje `PLATIOCI` pri pravljenju APK-a. Pravilo „svaka 3 dana“ je u `cekaFaktura()` (`app.js`) i `Podsjetnik.fakture()`.
 - Kilometraža: `Voznja.java` (servis), `Kilometri.java` (račun, bez Androida) i `Auto.java` (Bluetooth veza s autom). Pamti se samo zbir po danima i zadnja tačka. Dan u kojem lokacija duže nije radila računa se iz putanje.

@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}" "${SIFRA:?}"
 B=build; rm -rf "$B"; mkdir -p "$B"/{cls,assets/fonts,npm}
-cp ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js ../karta.js ../predmjer.js ../recepti.js ../info.js "$B/assets/"; cp -r ../marke ../karta "$B/assets/"; rm "$B/assets/karta/README.md"
+cp ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js ../fakture.js ../karta.js ../predmjer.js ../recepti.js ../info.js "$B/assets/"; cp -r ../marke ../karta "$B/assets/"; rm "$B/assets/karta/README.md"
 [[ $SIFRA =~ ^[0-9]+$ ]]; echo "self.SIFRA='$SIFRA';" > "$B/assets/sifra.js"
 if [ -n "${PODACI:-}" ]; then cp "$PODACI" "$B/assets/podaci.js"; else echo "self.PODACI=null;" > "$B/assets/podaci.js"; fi
 printf '%s' "${OSTALI:-}" | python3 -c 'import json,sys; l=[x.strip() for x in sys.stdin.read().split("|") if x.strip()]; print("self.OSTALI=" + json.dumps(l or None) + ";")' >> "$B/assets/sifra.js"
@@ -32,6 +32,11 @@ font(){ # paket, naziv, debljine, verzija, pisma
 font arimo Arimo "400 700" 6.0.1
 font great-vibes "Great Vibes" 400 5.2.5
 font montserrat Montserrat "600 800" 6.0.1 "latin-ext latin cyrillic"
+paket(){ mkdir -p "$B/npm/$1"; (cd "$B/npm/$1" && npm pack --silent "$2" >/dev/null && tar xzf ./*.tgz); }
+mkdir "$B/assets/ocr" # čitanje faktura (fakture.js)
+paket tess tesseract.js@5.1.1; paket core tesseract.js-core@5.1.1; paket bos @tesseract.js-data/bos@1.0.0; paket srp @tesseract.js-data/srp@1.0.0
+cp "$B"/npm/tess/package/dist/{tesseract,worker}.min.js "$B"/npm/core/package/tesseract-core{,-simd}-lstm.wasm.js "$B/assets/ocr/"
+for j in bos srp; do gunzip -c "$B/npm/$j/package/4.0.0_best_int/$j.traineddata.gz" > "$B/assets/ocr/$j.traineddata"; done
 mkdir "$B/gen"; aapt package -f -M AndroidManifest.xml -S res -I "$ANDROID_JAR" -J "$B/gen"
 javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$B/cls" $(find "$B/gen" -name R.java) src/app/gradiliste/{sati,veza}/*.java
 dalvik-exchange --dex --min-sdk-version=26 --output="$B/classes.dex" "$B/cls"

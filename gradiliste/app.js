@@ -109,7 +109,7 @@ function urediSipca(p) {
   return x;
 }
 const brojevi = o => o && typeof o === 'object' && Object.values(o).every(x => x === null || Number.isFinite(x));
-const faktOk = f => jeObjekat(f) && /^\w+$/.test(f.id) && typeof f.firma === 'string' && ISO.test(f.dan) && (f.iznos == null || Number.isFinite(f.iznos)) && Array.isArray(f.slike) && f.slike.every(s => /^\w+$/.test(s)) && ['placeno', 'podsjeceno', 'javljeno'].every(p => !f[p] || ISO.test(f[p])) && (f.poslano == null || (jeObjekat(f.poslano) && Object.values(f.poslano).every(x => ISO.test(x))));
+const faktOk = f => jeObjekat(f) && /^\w+$/.test(f.id) && typeof f.firma === 'string' && ISO.test(f.dan) && (f.iznos == null || Number.isFinite(f.iznos)) && Array.isArray(f.slike) && f.slike.every(s => /^\w+$/.test(s)) && ['placeno', 'podsjeceno', 'javljeno'].every(p => !f[p] || ISO.test(f[p])) && (f.uplate == null || (Array.isArray(f.uplate) && f.uplate.every(u => jeObjekat(u) && ISO.test(u.dan) && u.iznos > 0 && Number.isFinite(u.iznos)))) && ['datum', 'rok'].every(p => !f[p] || ISO.test(f[p])) && (f.poslano == null || (jeObjekat(f.poslano) && Object.values(f.poslano).every(x => ISO.test(x))));
 const valid = d => d && (d.pranje == null || (Array.isArray(d.pranje) && d.pranje.every(p => p && /^\d{4}-\d\d$/.test(p.od) && p.iznos >= 0 && Number.isFinite(p.iznos)))) && (d.gradilista == null || Array.isArray(d.gradilista)) && (d.gradilista || []).every(g => g && /^\d{4}-\d\d$/.test(g.od) && typeof g.naziv === 'string' && g.l100 > 0 && (g.duz == null || (Number.isFinite(g.duz) && g.duz >= 0)) && brojevi(g.km) && brojevi(g.ruc) && (g.x == null || (Number.isFinite(g.x) && Number.isFinite(g.y)))) && Object.values(d.naKarti || {}).every(m => m && Number.isFinite(m.x) && Number.isFinite(m.y) && typeof m.opis === 'string') && (d.traze == null || Array.isArray(d.traze)) && (d.traze || []).every(t => t && typeof t.id === 'string' && /^\w+$/.test(t.id) && typeof t.ime === 'string' && ['tel', 'mjesto', 'odakle', 'preporuka'].every(p => t[p] == null || typeof t[p] === 'string')) && [d.mjesta, d.gradovi].every(l => l == null || (Array.isArray(l) && l.every(x => typeof x === 'string'))) && (d.zadaci || []).every(z => z && /^\w+$/.test(z.id) && typeof z.tekst === 'string' && ISO.test(z.dan) && (!z.uradjeno || ISO.test(z.uradjeno)) && (z.kad == null || Number.isFinite(z.kad))) && [...(d.vozila || []), ...(d.kvarovi || [])].every(x => x && /^\w+$/.test(x.id)) && (d.kvarovi || []).every(q => ISO.test(q.dan) && typeof q.opis === 'string' && (!q.popravljeno || ISO.test(q.popravljeno)))
   && (d.vozila || []).every(v => typeof v.naziv === 'string' && (!v.istek || ISO.test(v.istek))) && Array.isArray(d.radnici) && d.mjeseci && typeof d.mjeseci === 'object' && d.radnici.every(r => r && typeof r.id === 'string' && typeof r.ime === 'string')
   && Object.entries(d.mjeseci).every(([k, m]) => /^\d{4}-\d\d$/.test(k) && m && m.spisak && m.dani
@@ -300,7 +300,8 @@ function vPocetna() {
     ${p('dan', 'sihterica', 'sir2', CEKIC, 'Šihterica', !sp.length ? 'Radnici, sati i dnevnik' : !tu.length ? 'Označi ko je danas na poslu' : `Danas na poslu: <b class="nap">${tu.length}</b> od ${sp.length}${nudiSate() && bez ? `<br>Još bez sati: ${radnika(bez)}` : ''}`)}</div>${redKm()}`;
 }
 /* ---- Fakture saradnika: slika ili PDF (svaka strana postane slika) ide onima koji plaćaju, svaka 3 dana ih podsjeti dok se ne označi da je plaćena, pa se to javi firmi.
-   fakture: [{id, firma: ime, broj, iznos ili null, dan: kad je upisana, slike:[...], poslano:{redni broj platioca: datum}, podsjeceno:'', placeno:'', javljeno:''}]
+   fakture: [{id, firma: ime, broj, iznos ili null, dan: kad je upisana, slike:[...], poslano:{redni broj platioca: datum}, podsjeceno:'', placeno:'', javljeno:'',
+             datum i rok: s fakture, uplate:[{dan, iznos}]: djelimične uplate, provjeri: true dok korisnik ne potvrdi ono što je pročitano sa slike}]
    firme: [{ime, kontakt, tel}]. platioci: [{ime, tel}]; početna imena su iz build.sh (PLATIOCI). ---- */
 const firma = f => (S.firme || []).find(x => x.ime === f.firma) || { ime: f.firma, kontakt: '', tel: '' };
 const platioci = () => S.platioci || (self.PLATIOCI || []).map(ime => ({ ime, tel: registrator().ime === ime ? registrator().tel : '' }));
@@ -309,18 +310,28 @@ const faktura = id => (S.fakture || []).find(f => f.id === id);
 const zadnjeSlanje = f => [f.dan, f.podsjeceno || '', ...Object.values(f.poslano || {})].sort().pop();
 const poslata = f => Object.keys(f.poslano || {}).length > 0;
 const nazivFakture = f => `${f.firma}${f.broj ? `, br. ${f.broj}` : ''}`;
+const uplaceno = f => r2(zbirT(f.uplate || []));
+const ostaloDuga = f => f.placeno || f.iznos == null ? 0 : r2(Math.max(0, f.iznos - uplaceno(f)));
+const iznosPoruke = f => f.iznos && !f.provjeri ? `, ${money(ostaloDuga(f) || f.iznos)} ${S.valuta}` : ''; // nepotvrđen iznos ne ide u poruku
+/* Dug po firmama: [{ime, dug, n: neplaćenih, bez: neplaćenih bez iznosa}], najveći prvi */
+function dugovi() { const m = new Map(); for (const f of S.fakture || []) { const x = m.get(f.firma) || { ime: f.firma, dug: 0, n: 0, bez: 0 }; x.dug = r2(x.dug + ostaloDuga(f)); if (!f.placeno) { x.n++; if (f.iznos == null) x.bez++; } m.set(f.firma, x); } return [...m.values()].sort((a, b) => b.dug - a.dug || a.ime.localeCompare(b.ime)); }
+/* Kartica firme: fakture i uplate po datumu, s dugom poslije svake stavke */
+function stavkeFirme(ime) {
+  const l = (S.fakture || []).filter(f => f.firma === ime && f.iznos != null).flatMap(f => { const o = r2(f.iznos - uplaceno(f)); return [{ dan: f.datum || f.dan, red: 0, opis: `Faktura${f.broj ? ` ${f.broj}` : ''}`, fak: f.iznos, upl: 0 }, ...(f.uplate || []).map(u => ({ dan: u.dan, red: 1, opis: `Uplata${f.broj ? ` za ${f.broj}` : ''}`, fak: 0, upl: u.iznos })), ...(f.placeno && o > 0 ? [{ dan: f.placeno, red: 1, opis: `Uplata${f.broj ? ` za ${f.broj}` : ''}`, fak: 0, upl: o }] : [])]; }).sort((a, b) => a.dan < b.dan ? -1 : a.dan > b.dan ? 1 : a.red - b.red);
+  let s = 0; for (const x of l) x.dug = s = r2(s + x.fak - x.upl); return l;
+}
 /* Isto pravilo ima fakture() u Podsjetnik.java */
 function cekaFaktura(f) { if (f.placeno) return null; const od = zadnjeSlanje(f), d = -doDana(od), n = poslata(f) ? 3 : 1; return d >= n ? { k: `fak:${f.id}:${od}:${Math.floor(d / n)}`, dana: -doDana(f.dan) } : null; }
-const porukaPlatiti = f => `Zdravo! Šaljem fakturu za plaćanje: ${nazivFakture(f)}${f.iznos ? `, ${money(f.iznos)} ${S.valuta}` : ''}. Javi mi kad bude plaćena. Hvala!`;
-const porukaPodsjeti = f => { const d = Object.values(f.poslano || {}).sort()[0]; return `Zdravo! Da li je plaćena faktura ${nazivFakture(f)}${f.iznos ? `, ${money(f.iznos)} ${S.valuta}` : ''}${d ? `, poslana ${dmy(d)}` : ''}? Javi mi kad bude, da obavijestim firmu. Hvala!`; };
+const porukaPlatiti = f => `Zdravo! Šaljem fakturu za plaćanje: ${nazivFakture(f)}${iznosPoruke(f)}${f.rok && !f.provjeri ? `, rok ${dmy(f.rok)}` : '.'} Javi mi kad bude plaćena. Hvala!`;
+const porukaPodsjeti = f => { const d = Object.values(f.poslano || {}).sort()[0]; return `Zdravo! Da li je plaćena faktura ${nazivFakture(f)}${iznosPoruke(f)}${d ? `, poslana ${dmy(d)}` : ''}? Javi mi kad bude, da obavijestim firmu. Hvala!`; };
 const porukaFirmi = f => `Poštovani, obavještavam Vas da je faktura${f.broj ? ` br. ${f.broj}` : ` primljena ${dmy(f.dan)}`} plaćena ${dmy(f.placeno)} Hvala na saradnji!`;
 /* Troškovi imaju dva dijela: u kešu i žiralno (fakture) */
 const vrstaTroska = () => `<div class="dvije">${[['troskovi', 'U kešu'], ['fakture', 'Žiralno']].map(([v, t]) => `<button data-a="tab" data-v="${v}" data-f="vt${v}" class="${tab === v ? 'on' : ''}" aria-pressed="${tab === v}">${t}</button>`).join('')}</div>`;
 function vFakture() {
-  const o = otvoreneFakture().sort((a, b) => a.dan < b.dan ? -1 : 1), p = (S.fakture || []).filter(f => f.placeno && f.placeno.slice(0, 7) === mk()).sort((a, b) => a.placeno < b.placeno ? 1 : -1), pl = platioci(), V = esc(S.valuta);
-  const red = f => `<div class="li"><button class="who num" data-a="faktura" data-id="${f.id}" data-f="fk${f.id}"><span class="g"><b>${esc(f.firma)}</b><small>${[f.broj ? `br. ${esc(f.broj)}` : '', `upisana ${dmy(f.dan)}`, f.placeno ? `plaćena ${dmy(f.placeno)}${f.javljeno ? ', javljeno firmi' : ''}` : poslata(f) ? `poslana: ${pl.filter((_, i) => (f.poslano || {})[i]).map(x => esc(x.ime)).join(', ')}` : '<span class="bad">još nije poslana</span>'].filter(Boolean).join('<br>')}</small></span>${f.iznos ? `<b>${iznos(f.iznos)} ${V}</b>` : ''}</button>
+  const o = otvoreneFakture().sort((a, b) => a.dan < b.dan ? -1 : 1), p = (S.fakture || []).filter(f => f.placeno && f.placeno.slice(0, 7) === mk()).sort((a, b) => a.placeno < b.placeno ? 1 : -1), pl = platioci(), V = esc(S.valuta), dug = dugovi().filter(x => x.n);
+  const red = f => `<div class="li"><button class="who num" data-a="faktura" data-id="${f.id}" data-f="fk${f.id}"><span class="g"><b>${esc(f.firma)}</b><small>${[f.broj ? `br. ${esc(f.broj)}` : '', f.datum && !f.provjeri ? `od ${dmy(f.datum)}` : `upisana ${dmy(f.dan)}`, !f.placeno && f.rok && !f.provjeri ? `<span${f.rok < danasIso() ? ' class="bad"' : ''}>rok ${dmy(f.rok)}</span>` : '', !f.placeno && uplaceno(f) ? `uplaćeno ${iznos(uplaceno(f))} ${V}` : '', f.provjeri ? '<span class="bad">provjeri pročitano</span>' : '', f.placeno ? `plaćena ${dmy(f.placeno)}${f.javljeno ? ', javljeno firmi' : ''}` : poslata(f) ? `poslana: ${pl.filter((_, i) => (f.poslano || {})[i]).map(x => esc(x.ime)).join(', ')}` : '<span class="bad">još nije poslana</span>'].filter(Boolean).join('<br>')}</small></span>${f.iznos ? `<b>${iznos(f.placeno ? f.iznos : ostaloDuga(f))} ${V}</b>` : ''}</button>
     <div class="row kv">${f.placeno ? (f.javljeno ? '' : `<button data-a="fakfirmi" data-id="${f.id}">Javi firmi</button>`) : `<button class="vb" data-a="faktura" data-id="${f.id}">${VB}${poslata(f) ? 'Podsjeti ili pošalji' : 'Pošalji na plaćanje'}</button><button data-a="fakplacena" data-id="${f.id}" aria-label="Plaćena je: ${esc(nazivFakture(f))}">Plaćena je</button>`}</div></div>`;
-  return `${vrstaTroska()}<div class="sec"><button class="pri" data-a="novafaktura">Dodaj fakturu</button><button data-a="platioci">Kome šaljem na plaćanje</button>${o.length || p.length ? dugmeIznosi() : ''}<p class="m">Uslikaj fakturu, izaberi sliku ili PDF. ${N && N.pdfPages ? 'Kad ti faktura stigne na Viber ili mail, ili je otvoriš u PDF čitaču, dodirni „Podijeli“ i izaberi Градилиште. ' : ''}Tada se sama upiše. Podsjetnik stiže svaki dan dok je ne pošalješ, a poslije toga svaka 3 dana dok ne označiš da je plaćena.</p></div>
+  return `${vrstaTroska()}<div class="sec">${(S.fakture || []).length ? `<dl class="uk num"><dt><b>Ukupan dug</b></dt><dd><b>${iznos(r2(dug.reduce((z, x) => z + x.dug, 0)))} ${V}</b></dd></dl>${dug.some(x => x.bez) ? `<p class="bad">Bez upisanog iznosa: ${dug.reduce((z, x) => z + x.bez, 0)}</p>` : ''}` : ''}<button class="pri" data-a="novafaktura">Dodaj fakturu</button>${(S.fakture || []).length ? '<button data-a="dugovi">Dug po firmama</button>' : ''}${o.length || p.length ? dugmeIznosi() : ''}<button data-a="platioci">Kome šaljem na plaćanje</button><p class="m">Uslikaj fakturu, izaberi sliku ili PDF. ${N && N.pdfPages ? 'Kad ti faktura stigne na Viber ili mail, ili je otvoriš u PDF čitaču, dodirni „Podijeli“ i izaberi Градилиште. ' : ''}Tada se sama upiše, a iznos, broj i rok se pročitaju s nje. Podsjetnik stiže svaki dan dok je ne pošalješ, a poslije toga svaka 3 dana dok ne označiš da je plaćena.</p></div>
     ${o.length ? `<h2>Neplaćene (${o.length})</h2><div class="gr">${o.map(red).join('')}</div>` : '<p class="m">Nema neplaćenih faktura.</p>'}${p.length ? `<h2>Plaćene u ${MJ_U[cur.m]} (${p.length})</h2><div class="gr">${p.map(red).join('')}</div>` : ''}`;
 }
 const MJ_U = ['januaru', 'februaru', 'martu', 'aprilu', 'maju', 'junu', 'julu', 'avgustu', 'septembru', 'oktobru', 'novembru', 'decembru'];
@@ -328,33 +339,63 @@ const dugmadSlike = () => `<div class="row"><button type="button" data-a="faksli
 /* x: {id ako se mijenja, firma, broj, iznos, kontakt, tel, slike}; upisano se čuva prije kamere (S.fakNacrt), jer Android tada zna ugasiti aplikaciju */
 function formaFaktura(x) {
   const nova = !x.id, V = esc(S.valuta), slike = [...(x.slike || [])];
-  otvori(`<form class="fkt" novalidate><h2>${nova ? 'Nova faktura' : 'Izmijeni fakturu'}</h2><div class="fks">${slike.map((s, i) => `<div><img class="rac" src="racun/${s}.jpg" alt="Strana ${i + 1}"><button type="button" data-a="faknemoj" data-v="${i}">Ukloni stranu ${i + 1}</button></div>`).join('')}</div>${slike.length ? '<p class="m">Dodaj još jednu stranu:</p>' : ''}${dugmadSlike()}
+  otvori(`<form class="fkt" novalidate><h2>${nova ? 'Nova faktura' : 'Izmijeni fakturu'}</h2><div class="fks">${slike.map((s, i) => `<div><img class="rac" src="racun/${s}.jpg" alt="Strana ${i + 1}"><button type="button" data-a="faknemoj" data-v="${i}">Ukloni stranu ${i + 1}</button></div>`).join('')}</div>${slike.length ? `<p class="cit" role="status">${x.provjeri ? 'Popunjeno je sa slike fakture. Provjeri, posebno iznos.' : ''}</p><p class="m">Dodaj još jednu stranu:</p>` : ''}${dugmadSlike()}
     <label>Firma<input name="firma" placeholder="${esc(x.naziv || 'može i kasnije')}" maxlength="80" autocomplete="off" autocapitalize="words" list="firme" value="${esc(x.firma || '')}"></label><datalist id="firme">${(S.firme || []).map(o => `<option value="${esc(o.ime)}">`).join('')}</datalist>
-    <label>Broj fakture<input name="broj" maxlength="40" autocomplete="off" value="${esc(x.broj || '')}"></label><label>Iznos (${V})<input name="iznos" inputmode="decimal" autocomplete="off" value="${esc(x.iznos == null ? '' : typeof x.iznos === 'number' ? fmt(x.iznos) : x.iznos)}" placeholder="može i bez iznosa"></label>
+    <label>Broj fakture<input name="broj" maxlength="40" autocomplete="off" value="${esc(x.broj || '')}"></label><div class="row"><label>Datum fakture<input name="datum" type="date" value="${esc(x.datum || '')}"></label><label>Rok plaćanja<input name="rok" type="date" value="${esc(x.rok || '')}"></label></div><label>Iznos s PDV-om (${V})<input name="iznos" inputmode="decimal" autocomplete="off" value="${esc(x.iznos == null ? '' : typeof x.iznos === 'number' ? fmt(x.iznos) : x.iznos)}" placeholder="može i bez iznosa"></label>
     <fieldset class="nk"><legend>Kontakt osoba u firmi</legend>${poljaKontakta('', x.kontakt, x.tel)}</fieldset><p class="bad" role="alert"></p>
     <button class="pri">${nova ? 'Sačuvaj i pošalji na plaćanje' : 'Sačuvaj'}</button><div class="row">${nova ? '' : `<button type="button" data-a="brisifakturu" data-id="${x.id}">Obriši fakturu</button>`}<button type="button" data-a="zatvori">Zatvori</button></div></form>`, f => {
     const ime = f.firma.value.trim().replace(/\s+/g, ' '), tel = f.tel.value.trim(), iz = f.iznos.value.trim() ? broj(f.iznos.value) : null;
     if (!fakSad.slike.length) return greska('Dodaj sliku ili PDF fakture.');
     if (f.iznos.value.trim() && !iz) { f.iznos.focus(); return greska('Upiši iznos kao broj, na primjer 1200,50.'); } if (tel && !TEL.test(tel)) { f.tel.focus(); return greska('Upiši broj telefona, na primjer 065 123 456.'); }
-    const y = { ...(x.id ? faktura(x.id) : { id: noviId(), dan: danasIso(), poslano: {} }), firma: ime || x.naziv || `Faktura od ${dmy(danasIso())}`, broj: f.broj.value.trim(), iznos: iz, slike: fakSad.slike };
+    const y = { ...(x.id ? faktura(x.id) : { id: noviId(), dan: danasIso(), poslano: {} }), firma: ime || x.naziv || `Faktura od ${dmy(danasIso())}`, broj: f.broj.value.trim(), iznos: iz, datum: f.datum.value, rok: f.rok.value, slike: fakSad.slike }; delete y.provjeri; if (iz && y.uplate && uplaceno(y) > iz) { f.iznos.focus(); return greska('Iznos je manji od onoga što je već uplaćeno.'); }
     izmjena(() => { delete S.fakNacrt; S.fakture = (S.fakture || []).filter(q => q.id !== y.id).concat(y); if (ime) S.firme = (S.firme || []).filter(q => q.ime !== ime).concat({ ime, kontakt: f.ime.value.trim(), tel }).sort(poImenu); }); zatvori(); tab = 'fakture'; render(); formaSaljiFakturu(y.id);
   });
   const f = dlg.querySelector('form'); fakSad = { x, slike };
   f.firma.oninput = () => { const o = (S.firme || []).find(q => q.ime.toLowerCase() === f.firma.value.trim().toLowerCase()); if (o) { f.firma.value = o.ime; if (!f.ime.value) f.ime.value = o.kontakt || ''; if (!f.tel.value) f.tel.value = o.tel || ''; } };
 }
 let fakSad = null;
-const fakUpisano = () => { const f = dlg.open && dlg.querySelector('form.fkt'); return f ? { id: fakSad.x.id, naziv: fakSad.x.naziv, firma: f.firma.value, broj: f.broj.value, iznos: f.iznos.value, kontakt: f.ime.value, tel: f.tel.value, slike: fakSad.slike } : null; };
+const fakUpisano = () => { const f = dlg.open && dlg.querySelector('form.fkt'); return f ? { id: fakSad.x.id, naziv: fakSad.x.naziv, firma: f.firma.value, broj: f.broj.value, iznos: f.iznos.value, datum: f.datum.value, rok: f.rok.value, kontakt: f.ime.value, tel: f.tel.value, slike: fakSad.slike } : null; };
 /* Stigle su slike strana: iz kamere, galerije, PDF-a ili podijeljene iz Vibera */
 self.stiglaFaktura = (ids, ok, ime = '', podijeljena = false) => {
   const naziv = /^\d*$|^(img|image|photo|slika)?[-_\d ]*$/i.test(ime.replace(/\.\w{2,4}$/, '')) ? '' : ime.replace(/\.\w{2,4}$/, '').replace(/_+/g, ' ').trim().slice(0, 80);
   vani = 0; if (!ok || !ids.length) return dlg.open && dlg.querySelector('form.fkt') ? greska('Fajl se ne može otvoriti. Pokušaj ponovo ili uslikaj fakturu.') : toast('Faktura se ne može otvoriti. Pokušaj ponovo ili je uslikaj.');
   if (podijeljena) { // iz PDF čitača, Vibera ili maila: upiše se odmah, a ostalo se može dopisati i kasnije
-    const id = noviId(); izmjena(() => { S.fakture = (S.fakture || []).concat({ id, dan: danasIso(), poslano: {}, firma: naziv || `Faktura od ${dmy(danasIso())}`, broj: '', iznos: null, slike: ids }); });
+    const id = noviId(); izmjena(() => { S.fakture = (S.fakture || []).concat({ id, dan: danasIso(), poslano: {}, firma: naziv || `Faktura od ${dmy(danasIso())}`, broj: '', iznos: null, slike: ids }); }); procitajSamo(id);
     return cimMoze(() => { izObavjestenja('fakture'); formaSaljiFakturu(id); toast('Faktura je upisana.'); });
   }
-  const dodaj = () => { const x = fakUpisano() || S.fakNacrt || {}; if (tab !== 'fakture') { tab = 'fakture'; grupa = 'novac'; cur = { ...T }; render(); } formaFaktura({ ...x, naziv: x.naziv || naziv, slike: [...(x.slike || []), ...ids] }); S.fakNacrt = fakUpisano(); save(); };
+  const dodaj = () => { const x = fakUpisano() || S.fakNacrt || {}; if (tab !== 'fakture') { tab = 'fakture'; grupa = 'novac'; cur = { ...T }; render(); } formaFaktura({ ...x, naziv: x.naziv || naziv, slike: [...(x.slike || []), ...ids] }); S.fakNacrt = fakUpisano(); save(); procitajUObrazac(); };
   if (dlg.open && dlg.querySelector('form.fkt,.fkn')) dodaj(); else cimMoze(dodaj);
 };
+/* Čitanje sa slike popunjava samo ono što je prazno */
+const citajFakturu = slike => Faktura.citaj(slike, (S.firme || []).map(x => x.ime), self.FIRMA || '');
+async function procitajSamo(id) {
+  let r; try { r = await citajFakturu(faktura(id).slike); } catch (e) { return; }
+  const f = faktura(id); if (!f || f.broj || f.iznos != null || !(r.iznos || r.broj || r.firma)) return;
+  const prije = dlg.open && dlg.querySelector(`.fsl[data-id="${id}"]`);
+  izmjena(() => { Object.assign(f, { broj: r.broj, iznos: r.iznos, datum: r.datum, rok: r.rok, provjeri: true }); if (r.firma) f.firma = r.firma; }); if (prije) formaSaljiFakturu(id);
+}
+async function procitajUObrazac() {
+  const f = dlg.querySelector('form.fkt'), c = f && f.querySelector('.cit'); if (!c || f.iznos.value.trim()) return; c.textContent = 'Čitam fakturu…'; let r;
+  try { r = await citajFakturu(fakSad.slike); } catch (e) { if (f.isConnected) c.textContent = ''; return; } if (!f.isConnected) return;
+  let n = 0; for (const [p, v] of [['firma', r.firma], ['broj', r.broj], ['datum', r.datum], ['rok', r.rok], ['iznos', r.iznos ? money(r.iznos) : '']]) if (v && !f[p].value.trim()) { f[p].value = v; n++; } if (f.firma.value) f.firma.oninput();
+  c.textContent = r.eur ? 'Iznos na fakturi je u eurima, pa ga upiši sam.' : n ? `Popunjeno je sa slike fakture. ${r.iznos ? 'Provjeri, posebno iznos.' : 'Iznos nije sigurno pročitan, pa ga upiši.'}` : 'Podaci se ne mogu pročitati sa slike, pa ih upiši.'; S.fakNacrt = fakUpisano(); save();
+}
+function formaDugovi() {
+  const l = dugovi(), V = esc(S.valuta);
+  otvori(`<div class="f mjk"><div><h2>Dug po firmama</h2><p class="num">Ukupno: <b>${iznos(r2(l.reduce((z, x) => z + x.dug, 0)))} ${V}</b></p></div><div class="gr">${l.map((x, i) => `<div class="li"><button class="who num" data-a="karticafirme" data-v="${i}"><span class="g"><b>${esc(x.ime)}</b><small>${x.n ? rijec(x.n, 'neplaćena faktura', 'neplaćene fakture', 'neplaćenih faktura') : 'sve plaćeno'}${x.bez ? `, bez iznosa: ${x.bez}` : ''}</small></span><b>${iznos(x.dug)} ${V}</b></button></div>`).join('')}</div><button class="pri dno" data-a="zatvori">Zatvori</button></div>`);
+}
+function formaKarticaFirme(ime) {
+  const l = stavkeFirme(ime), z = p => r2(l.reduce((a, x) => a + x[p], 0)), V = esc(S.valuta), bez = (S.fakture || []).filter(f => f.firma === ime && f.iznos == null).length;
+  otvori(`<div class="f mjk kfi"><div><h2>${esc(ime)}</h2><p class="m">Iznosi su u ${V}</p></div>${l.length ? `<div class="num">${l.map(x => `<div class="kst"><span>${dmy(x.dan)}</span><span>${esc(x.opis)}</span><b>${x.upl ? '−' : ''}${iznos(x.upl || x.fak)}</b><small>dug poslije: ${iznos(x.dug)}</small></div>`).join('')}</div>` : '<p class="m">Nema faktura s upisanim iznosom.</p>'}${bez ? `<p class="bad">Bez upisanog iznosa: ${bez}</p>` : ''}
+    <dl class="uk num"><dt>Fakturisano</dt><dd>${iznos(z('fak'))}</dd><dt>Plaćeno</dt><dd>${iznos(z('upl'))}</dd><dt><b>Dug</b></dt><dd><b>${iznos(r2(z('fak') - z('upl')))}</b></dd></dl><div class="row dno"><button data-a="dugovi">Nazad</button><button class="pri" data-a="zatvori">Zatvori</button></div></div>`);
+}
+function formaUplata(id) {
+  const f = faktura(id), V = esc(S.valuta);
+  otvori(`<form class="upl" novalidate><div><h2>Djelimična uplata</h2><p class="num">${esc(nazivFakture(f))}<br>Ostalo duga: <b>${money(ostaloDuga(f))} ${V}</b></p></div>${(f.uplate || []).length ? `<div class="num">${f.uplate.map((u, i) => `<div class="kst"><span>${dmy(u.dan)}</span><span></span><b>${money(u.iznos)}</b><button type="button" data-a="brisiuplatu" data-id="${id}" data-v="${i}" aria-label="Obriši uplatu od ${dmy(u.dan)}">Obriši</button></div>`).join('')}</div>` : ''}<label>Uplaćeno (${V})<input name="iznos" inputmode="decimal" autocomplete="off"></label><label>Datum uplate<input name="dan" type="date" max="${danasIso()}" value="${danasIso()}"></label><p class="bad" role="alert"></p><div class="row"><button type="button" data-a="faktura" data-id="${id}">Nazad</button><button class="pri">Sačuvaj</button></div></form>`, q => {
+    const n = broj(q.iznos.value), o = ostaloDuga(f); if (!n) { q.iznos.focus(); return greska('Upiši iznos kao broj, na primjer 500.'); } if (n > o) { q.iznos.focus(); return greska(`Uplata je veća od duga. Ostalo je ${money(o)} ${S.valuta}.`); } if (!ISO.test(q.dan.value) || q.dan.value > danasIso()) { q.dan.focus(); return greska('Izaberi datum uplate.'); }
+    izmjena(() => { f.uplate = (f.uplate || []).concat({ dan: q.dan.value, iznos: n }).sort((a, b) => a.dan < b.dan ? -1 : 1); if (!ostaloDuga(f)) f.placeno = q.dan.value; }); if (f.placeno) { zvuk('da'); formaJaviFirmi(id); } else formaSaljiFakturu(id);
+  });
+}
 /* Ime i broj s dugmetom za imenik; r: dodatak imenu polja kad ih je više */
 const poljaKontakta = (r, ime, tel) => `<label>Ime i prezime<input name="ime${r}" maxlength="60" autocomplete="off" autocapitalize="words" value="${esc(ime || '')}"></label><label>Broj telefona<input name="tel${r}" type="tel" maxlength="30" autocomplete="off" value="${esc(tel || '')}"></label><label data-nk="${r}" hidden>Nađeno u imeniku<select></select></label>${N && N.contacts && !JAVNA ? `<button type="button" data-a="nadjibroj" data-v="${r}">Nađi broj u imeniku</button>` : ''}`;
 let trazimBroj = null; // šta uraditi s imenikom kad stigne
@@ -372,9 +413,9 @@ function formaPlatioci(poslije) {
 }
 function formaSaljiFakturu(id) {
   const f = faktura(id); if (!f) return; const pl = platioci(), p = poslata(f), y = dlg.open && dlg.querySelector('.fsl') ? dlg.scrollTop : 0;
-  otvori(`<div class="f fsl"><div><h2>${esc(f.firma)}</h2><p class="m num">${[f.broj && `br. ${esc(f.broj)}`, f.iznos && `${iznos(f.iznos)} ${esc(S.valuta)}`, `upisana ${dmy(f.dan)}`, rijec(f.slike.length, 'strana', 'strane', 'strana')].filter(Boolean).join(', ')}</p></div>
-    ${pl.length ? '' : '<p class="note">Prvo upiši kome šalješ fakture na plaćanje.</p>'}${pl.map((o, i) => { const d = (f.poslano || {})[i]; return `<div class="nk"><b>${esc(o.ime)}</b><p class="m num">${d ? `Poslana ${dmy(d)} ✓` : 'Još nije poslana'}</p>${f.placeno ? '' : `${d ? `<button class="pri vb" data-a="fakpodsjeti" data-id="${id}" data-v="${i}" aria-label="Podsjeti na Viberu: ${esc(o.ime)}">${VB}Podsjeti na Viberu</button>` : ''}<button class="vb${d ? '' : ' pri'}" data-a="faksalji" data-id="${id}" data-v="${i}" aria-label="Pošalji sliku na Viber: ${esc(o.ime)}">${VB}${d ? 'Pošalji sliku ponovo' : 'Pošalji sliku na Viber'}</button>`}</div>`; }).join('')}
-    ${f.placeno ? `<p>Plaćena ${dmy(f.placeno)}</p>` : `<p class="m">U Viberu izaberi osobu i potvrdi. Tekst poruke je kopiran, pa ga možeš zalijepiti uz sliku.${f.podsjeceno ? `<br>Zadnji podsjetnik: ${dmy(f.podsjeceno)}` : ''}</p><button data-a="fakplacena" data-id="${id}">Plaćena je</button>`}${f.placeno ? `<button data-a="fakfirmi" data-id="${id}">Javi firmi da je plaćena</button><button data-a="faknijeplacena" data-id="${id}">Ipak nije plaćena</button>` : ''}
+  otvori(`<div class="f fsl" data-id="${id}"><div><h2>${esc(f.firma)}</h2><p class="m num">${[f.broj && `br. ${esc(f.broj)}`, f.iznos && `${iznos(f.iznos)} ${esc(S.valuta)}`, uplaceno(f) && !f.placeno && `ostalo duga ${iznos(ostaloDuga(f))} ${esc(S.valuta)}`, `upisana ${dmy(f.dan)}`, f.rok && !f.provjeri && `rok ${dmy(f.rok)}`, rijec(f.slike.length, 'strana', 'strane', 'strana')].filter(Boolean).join(', ')}</p></div>
+    ${f.provjeri ? `<div class="note"><p>Podaci su pročitani sa slike. Dok ih ne potvrdiš, iznos i rok ne idu u poruku.</p><button data-a="fakizmijeni" data-id="${id}">Provjeri podatke</button></div>` : ''}${pl.length ? '' : '<p class="note">Prvo upiši kome šalješ fakture na plaćanje.</p>'}${pl.map((o, i) => { const d = (f.poslano || {})[i]; return `<div class="nk"><b>${esc(o.ime)}</b><p class="m num">${d ? `Poslana ${dmy(d)} ✓` : 'Još nije poslana'}</p>${f.placeno ? '' : `${d ? `<button class="pri vb" data-a="fakpodsjeti" data-id="${id}" data-v="${i}" aria-label="Podsjeti na Viberu: ${esc(o.ime)}">${VB}Podsjeti na Viberu</button>` : ''}<button class="vb${d ? '' : ' pri'}" data-a="faksalji" data-id="${id}" data-v="${i}" aria-label="Pošalji sliku na Viber: ${esc(o.ime)}">${VB}${d ? 'Pošalji sliku ponovo' : 'Pošalji sliku na Viber'}</button>`}</div>`; }).join('')}
+    ${f.placeno ? `<p>Plaćena ${dmy(f.placeno)}</p>` : `<p class="m">U Viberu izaberi osobu i potvrdi. Tekst poruke je kopiran, pa ga možeš zalijepiti uz sliku.${f.podsjeceno ? `<br>Zadnji podsjetnik: ${dmy(f.podsjeceno)}` : ''}</p><button data-a="fakplacena" data-id="${id}">Plaćena je</button>${f.iznos ? `<button data-a="uplata" data-id="${id}">Djelimična uplata</button>` : ''}`}${f.placeno ? `<button data-a="fakfirmi" data-id="${id}">Javi firmi da je plaćena</button><button data-a="faknijeplacena" data-id="${id}">Ipak nije plaćena</button>` : ''}
     <div class="row"><button data-a="fakpogledaj" data-id="${id}">Pogledaj</button><button data-a="fakizmijeni" data-id="${id}">Izmijeni</button></div><button data-a="platioci" data-id="${id}">Kome šaljem na plaćanje</button><button class="dno" data-a="zatvori">Zatvori</button></div>`); dlg.scrollTop = y;
 }
 function formaJaviFirmi(id) {
@@ -2377,7 +2418,11 @@ const A = {
     drugaApp().contacts();
   },
   fakplacena(b) { const id = b.dataset.id; izmjena(() => { faktura(id).placeno = danasIso(); }); zvuk('da'); formaJaviFirmi(id); },
-  faknijeplacena(b) { izmjena(() => { const f = faktura(b.dataset.id); f.placeno = ''; f.javljeno = ''; }); formaSaljiFakturu(b.dataset.id); },
+  faknijeplacena(b) { izmjena(() => { const f = faktura(b.dataset.id); f.placeno = ''; f.javljeno = ''; if (f.uplate && f.iznos != null && !ostaloDuga(f)) f.uplate.pop(); }); formaSaljiFakturu(b.dataset.id); },
+  dugovi: formaDugovi,
+  karticafirme(b) { formaKarticaFirme(dugovi()[b.dataset.v].ime); },
+  uplata(b) { formaUplata(b.dataset.id); },
+  brisiuplatu(b) { const { id, v } = b.dataset; izmjena(() => { faktura(id).uplate.splice(+v, 1); }); formaUplata(id); },
   fakfirmi(b) { formaJaviFirmi(b.dataset.id); },
   platioci(b) { const id = b.dataset.id; formaPlatioci(id ? () => formaSaljiFakturu(id) : null); },
   nadjibroj(b) {
@@ -2503,7 +2548,7 @@ document.addEventListener('change', e => {
   if (e.target.matches('.rms')) { izmjena(() => dodijeli(e.target.dataset.id, { [e.target.dataset.p]: e.target.value })); zvuk('da'); if (dlg.open && dlg.querySelector('.spav')) formaSpavanje(); }
   if (e.target.id === 'valuta') izmjena(() => { S.valuta = e.target.value; });
 });
-for (const a of ['uredi', 'banka', 'bonus', 'avans', 'noviavans', 'rata', 'trosak', 'zad', 'racun', 'fakpogledaj', 'fakizmijeni', 'excel', 'pdf']) { const f = A[a]; A[a] = b => otkljucaj(() => f(b)); } // ZAKLJUCANO
+for (const a of ['uredi', 'banka', 'bonus', 'avans', 'noviavans', 'rata', 'trosak', 'zad', 'racun', 'fakpogledaj', 'fakizmijeni', 'uplata', 'excel', 'pdf']) { const f = A[a]; A[a] = b => otkljucaj(() => f(b)); } // ZAKLJUCANO
 for (const a of ['tu', 'skini', 'unos', 'unossvima', 'kisa', 'bezkise', 'svi', 'koriguj', 'prenesi', 'uspisku']) { const f = A[a]; A[a] = b => zakljucan() ? vecZakljucano() : f(b); } // zaključan mjesec
 /* Svako otvaranje aplikacije počinje na početnom ekranu. Izuzeci: nedovršen unos u prozoru i povratak iz Vibera, dijeljenja i sl. */
 let izvana = false;
