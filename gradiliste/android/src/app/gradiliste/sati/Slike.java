@@ -21,6 +21,7 @@ public class Slike extends ContentProvider {
 
     static File file(Context c, String name) throws FileNotFoundException {
         if (SPISAK.equals(name)) return spisak(c);
+        if (name != null && name.matches("naj-\\w+\\.png")) return new File(c.getCacheDir(), name); // čestitka radniku mjeseca
         if (name == null || !name.matches("\\w+\\.jpg")) throw new FileNotFoundException(name);
         if (name.equals(CAMERA)) return camera(c);
         File d = new File(c.getFilesDir(), Kopija.DIR);
@@ -50,7 +51,7 @@ public class Slike extends ContentProvider {
     }
 
     @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri u) { return SPISAK.equals(u.getLastPathSegment()) ? "application/json" : "image/jpeg"; }
+    @Override public String getType(Uri u) { return SPISAK.equals(u.getLastPathSegment()) ? "application/json" : u.getLastPathSegment().endsWith(".png") ? "image/png" : "image/jpeg"; }
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
         return ParcelFileDescriptor.open(file(getContext(), u.getLastPathSegment()), ParcelFileDescriptor.parseMode(mode));
     }

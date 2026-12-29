@@ -126,6 +126,10 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
         else if (i.getBooleanExtra("vecere", false)) js("self.otvoriVecere&&otvoriVecere()");
         else if (i.getBooleanExtra("poruka", false)) js("self.otvoriPoruku&&otvoriPoruku()");
+        else if (i.getBooleanExtra("provjera", false)) js("self.otvoriProvjeru&&otvoriProvjeru()");
+        else if (i.getBooleanExtra("praznik", false)) js("self.otvoriPraznik&&otvoriPraznik()");
+        else if (i.getBooleanExtra("plate", false)) js("self.otvoriPlate&&otvoriPlate()");
+        else if (i.getBooleanExtra("naj", false)) js("self.otvoriNajbolje&&otvoriNajbolje()");
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
         else if (i.getBooleanExtra("zadaci", false)) js("self.otvoriZadatke&&otvoriZadatke()");
         else if (i.getBooleanExtra("htz", false)) js("self.otvoriHtz&&otvoriHtz()");
@@ -305,6 +309,24 @@ public class Main extends Activity {
             i.setClipData(ClipData.newRawUri("", u));
             for (String p : "viber".equals(kome) ? new String[] { Podsjetnik.VIBER } : new String[] { "com.whatsapp", "com.whatsapp.w4b" })
                 for (String t : new String[] { type, "*/*" }) try { startActivity(new Intent(i).setType(t).setPackage(p)); return true; } catch (RuntimeException e) { /* nema je ili ne prima taj tip */ }
+            return false;
+        }
+
+        /** Čestitka radniku mjeseca: slika i tekst u Viber ili WhatsApp; kome ide, bira korisnik. Viber uz sliku često ne uzme tekst, zato je i kopiran. */
+        @JavascriptInterface public boolean sendPicture(String kome, String ime, String b64, final String tekst) {
+            try (OutputStream o = new FileOutputStream(Slike.file(Main.this, ime))) { o.write(Base64.decode(b64, Base64.DEFAULT)); } catch (IOException e) { return false; }
+            runOnUiThread(new Runnable() { @Override public void run() { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("poruka", tekst)); } });
+            Uri u = Slike.uri(ime);
+            Intent i = new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).putExtra(Intent.EXTRA_TEXT, tekst).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri("", u));
+            for (String p : "viber".equals(kome) ? new String[] { Podsjetnik.VIBER } : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) try { startActivity(new Intent(i).setPackage(p)); return true; } catch (RuntimeException e) { /* nema je */ }
+            return false;
+        }
+
+        /** WhatsApp razgovor s jednim brojem (+387...) i upisanom porukom. false ako ga nema. */
+        @JavascriptInterface public boolean whatsappTo(String broj, String tekst) {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + broj.replaceAll("\\D", "") + "?text=" + Uri.encode(tekst)));
+            for (String p : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) try { startActivity(new Intent(i).setPackage(p)); return true; } catch (RuntimeException e) { /* nema je */ }
             return false;
         }
 
