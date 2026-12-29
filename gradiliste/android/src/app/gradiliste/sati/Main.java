@@ -119,7 +119,8 @@ public class Main extends Activity {
     private void izObavjestenja(Intent i) {
         final Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
         if (u != null) { primi(u); return; }
-        String v = i.getStringExtra("vozilo");
+        String v = i.getStringExtra("vozilo"), q = i.getStringExtra("kvar");
+        if (q != null) { js("self.otvoriKvar&&otvoriKvar(" + JSONObject.quote(q) + ")"); return; }
         if (v != null) js("self.otvoriVozilo&&otvoriVozilo(" + JSONObject.quote(v) + ")");
         else if (i.getBooleanExtra("obroci", false)) js("self.otvoriObroke&&otvoriObroke()");
         else if (i.getBooleanExtra("vecere", false)) js("self.otvoriVecere&&otvoriVecere()");

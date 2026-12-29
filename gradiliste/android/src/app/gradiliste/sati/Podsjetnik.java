@@ -20,10 +20,11 @@ import org.json.*;
  * 10:00 dnevnik radova, ako za danas još nije upisan. TO DO: na puni sat od 8:00 do 17:00 dok ima nezavršenih zadataka.
  * 9:00 registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok se ne upiše novi datum.
  * 9:00 HTZ oprema: 10 dana prije nego što prođe godina od zaduženja, jednom za svako zaduženje.
+ * 9:00 kvar koji nije popravljen: kad prođe više od 3 dana od kvara ili od zadnje poruke na Viber, pa opet svaka 3 dana.
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -159,6 +160,25 @@ public class Podsjetnik extends BroadcastReceiver {
         return l;
     }
 
+    /** Kvarovi za koje treba ponovo poslati poruku, isto kao stariKvar() u app.js: {id, vozilo, opis, "od kad se broji|koji put", koliko dana traje, dan kvara}. */
+    static List<String[]> kvarovi(String podaci, Calendar danas) {
+        List<String[]> l = new ArrayList<>();
+        try {
+            JSONObject s = new JSONObject(podaci);
+            JSONArray a = s.optJSONArray("kvarovi"), v = s.optJSONArray("vozila");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject q = a.getJSONObject(i);
+                String dan = q.optString("dan"), j = q.optString("javljeno"), od = j.compareTo(dan) > 0 ? j : dan, naziv = "(nepoznato)";
+                if (!q.optString("popravljeno").isEmpty() || !dan.matches("\\d{4}-\\d\\d-\\d\\d") || !od.matches("\\d{4}-\\d\\d-\\d\\d")) continue;
+                long d = -dana(od, danas);
+                if (d <= 3) continue;
+                for (int n = 0; v != null && n < v.length(); n++) if (v.getJSONObject(n).optString("id").equals(q.optString("vozilo"))) naziv = v.getJSONObject(n).optString("naziv");
+                l.add(new String[] { q.getString("id"), naziv, q.optString("opis"), od + "|" + (d - 1) / 3, String.valueOf(-dana(dan, danas)), dan });
+            }
+        } catch (JSONException e) { /* nema podataka */ }
+        return l;
+    }
+
     /** Kome treba poručiti novu HTZ opremu, isto kao htz() u app.js: do godine od zaduženja je ostalo najviše 10 dana ili je prošla. Samo radnici iz spiska za ovaj mjesec,
         a dok spisak nije napravljen iz zadnjeg. {id, ime, "odijelo 52, cipele 43", datum zaduženja, kad prolazi godina, dana do toga}. */
     static List<String[]> htz(String podaci, Calendar danas) {
@@ -211,6 +231,7 @@ public class Podsjetnik extends BroadcastReceiver {
             case "gorivo": return GORIVO;
             case "reg": return REGISTRACIJA;
             case "htz": return HTZ;
+            case "kvar": return KVAR;
             case "kopija": return KOPIJA;
             case "zadaci": return ZADACI;
             default: return NISTA;
@@ -260,7 +281,7 @@ public class Podsjetnik extends BroadcastReceiver {
                 PendingIntent.getBroadcast(c, 4, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", VECE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             return;
         }
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); htz(c); kopija(c); }
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); htz(c); kvarovi(c); kopija(c); }
         if (ukljucen(c) && trebaPoruka(podaci(c), Calendar.getInstance())) poruka(c);
         if (ALARM.equals(i.getAction()) && ukljucen(c) && !neradi(c)) {
             int termin = i.getIntExtra("termin", 0), o;
@@ -297,6 +318,18 @@ public class Podsjetnik extends BroadcastReceiver {
         }
     }
 
+    private static void kvarovi(Context c) {
+        if (!nm(c).areNotificationsEnabled()) return;
+        for (String[] q : kvarovi(podaci(c), Calendar.getInstance())) {
+            String kljuc = "kvar_" + q[0];
+            if (q[3].equals(pref(c).getString(kljuc, ""))) continue;
+            long d = Long.parseLong(q[4]);
+            PendingIntent p = PendingIntent.getActivity(c, 14, new Intent(c, Main.class).setAction("kvar:" + q[0]).putExtra("kvar", q[0]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            nm(c).notify(q[0], KVAR, gradi(c, "Još u kvaru: " + q[1], q[2] + "\nOd " + datum(q[5]) + ", već " + d + (d % 10 == 1 && d % 100 != 11 ? " dan" : " dana") + ". Dodirni i ponovo pošalji na Viber ili obriši kvar.").setContentIntent(p).build());
+            pref(c).edit().putString(kljuc, q[3]).apply();
+        }
+    }
+
     /** Jedno obavještenje za sve koji su tog dana došli na red; svaki radnik samo jednom za isto zaduženje. */
     private static void htz(Context c) {
         if (!nm(c).areNotificationsEnabled()) return;
@@ -323,7 +356,7 @@ public class Podsjetnik extends BroadcastReceiver {
         List<String> obrisani = new ArrayList<>();
         if (id == HTZ) for (String x : kljuc.substring(4).split(",")) obrisani.add(x.split("\\|")[0]);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
-            if (s.getId() != id || (id == REGISTRACIJA && !k[1].equals(s.getTag()))) continue;
+            if (s.getId() != id || ((id == REGISTRACIJA || id == KVAR) && !k[1].equals(s.getTag()))) continue;
             if (id == HTZ) { // ostali radnici iz istog obavještenja ostaju
                 List<String> oznaka = new ArrayList<>(Arrays.asList(s.getTag().split(",")));
                 if (!oznaka.removeAll(obrisani)) continue;
@@ -406,6 +439,12 @@ public class Podsjetnik extends BroadcastReceiver {
                 boolean stoji = false;
                 for (String[] v : registracije(podaci(c), Calendar.getInstance())) stoji |= v[0].equals(s.getTag()) && nivo(Long.parseLong(v[3])) != null;
                 if (!stoji) nm(c).cancel(s.getTag(), REGISTRACIJA);
+                continue;
+            }
+            if (s.getId() == KVAR) { // popravljen, obrisan ili je poruka ponovo poslana
+                boolean stoji = false;
+                for (String[] q : kvarovi(podaci(c), Calendar.getInstance())) stoji |= q[0].equals(s.getTag());
+                if (!stoji) nm(c).cancel(s.getTag(), KVAR);
                 continue;
             }
             if (s.getId() == HTZ) {

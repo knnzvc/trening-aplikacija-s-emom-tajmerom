@@ -15,7 +15,7 @@
    mjesta i gradovi: spisak radnih mjesta i mjesta odakle su radnici (tekstovi); uređuju se u kartici Podešavanja (zupčanik). Radnik ima i odakle (tekst), preporuka (tekst, ako je prešao iz spiska ko traži posao) i spava:true ako noći na gradilištu, i tel (broj telefona).
    Radnik ima i htz: {odijelo, cipele (veličine, tekstovi), zaduzio: true ili false, datum: '2026-12-28' kad je zadužio ili ''} = HTZ oprema; nema ga dok se ne upiše.
    traze: {id, ime, tel, mjesto, odakle, preporuka} = ljudi koji traže posao; osim imena sve može nedostajati. Kad se neko primi, prelazi u radnici.
-   kvarovi: {id, vozilo, dan:'2026-12-27', opis, popravljeno:'' ili datum}; otvoren kvar se vidi i u narednim mjesecima.
+   kvarovi: {id, vozilo, dan:'2026-12-27', opis, popravljeno:'' ili datum, javljeno: kad je zadnji put poslan na Viber, ako jeste}; otvoren kvar se vidi i u narednim mjesecima.
    mjesta:{'27':{id:kod}} u mjesecu = gdje je radnik bio tog dana; kod je 'v:<id vozila>', 't:<tekst>' ili ''. Upisuje se kad se označi na poslu.
    korekcija:{id:±sati} u mjesecu = razlika koja se dodaje na zbir sati po danima.
    kisa:{'27':true} u mjesecu = kišni dan, prisutnima se upisuje po 1 sat.
@@ -312,10 +312,9 @@ function vDan() {
   const fali = tu.filter(r => d[r.id] == null && r.fiksno == null).length, uk = tu.reduce((x, r) => x + (d[r.id] || 0), 0);
   const red = r => {
     const on = r.id in d, h = d[r.id], gdje = mjestoZnak(on ? kodDana(r.id) : kod(r));
-    /* Kvačica je desno od imena, pri desnom palcu. Dok se označava uvijek je zadnja, a kad se unose sati zadnji je broj sati. */
-    const kv = `<button class="kv" data-a="tu" data-id="${r.id}" tabindex="-1" aria-hidden="true"><span class="box${on ? ' da' : ''}"></span></button>`;
-    return `<div class="rd${on ? ' tu' : ''}"><button class="who" role="checkbox" aria-checked="${on}" data-a="tu" data-id="${r.id}" data-f="w${r.id}"><span class="g">${esc(r.ime)}${on ? `&nbsp;${CEKIC}` : ''}${gdje ? `<small>${gdje}</small>` : ''}${on && !sati && h != null ? `<small class="num">${fmt(h)} h</small>` : ''}</span></button>${slusalica(r)}
-      ${!on ? kv : sati ? `${kv}<button class="h num${h == null ? '' : ' ima'}" data-a="unos" data-id="${r.id}" data-f="h${r.id}" aria-label="Sati: ${esc(r.ime)}">${h == null ? 'Sati' : `${fmt(h)} h`}</button>` : `<button class="h ma" data-a="mjesto" data-id="${r.id}" data-f="m${r.id}" aria-label="Mašina: ${esc(r.ime)}">Mašina</button>${kv}`}</div>`;
+    /* Bez kvačice: dodir na ime označava, a ko je na poslu ima zeleno ime i red */
+    return `<div class="rd${on ? ' po' : ''}"><button class="who" role="checkbox" aria-checked="${on}" data-a="tu" data-id="${r.id}" data-f="w${r.id}"><span class="g">${esc(r.ime)}${on ? `&nbsp;${CEKIC}` : ''}${gdje ? `<small>${gdje}</small>` : ''}${on && !sati && h != null ? `<small class="num">${fmt(h)} h</small>` : ''}</span></button>${slusalica(r)}
+      ${!on ? '' : sati ? `<button class="h num${h == null ? '' : ' ima'}" data-a="unos" data-id="${r.id}" data-f="h${r.id}" aria-label="Sati: ${esc(r.ime)}">${h == null ? 'Sati' : `${fmt(h)} h`}</button>` : `<button class="h ma" data-a="mjesto" data-id="${r.id}" data-f="m${r.id}" aria-label="Mašina: ${esc(r.ime)}">Mašina</button>`}</div>`;
   };
   return `<div class="sec"><div class="sum num"><div><b>${tu.length}</b> od ${sp.length} na poslu</div>${uk ? `<div><b>${fmt(uk)}</b> sati</div>` : ''}</div>
     ${kisa ? `<div class="note"><p><b>Kišni dan.</b> Radnicima na poslu upisan je po 1 sat.</p><button data-a="bezkise">Poništi kišni dan</button></div>` : nudiKisu() ? '<div class="note"><p><b>Pada kiša i ne može se raditi?</b> Svima koji su došli upiši po 1 sat.</p><button class="pri" data-a="kisa">Kišni dan</button></div>' : ''}
@@ -685,7 +684,7 @@ async function slikaKes() {
   preuzmi(`Kes-${mk()}.png`, Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), z => z.charCodeAt(0)), PNG);
 }
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima na Viber da pošalju sate<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> kvar koji traje duže od 3 dana: ponovo pošalji poruku na Viber, pa opet svaka 3 dana dok se ne popravi<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima na Viber da pošalju sate<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
     ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
@@ -932,6 +931,7 @@ function obavjestenja() {
   const q = pitanjaGoriva(); if (q.length) nova(`stiglo:${q.map(x => [x.vrsta, x.u.id, x.u.dan, x.u.litara].join('|')).join()}`, `Gorivo: ${cekaOdgovor(q.length)} odgovor`, 'Dodirni i odgovori, pa će se upisati u karticu Gorivo.', self.otvoriStiglo);
   for (const p of zaPitati()) nova(`gorivo:${p.k}:${p.id}:${p.litara}`, `Više goriva od predviđenog: ${esc(p.ime)}`, `Nasuto ${fmt(p.litara)}&nbsp;l, a za ${MJ[p.k.slice(5) - 1].toLowerCase()} je predviđeno oko&nbsp;${p.kraj}&nbsp;l.`, () => { cur = p.k === mk(T.y, T.m) ? { ...T } : { y: +p.k.slice(0, 4), m: p.k.slice(5) - 1, d: 1 }; tab = 'gorivo'; render(); scrollTo(0, 0); formaPitanje(p.id); });
   for (const a of vozila()) { const r = registracija(a); if (r && r.hitno) nova(`reg:${a.id}:${a.istek}:${r.nivo}`, `Registracija: ${znakV(a.naziv)}`, `${r.dana < 0 ? 'Istekla je' : `Ističe ${r.dana ? `za ${rijec(r.dana, 'dan', 'dana', 'dana')}` : 'danas'},`} ${dmy(a.istek)} Kad je produžiš, dodirni i upiši novi datum.`, () => self.otvoriVozilo(a.id)); }
+  for (const q of S.kvarovi) { const s = stariKvar(q); if (s) nova(s.k, `Još u kvaru: ${znakV(vozilo(q.vozilo).naziv)}`, `${znak(q.opis.length > 80 ? `${q.opis.slice(0, 78)}…` : q.opis)}<br>Već ${rijec(s.dana, 'dan', 'dana', 'dana')}. Dodirni i ponovo pošalji na Viber ili obriši kvar.`, () => self.otvoriKvar(q.id)); }
   /* Jedna stavka za sve radnike kojima treba nova HTZ oprema; kad neko novi dođe na red, stari koji su već pogledani ili obrisani se ne vraćaju */
   const svi = zaHtz(), jos = svi.filter(r => !sakriveno(kljucHtz(r))), h = jos.length ? jos : svi;
   if (h.length) nova(`htz:${h.map(r => kljucHtz(r).slice(4)).join()}`, `Poruči novu HTZ opremu: ${h.length > 1 ? radnika(h.length) : esc(h[0].ime)}`, h.length > 1 ? h.slice(0, 5).map(r => `${esc(r.ime)}: ${esc(velicine(r.htz))}`).join('<br>') + (h.length > 5 ? `<br>i još ${h.length - 5}` : '') : (({ rok, dana }) => `${esc(velikoSlovo(velicine(h[0].htz)))}. Godina od zaduženja ${dana < 0 ? 'je istekla' : `ističe ${dana ? `za ${rijec(dana, 'dan', 'dana', 'dana')}` : 'danas'},`} ${dmy(rok)}`)(htz(h[0])), self.otvoriHtz);
@@ -1468,7 +1468,19 @@ self.otvoriVozilo = id => cimMoze(() => {
   tab = 'vozila'; render(); scrollTo(0, 0);
   const v = S.vozila.find(x => x.id === id && !x.arhiva); if (v && v.reg && v.istek) formaProduzi(id);
 }, `form[data-vozilo="${CSS.escape(id)}"]`);
-const kvarPoruka = q => { const v = vozilo(q.vozilo); return `KVAR, ${dmy(q.dan)}\n${v.vrsta === 'auto' ? 'Vozilo' : 'Mašina'}: ${v.naziv}\nKvar: ${q.opis}`; };
+/* Kvar koji nije popravljen: podsjetnik da se poruka ponovo pošalje kad prođe više od 3 dana od kvara ili od zadnje poruke, pa opet svaka 3 dana. Isto pravilo ima kvarovi() u Podsjetnik.java. */
+const KVAR_DANA = 3;
+function stariKvar(q) {
+  if (q.popravljeno) return null;
+  const od = q.javljeno > q.dan ? q.javljeno : q.dan, d = -doDana(od); return d > KVAR_DANA ? { k: `kvar:${q.id}:${od}:${Math.floor((d - 1) / KVAR_DANA)}`, dana: -doDana(q.dan) } : null;
+}
+function formaStariKvar(q) {
+  const n = -doDana(q.dan);
+  otvori(`<div class="f skv" data-kvar="${q.id}"><div><h2>Još u kvaru: ${znakV(vozilo(q.vozilo).naziv)}</h2><p class="m num">od ${dmy(q.dan)}, ${rijec(n, 'dan', 'dana', 'dana')}${q.javljeno ? `<br>zadnja poruka na Viber: ${dmy(q.javljeno)}` : ''}</p></div><p class="op">${znak(q.opis)}</p>
+    ${N && N.viber ? `<button class="vb" data-a="kvarviber" data-id="${q.id}">${VB}Ponovo pošalji na Viber</button>` : ''}<button data-a="kvarpopravljen" data-id="${q.id}">Popravljeno je</button><button data-a="brisikvar" data-id="${q.id}">Obriši kvar</button><button data-a="zatvori">Zatvori</button></div>`);
+}
+self.otvoriKvar = id => cimMoze(() => { izObavjestenja('kvarovi'); const q = S.kvarovi.find(x => x.id === id); if (q && !q.popravljeno) formaStariKvar(q); });
+const kvarPoruka = q => { const v = vozilo(q.vozilo), n = -doDana(q.dan); return `${n > KVAR_DANA ? `KVAR JOŠ NIJE POPRAVLJEN, od ${dmy(q.dan)} (${rijec(n, 'dan', 'dana', 'dana')})` : `KVAR, ${dmy(q.dan)}`}\n${v.vrsta === 'auto' ? 'Vozilo' : 'Mašina'}: ${v.naziv}\nKvar: ${q.opis}`; };
 function formaKvar(q) {
   const novi = !q.id;
   otvori(`<form novalidate><h2>${novi ? 'Upiši kvar' : 'Izmijeni kvar'}</h2><label>Mašina<select name="v"><option value="">Izaberi</option>${grupeVozila(q.vozilo, ['masina', 'auto'])}</select></label>
@@ -1481,6 +1493,7 @@ function formaKvar(q) {
     if (!ISO.test(f.dan.value)) { f.dan.focus(); return greska('Izaberi dan kvara.'); }
     if (!opis) { f.opis.focus(); return greska('Upiši šta je u kvaru.'); }
     const x = { id: q.id || noviId(), vozilo: f.v.value, dan: f.dan.value, opis, popravljeno: q.popravljeno || '' };
+    if (e.submitter && e.submitter.value === 'v') x.javljeno = iso(T.y, T.m, T.d); else if (q.javljeno) x.javljeno = q.javljeno;
     izmjena(() => { S.kvarovi = S.kvarovi.filter(y => y.id !== x.id).concat(x); }); zatvori();
     if (e.submitter && e.submitter.value === 'v') drugaApp().viber(kvarPoruka(x));
   };
@@ -1803,8 +1816,12 @@ const A = {
   tu(b) {
     const id = b.dataset.id, d = mj().dani[cur.d];
     if (!d || !(id in d)) { izmjena(() => naPosao(mjW(), cur.d, id)); return zvuk('da'); }
-    zvuk('ne');
-    if (d[id] == null) return izmjena(() => saPosla(mj(), cur.d, id));
+    /* Skidanje sa posla traži potvrdu, da se ne desi slučajnim dodirom */
+    const h = d[id], dan = isT() ? 'danas' : `za ${cur.d}. ${MJ[cur.m].toLowerCase()}`;
+    otvori(`<div class="f skini"><h2>Ukloniti sa posla ${dan}?</h2><p><b>${esc(radnik(id).ime)}</b>${h == null ? '' : `<br>Upisano je ${fmt(h)}&nbsp;h. I sati će se obrisati.`}</p><button class="pri" data-a="skini" data-id="${id}">Da, ukloni sa posla</button><button data-a="zatvori">Ne, ostaje na poslu</button></div>`); mirno(dlg);
+  },
+  skini(b) {
+    const id = b.dataset.id; zatvori(); zvuk('ne');
     saVracanjem(`${radnik(id).ime}: skinut sa posla za ovaj dan.`, () => saPosla(mj(), cur.d, id));
   },
   unos(b) { formaSati(b.dataset.id); },
@@ -1841,9 +1858,10 @@ const A = {
   produzi(b) { formaProduzi(b.dataset.id); },
   novikvar() { formaKvar({ dan: iso(cur.y, cur.m, cur.d) }); },
   kvar(b) { formaKvar(S.kvarovi.find(q => q.id === b.dataset.id)); },
+  kvarpopravljen(b) { zatvori(); saVracanjem('Kvar je označen kao popravljen.', () => { A.popravljeno(b); }); },
   brisikvar(b) { zatvori(); saVracanjem('Kvar je obrisan.', () => { S.kvarovi = S.kvarovi.filter(q => q.id !== b.dataset.id); }); },
   popravljeno(b) { izmjena(() => { const q = S.kvarovi.find(x => x.id === b.dataset.id), d = iso(T.y, T.m, T.d); q.popravljeno = q.popravljeno ? '' : d < q.dan ? q.dan : d; }); },
-  kvarviber(b) { drugaApp().viber(kvarPoruka(S.kvarovi.find(q => q.id === b.dataset.id))); },
+  kvarviber(b) { const q = S.kvarovi.find(q => q.id === b.dataset.id); zatvori(); izmjena(() => { q.javljeno = iso(T.y, T.m, T.d); }); drugaApp().viber(kvarPoruka(q)); },
   xkvar() { preuzmi(`Gradiliste-kvarovi-${mk()}.xlsx`, kvarX(), XM); },
   async pdfkvar(b) {
     const k = mk(), l = kvaroviPoVozilu(k), o = l.filter(q => !q.popravljeno).length; b.disabled = true;
