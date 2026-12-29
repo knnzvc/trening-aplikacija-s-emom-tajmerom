@@ -1,0 +1,33 @@
+# Gradilište
+
+Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa satnicama ili fiksnom platom, HTZ oprema po radniku (veličina odijela, broj cipela, datum zaduženja) s podsjetnikom da se poruči nova, spisak ljudi koji traže posao, spisak za svaki mjesec, dnevni upis prisustva i sati, iznos za banku koji se odbija od zarade, avans na rate, troškovi po danima sa slikom računa, pranje vozila po broju pranja i cijeni, blagajna (zaduženi keš minus troškovi), ukupan keš za preuzimanje u KM i EUR, dnevnik radova, gorivo po radniku i po vozilu i koliko ga kom radniku otprilike pripada po udaljenosti od gradilišta (upisuje se ovdje ili stiže s drugog telefona iz aplikacije [Gorivo](../gorivo)), registar vozila s registracijom, kvarovi mašina, ko je bio na kojoj mašini po danima, kišni dani, TO DO lista, mjesečna Excel tabela, svijetla i tamna tema. Svaki dan podsjeća na upis radnika i sati i priprema broj doručaka i večera za Viber (`Podsjetnik.java`), a šta još čeka, piše i na zvoncetu gore desno (`obavjestenja()` u `app.js`, po istim pravilima). Podaci su na telefonu, a dnevnu kopiju u izabrani fajl na Google Driveu pravi `AutoKopija.java` preko aplikacije Drive. Stranica nema pristup internetu; koristi ga samo `veza/Veza.java`, i to tek kad korisnik poveže telefone.
+
+- `index.html`, `app.js` – ekran i logika
+- `znakovi.js`, `marke/` – znakovi proizvođača uz nazive mašina i vozila, s riječima i modelima po kojima se prepoznaju
+- `karta.js`, `karta/` – mjesta i putevi iz OpenStreetMap-a, za kilometre od mjesta do gradilišta bez interneta (licenca ODbL, vidi `karta/README.md`)
+- `info.js` – kartica puta: trasa, procenat završenosti, materijali i zahtjevi za ponudu; `recepti.js` su okvirne recepture za beton, `predmjer.js` čita predmjer iz Excela na telefonu i razvrstava stavke u materijale
+- `podaci.js` – podaci o ugovorenom poslu, nije u repozitoriju, dodaje ga `android/build.sh` ako je zadat `PODACI`
+- `xlsx.js` – pravljenje Excel fajla
+- `pdf.js` – PDF za telefon: isplata, poručeni obroci, zahtjevi za ponudu
+- `android/src/app/gradiliste/sati/` – omotač: `Main.java` prikazuje stranicu, `Podaci.java` čuva podatke, `Pozadina.java` svakih 15 minuta preuzima gorivo dok aplikacija nije otvorena
+- `android/src/app/gradiliste/veza/Veza.java` – put do baze, isti za obje aplikacije
+- `android/build.sh` – pravi potpisan APK (na vrhu piše šta treba). Nova verzija mora biti potpisana istim ključem i imati veći `versionCode`.
+
+## Gorivo s drugog telefona
+
+Korisnik na svom Google nalogu napravi besplatnu bazu (Firebase Realtime Database); koraci su u aplikaciji, kartica Gorivo, „Poveži telefone“. Aplikacija napravi tajnu i pošalje je pozivnicom na telefon čovjeka koji sipa. Iz tajne se računaju mjesto u bazi i ključ, pa je u bazi sve šifrovano, a pravila baze puštaju samo onoga ko zna cijelo mjesto. Adresa i tajna su samo na povezanim telefonima i u kopiji podataka, a ne u ovom repozitoriju.
+
+- `mjesto/spisak`: imena radnika, vozila i ostalih koji sipaju (ostali idu uz vozila, da ih vidi i Гориво 1.0, a `ostali` kaže koji su to), objavljuje ih Gradilište kad se promijene; kad se veza prekine, umjesto njih poruka o tome i vrijeme zadnjeg upisanog slanja sa svakog telefona, pa onaj telefon zna šta još nije stiglo
+- `mjesto/gorivo/telefon` i `mjesto/v/telefon`: svi upisi s tog telefona od prvog dana prošlog mjeseca (i raniji, ako su poslani tek u zadnjih mjesec dana) i vrijeme zadnjeg slanja
+
+Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj()` u `app.js`). Bez baze isto radi i preko fajla s Vibera.
+
+## Izdanje za Google Play
+
+`android/play.sh` od istog koda pravi `build/play/gradiliste.aab` za Play Console i `gradiliste-play.apk` za probu. To izdanje ima svoj ID (`app.gradiliste.evidencija`), cilja Android 16, nema znakova proizvođača, imenika, interneta ni ugrađene šifre (`JAVNA` u `app.js`). Za svaku novu verziju na Play Storeu povećaj `KOD` i `VERZIJA`. Politika privatnosti i tekst za prodavnicu su u `play/`.
+
+## Fakture i kilometraža (8.0)
+
+- `fakture.js` čita firmu, broj, datum, rok i iznos sa slike, na telefonu i bez interneta. Tesseract (Apache 2.0) i jezici `bos` i `srp` preuzimaju se s npm-a pri pravljenju APK-a.
+- Fakture: slika ili PDF (i podijeljen iz PDF čitača ili Vibera); strane PDF-a postaju slike (`Main.faktura`). Imena onih koji plaćaju daje `PLATIOCI` pri pravljenju APK-a. Pravilo „svaka 3 dana“ je u `cekaFaktura()` (`app.js`) i `Podsjetnik.fakture()`.
+- Kilometraža: `Voznja.java` (servis), `Kilometri.java` (račun, bez Androida) i `Auto.java` (Bluetooth veza s autom). Pamti se samo zbir po danima i zadnja tačka. Dan u kojem lokacija duže nije radila računa se iz putanje.

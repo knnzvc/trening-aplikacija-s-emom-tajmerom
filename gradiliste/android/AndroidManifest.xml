@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.gradiliste.sati" android:versionCode="72" android:versionName="8.1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <!-- Internet koristi samo veza/Veza.java, za bazu preko koje stiže gorivo iz aplikacije gorivo/ -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.READ_CONTACTS"/>
+  <!-- Voznja.java: kilometraža, samo kad je korisnik uključi -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+  <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+  <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+  <queries><package android:name="com.viber.voip"/><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/></queries>
+  <application android:label="@string/app_name" android:icon="@mipmap/ic" android:theme="@style/T" android:allowBackup="true">
+    <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <!-- Fajl s gorivom iz aplikacije gorivo/, dodirnut u Viberu ili podijeljen iz druge aplikacije -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/>
+        <data android:scheme="content" android:mimeType="application/json"/><data android:scheme="content" android:mimeType="application/octet-stream"/><data android:scheme="content" android:mimeType="application/pdf"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="application/json"/><data android:mimeType="application/octet-stream"/><data android:mimeType="application/pdf"/><data android:mimeType="image/*"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="application/pdf"/><data android:mimeType="image/*"/>
+      </intent-filter>
+    </activity>
+    <receiver android:name=".Podsjetnik" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="android.intent.action.TIME_SET"/>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+      </intent-filter>
+    </receiver>
+    <service android:name=".AutoKopija" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    <service android:name=".Pozadina" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    <receiver android:name=".Auto" android:exported="false">
+      <intent-filter><action android:name="android.bluetooth.device.action.ACL_CONNECTED"/><action android:name="android.bluetooth.device.action.ACL_DISCONNECTED"/></intent-filter>
+    </receiver>
+    <service android:name=".Voznja" android:exported="false" android:foregroundServiceType="location"/>
+    <provider android:name=".Slike" android:authorities="app.gradiliste.sati.slike" android:exported="false" android:grantUriPermissions="true"/>
+  </application>
+</manifest>
