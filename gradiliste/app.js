@@ -292,7 +292,7 @@ function otkljucaj(gotovo) {
 }
 function zakljucaj() {
   if (!vidi && !kesVidi) return;
-  vidi = kesVidi = false; if (dlg.open && !dlg.querySelector('form') && dlg.querySelector('.av,.rac')) zatvori(); // prozori s iznosom u kojima nema unosa
+  vidi = kesVidi = false; if (dlg.open && !dlg.querySelector('form') && dlg.querySelector('.av,.rac,.mjk')) zatvori(); // prozori s iznosom u kojima nema unosa
   if (tab !== 'todo') render();
 }
 function prenos() {
@@ -653,20 +653,31 @@ function kes(k = mk()) {
 }
 /* Iznosi se vide tek poslije otiska ili šifre, dok se ne izađe iz kartice */
 let kesVidi = false;
+const POMJ = '<button class="pomj" data-a="kespomj" data-f="kespomj" aria-label="Keš po mjesecima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.8 8.8 0 1 0 2.9-6.5L3.4 8.2M3.4 3.4v4.8h4.8M12.3 7.2v5.1l3.6 2.2"/></svg></button>';
 function vKesSkriven() {
-  return `<div class="sec"><div class="kes"><p>Ukupno keša za preuzeti</p><b aria-label="Iznos je sakriven">••••••</b></div><button class="pri veliko spusti" data-a="prikazikes">PRIKAŽI</button><p class="m">Iznosi se prikažu poslije otiska prsta ili šifre. Kad izađeš iz kartice, ponovo se sakriju.</p></div>`;
+  return `<div class="sec"><div class="kes">${POMJ}<p>Ukupno keša za preuzeti</p><b aria-label="Iznos je sakriven">••••••</b></div><button class="pri veliko spusti" data-a="prikazikes">PRIKAŽI</button><p class="m">Iznosi se prikažu poslije otiska prsta ili šifre. Kad izađeš iz kartice, ponovo se sakriju.</p></div>`;
 }
 function vKes() {
   if (!kesVidi) return vKesSkriven();
   const x = kes(), dva = dvije(), KM = (a, b) => money(uEuru() ? b : a), E = (a, b) => money(uEuru() ? a : b), v1 = uEuru() ? 'KM' : esc(S.valuta);
   const red = (t, a, b, kl = '') => `<tr class="${kl}"><th scope="row">${t}</th><td>${KM(a, b)}</td>${dva ? `<td>${E(a, b)}</td>` : ''}</tr>`;
   const fali = x.o.reduce((s, r) => s + r.fali, 0), bez = x.o.filter(r => r.satnica == null && r.fiksno == null).length, minus = x.o.filter(r => r.ost < 0).length;
-  return `<div class="sec"><div class="kes num"><p>Ukupno keša za preuzeti</p><b>${KM(x.uk, x.uk2)} ${v1}</b>${dva ? `<b>${E(x.uk, x.uk2)} EUR</b>` : ''}</div>
+  return `<div class="sec"><div class="kes num">${POMJ}<p>Ukupno keša za preuzeti</p><b>${KM(x.uk, x.uk2)} ${v1}</b>${dva ? `<b>${E(x.uk, x.uk2)} EUR</b>` : ''}</div>
     <table class="num"><thead><tr><td></td><th scope="col">${v1}</th>${dva ? '<th scope="col">EUR</th>' : ''}</tr></thead><tbody>
       ${red(JAVNA && x.red ? 'Plate i redovni troškovi' : 'Plate u kešu', x.plate, x.plate2)}${red('Troškovi', x.tr, x.tr2)}${red('Ukupno', x.uk, x.uk2, 'jak')}</tbody></table>
     ${fali || bez ? `<p class="bad">Iznos za plate još nije potpun: ${[fali ? `na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} nisu upisani sati` : '', bez ? `bez satnice ${radnika(bez)}` : ''].filter(Boolean).join(', ')}.</p>` : ''}
     ${minus ? `<p class="m">Na banku je više od zarade: ${radnika(minus)}. Njihov minus ne umanjuje keš za ostale.</p>` : ''}
     <p class="m">Plate su poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button class="pri" data-a="slikakes">Napravi sliku</button><button data-a="sakrij">Sakrij iznose</button></div>`;
+}
+/* Keš po mjesecima: isti iznosi kao u kartici Keš, za mjesece do ovog u kojima je bilo radnika ili troškova */
+const kesMjeseci = () => Object.keys(S.mjeseci).filter(k => k <= mk(T.y, T.m) && (Object.keys(S.mjeseci[k].spisak).length || sviTroskovi(k))).sort();
+function formaKesMjeseci(god = String(T.y)) {
+  const sve = kesMjeseci(), godine = [...new Set([...sve.map(k => k.slice(0, 4)), String(T.y)])].sort(), i = godine.indexOf(god), dva = dvije(), v1 = uEuru() ? 'KM' : esc(S.valuta);
+  const l = sve.filter(k => k.startsWith(god)).map(k => { const x = kes(k); return { k, a: uEuru() ? x.uk2 : x.uk, b: uEuru() ? x.uk : x.uk2 }; }).reverse(), zb = p => money(l.reduce((s, x) => r2(s + x[p]), 0));
+  const strel = (j, z, t) => `<button type="button" data-a="kesgodina" data-v="${godine[j] || ''}" aria-label="${t}"${godine[j] ? '' : ' disabled'}>${z}</button>`;
+  otvori(`<div class="f mjk"><div class="god">${strel(i - 1, '‹', 'Ranija godina')}<h2 class="num">${god}.</h2>${strel(i + 1, '›', 'Kasnija godina')}</div>
+    <div class="kes num"><p>Ukupno keša u ${god}.</p><b>${zb('a')} ${v1}</b>${dva ? `<b>${zb('b')} EUR</b>` : ''}</div>
+    ${l.length ? `<table class="num"><thead><tr><td></td><th scope="col">${v1}</th>${dva ? '<th scope="col">EUR</th>' : ''}</tr></thead><tbody>${l.map(x => `<tr><th scope="row">${MJ[x.k.slice(5) - 1]}${x.k === mk(T.y, T.m) ? '<small class="m"> do sada</small>' : ''}</th><td>${money(x.a)}</td>${dva ? `<td>${money(x.b)}</td>` : ''}</tr>`).join('')}</tbody></table><p class="m">Za svaki mjesec je isti iznos kao u kartici Keš: plate u kešu i troškovi.</p>` : '<p>U ovoj godini još nema podataka.</p>'}<button class="pri dno" data-a="zatvori">Zatvori</button></div>`);
 }
 /* Slika kartice Keš za slanje drugima. Iznos iz početnog stanja je i ovdje u platama, pa red to i kaže. */
 async function slikaKes() {
@@ -1961,7 +1972,9 @@ const A = {
   slikakes() { slikaKes(); },
   novasifra() { novaSifra(() => { render(); toast('Šifra je sačuvana.'); }); },
   privatnost() { otvori('<div class="f"><h2>Privatnost</h2><p>Radnici, sati, troškovi i slike računa ostaju na ovom telefonu. Aplikacija ih ne šalje nama niti bilo kome. Napuste ga samo kad ti sačuvaš ili pošalješ kopiju, tabelu ili poruku, uključiš automatsku kopiju, ili ako tvoj telefon pravi Googleovu rezervnu kopiju aplikacija.</p><p>Podatke brišeš u aplikaciji ili brisanjem same aplikacije. Prije upisa tuđih podataka obavijesti radnike, jer si ti odgovoran za njih.</p><h2>Izvori</h2><p>Karta: © OpenStreetMap contributors i Overture Maps Foundation, licenca ODbL 1.0 (openstreetmap.org/copyright). Fontovi: Arimo, Great Vibes i Montserrat, licenca SIL OFL 1.1.</p><button class="pri" data-a="zatvori">Zatvori</button></div>'); },
-  prikazikes() { potvrdi({ opis: 'Prikaz iznosa u kartici Keš', naslov: 'Prikaži iznose', tekst: '', dugme: 'Prikaži', iliSifra: true, gotovo() { vidi = kesVidi = true; render(); } }); },
+  prikazikes(b, poslije) { potvrdi({ opis: 'Prikaz iznosa u kartici Keš', naslov: 'Prikaži iznose', tekst: '', dugme: 'Prikaži', iliSifra: true, gotovo() { vidi = kesVidi = true; render(); if (poslije) poslije(); } }); },
+  kespomj(b) { if (kesVidi) formaKesMjeseci(); else A.prikazikes(b, () => formaKesMjeseci()); },
+  kesgodina(b) { formaKesMjeseci(b.dataset.v); },
   prikazi() { otkljucaj(() => {}); },
   sakrij: zakljucaj,
   brisisvetroskove: obrisiSveTroskove,
