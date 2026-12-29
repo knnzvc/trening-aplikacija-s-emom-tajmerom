@@ -11,8 +11,8 @@ import java.util.concurrent.*;
 import org.json.*;
 
 /**
- * Gorivo s drugog telefona dok aplikacija nije otvorena: svakih pola sata pita bazu ima li nešto novo. Upisuje ga ista stranica kao i inače (app.js),
- * samo bez ekrana, pa obavještenje da je neko nasuo više od predviđenog ne čeka da se aplikacija otvori.
+ * Gorivo s drugog telefona dok aplikacija nije otvorena: svakih 15 minuta (češće Android ne dozvoljava) pita bazu ima li nešto novo. Upisuje ga ista stranica kao i inače (app.js),
+ * samo bez ekrana, pa obavještenja o sipanju i o tome da je neko nasuo više od predviđenog ne čekaju da se aplikacija otvori.
  */
 public class Pozadina extends JobService {
     static final int POSAO = 2;
@@ -26,8 +26,9 @@ public class Pozadina extends JobService {
 
     static void zakazi(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (js.getPendingJob(POSAO) == null)
-            js.schedule(new JobInfo.Builder(POSAO, new ComponentName(c, Pozadina.class)).setPeriodic(30 * 60000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
+        JobInfo j = js.getPendingJob(POSAO);
+        if (j == null || j.getIntervalMillis() != 15 * 60000L) // do verzije 7.2 je bilo pola sata
+            js.schedule(new JobInfo.Builder(POSAO, new ComponentName(c, Pozadina.class)).setPeriodic(15 * 60000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
     }
     static void otkazi(Context c) { c.getSystemService(JobScheduler.class).cancel(POSAO); }
 
@@ -120,6 +121,7 @@ public class Pozadina extends JobService {
             return ok;
         }
         @JavascriptInterface public boolean fuelAlert(String naslov, String tekst, boolean novo) { return Podsjetnik.gorivo(c, naslov, tekst, novo); }
+        @JavascriptInterface public void fuelIn(String l) { Podsjetnik.sipanja(c, l); }
         @JavascriptInterface public void vezaUzmi(String baza, String tajna, String poznato) { /* već je preuzeto */ }
         @JavascriptInterface public String pozadina() { return novo; }
         @JavascriptInterface public void gotovo() { glavna.post(new Runnable() { @Override public void run() { kraj(); } }); }

@@ -63,7 +63,7 @@ public class Main extends Activity {
         });
         if (Build.VERSION.SDK_INT >= 35 && getApplicationInfo().targetSdkVersion >= 35) { // Android tada crta stranicu i ispod traka telefona, pa joj se ostavi mjesto
             android.widget.FrameLayout okvir = new android.widget.FrameLayout(this);
-            okvir.setBackgroundColor(0xff232a27);
+            okvir.setBackgroundColor(0xff1a3e62);
             okvir.addView(web);
             okvir.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets w) {
@@ -82,12 +82,12 @@ public class Main extends Activity {
     }
 
     /** Tamna tema iz podešavanja aplikacije: pozadina dok se stranica učitava, padajući meniji i početni ekran telefona. */
-    private static final int TAMNA = 0xff111715;
+    private static final int TAMNA = 0xff0e1a27;
     private boolean tamno() { return getPreferences(MODE_PRIVATE).getBoolean("tamno", false); }
     private void tema(boolean t) {
         setTheme(t ? R.style.D : R.style.T);
         web.setBackgroundColor(t ? TAMNA : 0xffffffff);
-        int traka = 0xff232a27; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
+        int traka = 0xff1a3e62; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
         getWindow().setStatusBarColor(traka);
         getWindow().setNavigationBarColor(traka);
         getWindow().setBackgroundDrawable(new ColorDrawable(t ? TAMNA : 0xffffffff));
@@ -129,6 +129,7 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
         else if (i.getBooleanExtra("zadaci", false)) js("self.otvoriZadatke&&otvoriZadatke()");
         else if (i.getBooleanExtra("htz", false)) js("self.otvoriHtz&&otvoriHtz()");
+        else if (i.getBooleanExtra("sipanje", false)) js("self.otvoriSipanje&&otvoriSipanje()");
         else if (i.getBooleanExtra("gorivo", false)) js("self.otvoriGorivo&&otvoriGorivo()");
         else if (i.getBooleanExtra("dnevnik", false)) js("self.otvoriDnevnik&&otvoriDnevnik()");
         else if (i.getBooleanExtra("dan", false)) js("self.otvoriDan&&otvoriDan()");
@@ -252,6 +253,7 @@ public class Main extends Activity {
         @JavascriptInterface public void setDayOff() { Podsjetnik.preskoci(Main.this); }
 
         /** Obavještenje obrisano na zvoncetu skida se i s telefona. */
+        @JavascriptInterface public void fuelIn(String l) { Podsjetnik.sipanja(Main.this, l); }
         @JavascriptInterface public void dismiss(String kljuc) { Podsjetnik.skloni(Main.this, kljuc); }
 
         /** Pita za obavještenja ako još nisu dozvoljena. */

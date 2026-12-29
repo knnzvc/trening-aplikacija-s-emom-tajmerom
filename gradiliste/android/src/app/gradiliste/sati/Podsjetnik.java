@@ -24,7 +24,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -229,6 +229,7 @@ public class Podsjetnik extends BroadcastReceiver {
             case "sati": return SATI;
             case "poruka": return PORUKA;
             case "gorivo": return GORIVO;
+            case "sipanje": return SIPANJE;
             case "reg": return REGISTRACIJA;
             case "htz": return HTZ;
             case "kvar": return KVAR;
@@ -298,7 +299,7 @@ public class Podsjetnik extends BroadcastReceiver {
     private static Notification.Builder gradi(Context c, String naslov, String tekst) {
         NotificationChannel k = new NotificationChannel(KANAL, "Podsjetnici", NotificationManager.IMPORTANCE_HIGH);
         nm(c).createNotificationChannel(k);
-        return new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff1f5a47).setContentTitle(naslov).setContentText(tekst)
+        return new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff1a3e62).setContentTitle(naslov).setContentText(tekst)
             .setStyle(new Notification.BigTextStyle().bigText(tekst)).setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true);
     }
 
@@ -356,7 +357,7 @@ public class Podsjetnik extends BroadcastReceiver {
         List<String> obrisani = new ArrayList<>();
         if (id == HTZ) for (String x : kljuc.substring(4).split(",")) obrisani.add(x.split("\\|")[0]);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
-            if (s.getId() != id || ((id == REGISTRACIJA || id == KVAR) && !k[1].equals(s.getTag()))) continue;
+            if (s.getId() != id || ((id == REGISTRACIJA || id == KVAR || id == SIPANJE) && !k[1].equals(s.getTag()))) continue;
             if (id == HTZ) { // ostali radnici iz istog obavještenja ostaju
                 List<String> oznaka = new ArrayList<>(Arrays.asList(s.getTag().split(",")));
                 if (!oznaka.removeAll(obrisani)) continue;
@@ -398,6 +399,18 @@ public class Podsjetnik extends BroadcastReceiver {
         for (StatusBarNotification s : nm(c).getActiveNotifications()) if (s.getId() == GORIVO) stoji = true;
         if (novo || stoji) nm(c).notify(GORIVO, gradi(c, naslov, tekst).setOnlyAlertOnce(!novo).setContentIntent(otvori(c, 12, "gorivo")).build());
         return true;
+    }
+
+    /** Gorivo stiglo s drugog telefona: za svako sipanje posebno obavještenje. l = [{id, naslov, tekst}], piše ga javiSipanja() u app.js. */
+    static void sipanja(Context c, String l) {
+        if (!ukljucen(c)) return;
+        try {
+            JSONArray a = new JSONArray(l);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                nm(c).notify(o.getString("id"), SIPANJE, gradi(c, o.getString("naslov"), o.getString("tekst")).setContentIntent(otvori(c, 14, "sipanje")).build());
+            }
+        } catch (JSONException e) { /* piše ga ista verzija app.js */ }
     }
 
     /** Jedno obavještenje za sve nezavršene; svaki sat zamijeni prethodno. */
@@ -464,7 +477,7 @@ public class Podsjetnik extends BroadcastReceiver {
             }
             if (s.getId() == VECERE) { vecere(c, true); continue; }
             if (s.getId() == ZADACI) { zadaci(c, true); continue; }
-            if (s.getId() == GORIVO) continue;
+            if (s.getId() == GORIVO || s.getId() == SIPANJE) continue;
             if (s.getId() == DNEVNIK) { if (imaDnevnik(podaci(c), Calendar.getInstance())) nm(c).cancel(DNEVNIK); continue; }
             int[] p = danas(c);
             int n = p[0];

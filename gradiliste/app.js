@@ -141,7 +141,7 @@ function save() {
 }
 
 const danas = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; };
-let doba = '', T = danas(), cur = { ...T }, tab = 'dan';
+let doba = '', T = danas(), cur = { ...T }, tab = 'pocetna', grupa = '';
 const noviId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const mk = (y = cur.y, m = cur.m) => `${y}-${p2(m + 1)}`;
 const naziv = k => `${MJ[k.slice(5) - 1]} ${k.slice(0, 4)}`;
@@ -265,27 +265,65 @@ function tema() {
   document.documentElement.classList.toggle('tamno', tamnoSad = !!S.tamno); if (N && N.theme) N.theme(tamnoSad);
 }
 /* Kartica s današnjim danom na dnu ekrana */
+/* Cjeline aplikacije: s početnog ekrana se ulazi u cjelinu, a na dnu su samo njene kartice. Mjesec pripada i šihterici i novcu. */
+const GRUPE = { sihterica: ['spisak', 'dan', 'mjesec', 'dnevnik'], novac: ['kes', 'troskovi', 'mjesec'], masine: ['gorivo', 'vozila', 'kvarovi'] };
+const NAZIVI = { spisak: 'Radnici', mjesec: 'Mjesec', dnevnik: 'Dnevnik', kes: 'Keš', troskovi: 'Troškovi', gorivo: 'Gorivo', vozila: 'Vozila', kvarovi: 'Kvarovi' };
+const ikona = d => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, IK = {
+  pocetna: '<path d="M3.5 11.5 12 4l8.5 7.5M6 10v10h4.5v-5.5h3V20H18V10"/>',
+  spisak: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2c2.2.9 3.5 3 3.5 5.8"/>',
+  mjesec: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5M8 14h2.5M13.5 14H16M8 17.2h2.5"/>',
+  dnevnik: '<path d="M6 3.5h12.5v17H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM8 3.5v17M11.5 8.5h4M11.5 12h4"/>',
+  kes: '<rect x="2.5" y="6" width="19" height="12.5" rx="2"/><circle cx="12" cy="12.2" r="2.8"/><path d="M6 12.2h.1M17.9 12.2h.1"/>',
+  troskovi: '<path d="M5 3.5 7.3 5l2.4-1.5L12 5l2.3-1.5L16.7 5 19 3.5v17L16.7 19l-2.4 1.5L12 19l-2.3 1.5L7.3 19 5 20.5ZM8.5 9.5h7M8.5 13.5h7"/>',
+  gorivo: '<path d="M4 20.5v-15a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15M2.5 20.5h13M6.8 6.5h4.4v4H6.8ZM14 12h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.7 1.7 0 0 0 3.4 0V9l-3-3"/>',
+  vozila: '<path d="M2.5 16.5V6.5h11v10M13.5 9.5h4l4 3.7v3.3h-2M2.5 16.5H5M9 16.5h6"/><circle cx="7" cy="17" r="2"/><circle cx="17.2" cy="17" r="2"/>',
+  kvarovi: '<path d="M20.5 7.2a5 5 0 0 1-6.7 5.5L7 19.5A1.8 1.8 0 0 1 4.5 17l6.8-6.8a5 5 0 0 1 5.5-6.7l-2.6 2.8.5 3 3 .5Z"/>',
+  info: '<path d="M8 3.5 3.5 20.5M16 3.5l4.5 17M12 4v3M12 10.5v3M12 17v3.5"/>',
+  todo: '<path d="m3.5 6.5 1.8 1.8L8.5 5M3.5 16l1.8 1.8 3.2-3.3M12 7h8.5M12 16.5h8.5"/>',
+  mat: '<path d="M3.5 20.5v-6h7.5v6ZM13 20.5v-6h7.5v6ZM8.2 12.5v-6h7.6v6Z"/>',
+  rad: '<path d="M5 17a7 7 0 0 1 14 0M3 17h18v3H3ZM10 10.3V6.5h4v3.8"/>',
+  rec: '<path d="M9.5 3.5h5M10.5 3.5V9L5 18.5a1.4 1.4 0 0 0 1.2 2h11.6a1.4 1.4 0 0 0 1.2-2L13.5 9V3.5M7.8 14.5h8.4"/>'
+};
+/* Početni ekran: iznosi se ovdje nikad ne pišu */
+function vPocetna() {
+  const sp = spisak(), d = mj().dani[T.d] || {}, tu = sp.filter(x => x.id in d), bez = tu.filter(x => d[x.id] == null && x.fiksno == null).length, kv = S.kvarovi.filter(q => !q.popravljeno).length, z = otvoreni().length, pct = ukupnoPct();
+  const p = (v, g, kl, znak, ime, opis) => `<button class="plo ${kl}" data-a="tab" data-v="${v}" data-g="${g}" data-f="p${v}"><span class="kr">${znak}</span><span class="g"><b>${ime}</b><small>${opis}</small></span></button>`;
+  return `<div class="ploce">${p('dan', 'sihterica', 'sir2', CEKIC, 'Šihterica', !sp.length ? 'Radnici, sati i dnevnik' : !tu.length ? 'Označi ko je danas na poslu' : `Danas na poslu: ${tu.length} od ${sp.length}${nudiSate() && bez ? `<br>Još bez sati: ${radnika(bez)}` : ''}`)}
+    ${p('kes', 'novac', '', ikona(IK.kes), 'Novac', 'Keš, troškovi i mjesečni pregled')}${p('info', '', '', ikona(IK.info), esc(PUT()), pct ? `${kolicina(Math.round(pct * 10) / 10)}\u00a0% završeno` : 'Trasa, materijali i radovi')}
+    ${p('gorivo', 'masine', '', ikona(IK.vozila), 'Mašine i gorivo', kv ? `U kvaru: ${kv}` : 'Vozila, gorivo i kvarovi')}${p('todo', '', 'ztd', ikona(IK.todo), 'TO DO', z ? `Nezavršeno: ${z}` : 'Nema otvorenih zadataka')}
+    ${p('vise', '', 'sir2 sivo', ZUPC, 'Podešavanja', 'Zaključano otiskom ili šifrom')}</div>`;
+}
+/* Kartice na dnu: Početna i kartice cjeline, a izvan cjelina prečice na druge cjeline */
+function dnoKartice() {
+  const k = (a, v, t, ik, on, kl = '', g = '') => `<button data-a="${a}" data-v="${v}" data-f="t${v}"${g ? ` data-g="${g}"` : ''} class="${kl}${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''}>${ik ? ikona(IK[ik]) : ''}<span>${t}</span></button>`, doma = k('tab', 'pocetna', 'Početna', 'pocetna');
+  if (tab === 'info' && stavkeSve().length) return doma + k('infoIdi', '', esc(PUT()), 'info', !['mat', 'rad', 'rec'].includes(infoDio())) + k('infoIdi', 'mat', 'Materijali', 'mat', infoDio() === 'mat') + k('infoIdi', 'rad', 'Radovi', 'rad', infoDio() === 'rad') + k('infoIdi', 'rec', 'Beton', 'rec', infoDio() === 'rec');
+  if (!GRUPE[grupa]) return doma + k('tab', 'dan', 'Šihterica', 'spisak', false, '', 'sihterica') + k('tab', 'kes', 'Novac', 'kes', false, '', 'novac') + k('tab', 'info', esc(PUT()), 'info', tab === 'info') + k('tab', 'gorivo', 'Mašine', 'vozila', false, '', 'masine');
+  return doma + GRUPE[grupa].map(v => v === 'dan' ? `<button data-a="tab" data-v="dan" data-f="tdan" aria-label="${DANAS()}" class="dn${tab === v ? ' on' : ''}"${tab === v ? ' aria-current="page"' : ''}>${DANAS().split(' ').map(x => `<span>${x}</span>`).join('')}</button>` : k('tab', v, NAZIVI[v], v, tab === v)).join('');
+}
 const DANAS = () => { const d = DAN[new Date(T.y, T.m, T.d).getDay()]; return `${d[0].toUpperCase()}${d.slice(1)}, ${T.d}.${T.m + 1}.`; };
 function render() {
   tema(); document.documentElement.style.setProperty('--sl', parseFloat(getComputedStyle(document.body).fontSize) / 17 || 1); // koliko telefon uvećava slova; 17px je veličina iz index.html
   if (tab !== 'kes') kesVidi = false; if (tab !== 'info') infoPod = null;
   const fokus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
   const poDanu = tab === 'dan', dt = new Date(cur.y, cur.m, cur.d);
+  if (tab === 'pocetna') cur = { ...T };
+  if (!(GRUPE[grupa] || []).includes(tab)) grupa = Object.keys(GRUPE).find(g => GRUPE[g].includes(tab)) || '';
+  document.body.className = tab === 'pocetna' ? 'poc' : '';
   $('#top').className = poDanu ? 'zuto' : '';
-  $('#top').innerHTML = `<div class="w">${tab === 'info' ? `${infoPod ? '<button data-a="infoNazad" data-f="p-" aria-label="Nazad">‹</button>' : '<i></i>'}<div class="t"><h1>${esc(infoNaslov()[0])}</h1><span>${esc(infoNaslov()[1])}</span></div>` : tab === 'vise' ? '<i></i><h1 class="t">Podešavanja</h1>' : tab === 'todo' ? `<i></i><div class="t"><h1>TO DO</h1><span>${DAN[new Date(T.y, T.m, T.d).getDay()]}, ${T.d}.${T.m + 1}.${T.y}.</span></div>` : `<button data-a="pomak" data-v="-1" data-f="p-" aria-label="${poDanu ? 'Prethodni dan' : 'Prethodni mjesec'}">‹</button>
+  $('#top').innerHTML = `<div class="w">${tab === 'pocetna' ? `<i></i><div class="t"><h1>Градилиште</h1><span>${DANAS()}${T.y}.</span></div>` : tab === 'info' ? `${infoPod ? '<button data-a="infoNazad" data-f="p-" aria-label="Nazad">‹</button>' : '<i></i>'}<div class="t"><h1>${esc(infoNaslov()[0])}</h1><span>${esc(infoNaslov()[1])}</span></div>` : tab === 'vise' ? '<i></i><h1 class="t">Podešavanja</h1>' : tab === 'todo' ? `<i></i><div class="t"><h1>TO DO</h1><span>${DAN[new Date(T.y, T.m, T.d).getDay()]}, ${T.d}.${T.m + 1}.${T.y}.</span></div>` : `<button data-a="pomak" data-v="-1" data-f="p-" aria-label="${poDanu ? 'Prethodni dan' : 'Prethodni mjesec'}">‹</button>
     <div class="t">${poDanu ? `<h1>${cur.d}. ${MJ[cur.m].toLowerCase()} ${cur.y}.</h1><span>${isT() ? 'danas, ' : ''}${DAN[dt.getDay()]}</span>` : `<h1>${naziv(mk())}.</h1><span>${{ spisak: traze ? 'ko traži posao' : 'spisak radnika', mjesec: 'pregled mjeseca', troskovi: 'troškovi', kes: 'keš za preuzimanje', dnevnik: 'dnevnik radova', gorivo: 'gorivo', kvarovi: 'kvarovi', vozila: 'vozila i mašine' }[tab]}</span>`}</div>
     <button data-a="pomak" data-v="1" data-f="p+" aria-label="${poDanu ? 'Sljedeći dan' : 'Sljedeći mjesec'}">›</button>`}${zvonce()}</div>`;
   if (poDanu) doba = kojeDoba();
-  $('#nav').innerHTML = [['dan', DANAS()], ['todo', `TO DO${otvoreni().length ? ` (${otvoreni().length})` : ''}`], ['spisak', 'Radnici'], ['dnevnik', 'Dnevnik'], ['gorivo', 'Gorivo'], ['vozila', 'Vozila'], ['kvarovi', 'Kvarovi'], ['troskovi', 'Troškovi'], ['mjesec', 'Mjesec'], ['kes', 'Keš'], ['info', esc(PUT())], ['vise', ZUPC]]
-    .map(([k, t]) => `<button data-a="tab" data-v="${k}" data-f="t${k}" class="${{ dan: 'dn', vise: 'vs', info: 'in' }[k] || ''}${tab === k ? ' on' : ''}"${tab === k ? ' aria-current="page"' : ''}${k === 'vise' ? ' aria-label="Podešavanja"' : ''}>${t}</button>`).join('');
-  app.innerHTML = { dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: vTroskovi, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, info: vInfo, vise: vVise }[tab]() +
+  $('#nav').innerHTML = tab === 'pocetna' ? '' : dnoKartice();
+  if (tab === 'pocetna') pocetnaSad = vPocetna();
+  app.innerHTML = { pocetna: vPocetna, dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: vTroskovi, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, info: vInfo, vise: vVise }[tab]() +
     (!S.slika && !S.potpis && !self.AUTOR ? '' : `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}${self.AUTOR ? `<small class="autor">${esc(self.AUTOR)}</small>` : ''}</div>`);
   if (fokus) { const e = document.querySelector(`[data-f="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (e.type === 'text') e.setSelectionRange(e.value.length, e.value.length); } }
 }
 
 /* Svi iznosi su sakriveni do otiska ili šifre, i ponovo kad aplikacija ode s ekrana.
    Na ekranu se iznos ispisuje samo kroz iznos/iznosC/iznosS, a radnje iz ZAKLJUCANO traže otključavanje. */
-let vidi = false;
+let vidi = false, pocetnaSad = '';
 const TACKE = '•••', iznos = n => vidi ? money(n) : TACKE, iznosC = n => vidi ? cijeli(n) : TACKE, iznosS = n => vidi ? fsat(n) : TACKE;
 const dugmeIznosi = () => `<button data-a="${vidi ? 'sakrij' : 'prikazi'}" data-f="iznosi">${vidi ? 'Sakrij iznose' : 'Prikaži iznose'}</button>`;
 function otkljucaj(gotovo) {
@@ -688,15 +726,15 @@ async function slikaKes() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   await Promise.all(['600', '800'].map(d => document.fonts.load(`${d} 40px Montserrat`, 'Plaćš')));
   const t = (s, X, y, vel, boja, deb = 600, kraj = 'left', sir = W) => { g.fillStyle = boja; g.textAlign = kraj; do g.font = `${deb} ${vel}px ${F}`; while (g.measureText(s).width > sir && (vel -= 2) > 16); g.fillText(s, X, y); };
-  g.fillStyle = '#e4eae5'; g.fillRect(0, 0, W, H); g.fillStyle = '#232a27'; g.fillRect(0, 0, W, 450);
-  t(`Keš, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 100, 48, '#fff', 800); t('Ukupno keša za preuzeti', 60, 200, 36, '#f5c542');
-  t(`${KM(x.uk, x.uk2)} ${v1}`, 60, 305, 92, '#fff', 800, 'left', W - 120); if (dva) t(`${E(x.uk, x.uk2)} EUR`, 60, 390, 56, '#f5c542', 800, 'left', W - 120);
-  t(v1, dva ? 770 : 1020, 520, 32, '#56635c', 600, 'right'); if (dva) t('EUR', 1020, 520, 32, '#56635c', 600, 'right');
+  g.fillStyle = '#e0ebf5'; g.fillRect(0, 0, W, H); g.fillStyle = '#1a3e62'; g.fillRect(0, 0, W, 450);
+  t(`Keš, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 100, 48, '#fff', 800); t('Ukupno keša za preuzeti', 60, 200, 36, '#c3d9ec');
+  t(`${KM(x.uk, x.uk2)} ${v1}`, 60, 305, 92, '#fff', 800, 'left', W - 120); if (dva) t(`${E(x.uk, x.uk2)} EUR`, 60, 390, 56, '#c3d9ec', 800, 'left', W - 120);
+  t(v1, dva ? 770 : 1020, 520, 32, '#51647a', 600, 'right'); if (dva) t('EUR', 1020, 520, 32, '#51647a', 600, 'right');
   [[x.red ? 'Plate i redovni troškovi' : 'Plate u kešu', x.plate, x.plate2], ['Troškovi', x.tr, x.tr2], ['Ukupno', x.uk, x.uk2]].forEach(([n, a, b], i) => {
-    const y = 545 + i * 105, jak = i === 2; g.fillStyle = jak ? '#1f5a47' : '#fff'; g.fillRect(40, y, W - 80, 95); const boja = jak ? '#fff' : '#1b2420', d = jak ? 800 : 600;
+    const y = 545 + i * 105, jak = i === 2; g.fillStyle = jak ? '#3e6c9f' : '#fff'; g.fillRect(40, y, W - 80, 95); const boja = jak ? '#fff' : '#14293f', d = jak ? 800 : 600;
     t(n, 60, y + 61, 38, boja, d, 'left', dva ? 460 : 640); t(KM(a, b), dva ? 770 : 1020, y + 61, 38, boja, d, 'right', 235); if (dva) t(E(a, b), 1020, y + 61, 38, boja, d, 'right', 225);
   });
-  t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905, 28, '#56635c'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965, 30, '#a3200d');
+  t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905, 28, '#51647a'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965, 30, '#a3200d');
   preuzmi(`Kes-${mk()}.png`, Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), z => z.charCodeAt(0)), PNG);
 }
 function podsjetnici(st) {
@@ -847,12 +885,26 @@ function crtajMirno() {
   const bio = scrollY ? [...redovi()].filter(([, b]) => b).map(([k, b]) => [k, y(b)]).sort(([, p], [, q]) => Math.abs(p - innerHeight / 2) - Math.abs(q - innerHeight / 2)).slice(0, 5) : [];
   render(); const z = redovi(), p = bio.filter(([k]) => z.get(k)).map(([k, v]) => y(z.get(k)) - v).sort((a, b) => a - b); if (p.length) scrollBy(0, p[p.length >> 1]); // srednji pomak: jedan red se možda baš premjestio
 }
+/* Svako sipanje koje samo stigne s drugog telefona ima svoje obavještenje, na telefonu i na zvoncetu. S.stigla: [{id, s, t}] iz zadnja 24 sata. */
+const stigla = () => (Array.isArray(S.stigla) ? S.stigla : []).filter(x => x && typeof x.id === 'string' && Math.abs(Date.now() - x.t) < 864e5);
+function opisSipanja(q, ime) {
+  const [y, m] = q.k.split('-').map(Number), d = DAN[new Date(y, m - 1, q.dan).getDay()], ko = q.vozilo ? 'v:' + q.vozilo : q.radnik ? 'r:' + q.radnik : q.ko, uk = ko ? (mj(q.k).gorivo || []).filter(g => (g.vozilo ? 'v:' + g.vozilo : 'r:' + g.radnik) === ko).reduce((s, g) => s + g.litara, 0) : 0;
+  return { ime: ko ? (ko[0] === 'v' ? vozilo(ko.slice(2)).naziv : radnik(ko.slice(2)).ime) : ime, tekst: `${fmt(q.litara)} l, ${d} ${q.dan}.${m}.${ko ? ` Ukupno za ${MJ[m - 1].toLowerCase()}: ${fmt(uk)} l.` : ' Dodirni i odgovori kome da se upiše.'}` };
+}
+function javiSipanja(r, pita) {
+  if (!N || !N.fuelIn) return;
+  const l = [...[...r.dodano, ...r.izmijenjeno].map(q => [q, r.izmijenjeno.includes(q) ? 'Ispravljeno gorivo' : 'Nasuto gorivo']), ...pita.filter(q => q.litara > 0).map(q => [q, 'Gorivo čeka tvoj odgovor'])].map(([q, sta]) => { const o = opisSipanja(q, q.u.ime.trim()); return { id: q.u.id, naslov: `${sta}: ${o.ime}`, tekst: o.tekst }; });
+  /* Prvo povezivanje može donijeti cijeli mjesec odjednom */
+  if (l.length) N.fuelIn(JSON.stringify(l.length > 10 ? [{ id: 'vise', naslov: `Stiglo gorivo: ${sipanja(l.length)}`, tekst: 'Dodirni i pogledaj u kartici Gorivo.' }] : l));
+}
 /* Slanja iz baze se upisuju čim nije otvoren prozor i dok se ne nudi „Vrati“, da se ništa ne promijeni usred posla */
 function primiPristiglo() {
   if (losi || dlg.open || (!$('#toast').hidden && $('#toast button')) || !(pristiglo.length || Object.keys(sipac().ceka).length)) return;
-  const l = pristiglo.length ? pristiglo : [undefined], r = l.map(d => primiGorivo(d)).reduce((a, b) => ({ dodano: [...a.dodano, ...b.dodano], izmijenjeno: [...a.izmijenjeno, ...b.izmijenjeno], obrisano: a.obrisano + b.obrisano })), bilo = pristiglo.length; pristiglo = [];
+  const cekalo = new Set(pitanjaGoriva().map(q => q.u.id + q.s)), l = pristiglo.length ? pristiglo : [undefined], r = l.map(d => primiGorivo(d)).reduce((a, b) => ({ dodano: [...a.dodano, ...b.dodano], izmijenjeno: [...a.izmijenjeno, ...b.izmijenjeno], obrisano: a.obrisano + b.obrisano })), bilo = pristiglo.length; pristiglo = [];
   if (!bilo && !imaNovog(r)) return; if (povezano() && l.some(d => d && d.tajna === povezano().tajna)) povezano().radi = true; // „Vrati“ je možda vratilo stanje od prije prvog slanja
-  if (save() && imaNovog(r)) toast(`Stiglo gorivo: ${staJeStiglo(r)}.`); if (tab === 'gorivo') crtajMirno(); else osvjeziZvonce();
+  const stiglo = [...r.dodano, ...r.izmijenjeno], nova = new Set(stiglo.map(q => q.u.id)); if (stiglo.length) S.stigla = [...stigla().filter(x => !nova.has(x.id)), ...stiglo.map(q => ({ id: q.u.id, s: q.s, t: Date.now() }))].slice(-60);
+  const ok = save(); if (ok) javiSipanja(r, pitanjaGoriva().filter(q => !cekalo.has(q.u.id + q.s)));
+  if (ok && imaNovog(r)) toast(`Stiglo gorivo: ${staJeStiglo(r)}.`); if (tab === 'gorivo') crtajMirno(); else osvjeziZvonce();
 }
 /* Zadnje upisano slanje sa svakog telefona: {telefon: vrijeme} */
 const zadnjaSlanja = () => Object.fromEntries(Object.entries(sipac().zadnji).map(([tel, z]) => [tel, Math.max(0, ...Object.values(z))]));
@@ -945,6 +997,7 @@ function obavjestenja() {
   if (prvi) nova(`fale:${ranije.map(c => iso(c.y, c.m, c.d)).join()}`, `Fale sati za ${ranije.length > 1 ? rijec(ranije.length, 'dan', 'dana', 'dana') : prvi.i > 1 ? `${prvi.d}. ${MJ[prvi.m].toLowerCase()}` : 'juče'}`, ranije.length > 1 ? `${ranije.reverse().map(c => `${c.d}.${c.m + 1}.`).join(', ')} Dodir otvara prvi od njih.` : `Bez upisanih sati: ${radnika(prvi.n)}.`, naDan(prvi));
   if (t.d === dana(t.y, t.m) && min >= 720 && Object.keys(m.spisak).length && !m.poruka) nova(`poruka:${k}`, 'Pošalji radnicima poruku za sate', 'Zadnji je dan u mjesecu. Poruka je već napisana, šalje se preko Vibera.', self.otvoriPoruku);
   const q = pitanjaGoriva(); if (q.length) nova(`stiglo:${q.map(x => [x.vrsta, x.u.id, x.u.dan, x.u.litara].join('|')).join()}`, `Gorivo: ${cekaOdgovor(q.length)} odgovor`, 'Dodirni i odgovori, pa će se upisati u karticu Gorivo.', self.otvoriStiglo);
+  for (const x of stigla().reverse()) for (const mjes in S.mjeseci) for (const g of S.mjeseci[mjes].gorivo || []) if (g.id === x.id && g.s === x.s) { const o = opisSipanja({ ...g, k: mjes }); nova(`sipanje:${g.id}:${x.s}`, `Nasuto gorivo: ${esc(o.ime)}`, esc(o.tekst), () => { cur = mjes === mk(T.y, T.m) ? { ...T } : { y: +mjes.slice(0, 4), m: mjes.slice(5) - 1, d: 1 }; tab = 'gorivo'; render(); scrollTo(0, 0); }); }
   for (const p of zaPitati()) nova(`gorivo:${p.k}:${p.id}:${p.litara}`, `Više goriva od predviđenog: ${esc(p.ime)}`, `Nasuto ${fmt(p.litara)}&nbsp;l, a za ${MJ[p.k.slice(5) - 1].toLowerCase()} je predviđeno oko&nbsp;${p.kraj}&nbsp;l.`, () => { cur = p.k === mk(T.y, T.m) ? { ...T } : { y: +p.k.slice(0, 4), m: p.k.slice(5) - 1, d: 1 }; tab = 'gorivo'; render(); scrollTo(0, 0); formaPitanje(p.id); });
   for (const a of vozila()) { const r = registracija(a); if (r && r.hitno) nova(`reg:${a.id}:${a.istek}:${r.nivo}`, `Registracija: ${znakV(a.naziv)}`, `${r.dana < 0 ? 'Istekla je' : `Ističe ${r.dana ? `za ${rijec(r.dana, 'dan', 'dana', 'dana')}` : 'danas'},`} ${dmy(a.istek)} Kad je produžiš, dodirni i upiši novi datum.`, () => self.otvoriVozilo(a.id)); }
   for (const q of S.kvarovi) { const s = stariKvar(q); if (s) nova(s.k, `Još u kvaru: ${znakV(vozilo(q.vozilo).naziv)}`, `${znak(q.opis.length > 80 ? `${q.opis.slice(0, 78)}…` : q.opis)}<br>Već ${rijec(s.dana, 'dan', 'dana', 'dana')}. Dodirni i ponovo pošalji na Viber ili obriši kvar.`, () => self.otvoriKvar(q.id)); }
@@ -1009,6 +1062,7 @@ self.otvoriGorivo = () => {
     if (id) formaPitanje(id);
   }, sad && `[data-pitanje="${sad}"]`);
 };
+self.otvoriSipanje = () => cimMoze(() => { izObavjestenja('gorivo'); if (pitanjaGoriva().length) formaStiglo(); });
 /* Dnevnik i poruka radnicima se ne gube zatvaranjem, pa se otvoren prozor samo zamijeni današnjim */
 const umjesto = sta => { if (dlg.open && dlg.querySelector(sta)) zatvori(); };
 self.otvoriHtz = () => cimMoze(() => { traze = false; izObavjestenja('spisak'); formaPoruciHtz(); }, '.htzf[data-novo]');
@@ -1811,7 +1865,7 @@ function zvuk(koji) {
 const A = {
   ...INFO_A,
   tab(b) {
-    const v = b.dataset.v, idi = () => { if (v === 'dan') { T = danas(); cur = { ...T }; } tab = v; traze = false; infoPod = null; render(); scrollTo(0, 0); };
+    const v = b.dataset.v, idi = () => { if (v === 'dan') { T = danas(); cur = { ...T }; } tab = v; grupa = b.dataset.g || grupa; traze = false; infoPod = null; render(); scrollTo(0, 0); };
     if (v === 'vise' && tab !== 'vise') udjiUVise(idi); else idi(); if (v === 'gorivo') pratiVezu();
   },
   pomak(b) {
@@ -2039,7 +2093,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'valuta') izmjena(() => { S.valuta = e.target.value; });
 });
 for (const a of ['uredi', 'banka', 'avans', 'noviavans', 'rata', 'trosak', 'zad', 'racun', 'excel', 'pdf']) { const f = A[a]; A[a] = b => otkljucaj(() => f(b)); } // ZAKLJUCANO
-/* Svako otvaranje aplikacije počinje na današnjem danu. Izuzeci: nedovršen unos u prozoru i povratak iz Vibera, dijeljenja i sl. */
+/* Svako otvaranje aplikacije počinje na početnom ekranu. Izuzeci: nedovršen unos u prozoru i povratak iz Vibera, dijeljenja i sl. */
 let izvana = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { zakljucaj(); izvana = Date.now() - vani < 10000; vani = 0; return; }
@@ -2048,12 +2102,12 @@ document.addEventListener('visibilitychange', () => {
   if ((dlg.open && dlg.querySelector('form,canvas')) || (zad && zad.t.value.trim())) return;
   if (obav && performance.now() - obav < 5000) return; // dodir na obavještenje je već otvorio svoju karticu
   if (izvana) { if (bio && !isT()) { cur = { ...T }; render(); } if (dlg.open && dlg.querySelector('.obav')) formaObavjestenja(); return; }
-  zatvori(); cur = { ...T }; tab = 'dan'; render(); scrollTo(0, 0); pozdrav();
+  zatvori(); cur = { ...T }; tab = 'pocetna'; render(); scrollTo(0, 0); pozdrav();
 });
 /* Kad dođe vrijeme za kišni dan ili sate, otvoren ekran se sam promijeni */
 const kojeDoba = () => [nudiSate(), nudiKisu()].join();
-setInterval(() => { ocistiZadatke(); if (!document.hidden) { osvjeziZvonce(); pratiVezu(); } if (tab !== 'dan' || dlg.open || document.hidden) return; const x = kojeDoba(); if (x !== doba) render(); }, 20000);
-self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (tab === 'spisak' && traze) { traze = false; render(); scrollTo(0, 0); return true; } if (tab === 'info' && infoNazad()) return true; if (tab !== 'dan') { tab = 'dan'; render(); return true; } return false; };
+setInterval(() => { ocistiZadatke(); if (!document.hidden) { osvjeziZvonce(); pratiVezu(); } if (tab === 'pocetna' && !dlg.open && !document.hidden) { T = danas(); if (vPocetna() !== pocetnaSad) render(); } if (tab !== 'dan' || dlg.open || document.hidden) return; const x = kojeDoba(); if (x !== doba) render(); }, 20000);
+self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (tab === 'spisak' && traze) { traze = false; render(); scrollTo(0, 0); return true; } if (tab === 'info' && infoNazad()) return true; if (tab !== 'pocetna') { tab = 'pocetna'; render(); scrollTo(0, 0); return true; } return false; };
 const nacrt = S.nacrt; if (nacrt && /^\d{4}-\d\d$/.test(nacrt.k)) { cur = { y: +nacrt.k.slice(0, 4), m: nacrt.k.slice(5) - 1, d: 1 }; if (mk() === mk(T.y, T.m)) cur.d = T.d; tab = 'troskovi'; }
 if (N && N.pozadina) { // Pozadina.java: aplikacija nije otvorena, pa se samo upiše novo gorivo i javi ko je prešao predviđeno
   zapamtiProsle(); self.vezaStiglo(200, N.pozadina()); const kraj = () => racunaKm ? setTimeout(kraj, 300) : N.gotovo(); kraj();

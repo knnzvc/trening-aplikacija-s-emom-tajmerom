@@ -9,7 +9,7 @@ Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa sa
 - `podaci.js` – podaci o ugovorenom poslu, nije u repozitoriju, dodaje ga `android/build.sh` ako je zadat `PODACI`
 - `xlsx.js` – pravljenje Excel fajla
 - `pdf.js` – PDF za telefon: isplata, poručeni obroci, zahtjevi za ponudu
-- `android/src/app/gradiliste/sati/` – omotač: `Main.java` prikazuje stranicu, `Podaci.java` čuva podatke, `Pozadina.java` svakih pola sata preuzima gorivo dok aplikacija nije otvorena
+- `android/src/app/gradiliste/sati/` – omotač: `Main.java` prikazuje stranicu, `Podaci.java` čuva podatke, `Pozadina.java` svakih 15 minuta preuzima gorivo dok aplikacija nije otvorena
 - `android/src/app/gradiliste/veza/Veza.java` – put do baze, isti za obje aplikacije
 - `android/build.sh` – pravi potpisan APK (na vrhu piše šta treba). Nova verzija mora biti potpisana istim ključem i imati veći `versionCode`.
 

@@ -180,6 +180,8 @@ function infoNaslov() {
   const n = { trasa: ['O trasi', 'info za čitanje'], mat: ['Materijali', f], rad: ['Radovi', f], rec: ['Recepti za beton', 'okvirno, po klasama'], pred: ['Predmjeri', f], raz: ['Projekat i predmjer', 'poređenje količina'], tab: ['Tabele', f] }[infoPod]; if (n) return n;
   const m = materijali().l.find(x => x.kat === infoPod); return [m ? m.naziv : 'Materijal', f];
 }
+/* Dio kartice u kojem je otvoren ekran: kategorija pripada materijalima ili radovima, recept receptima */
+const infoDio = () => !infoPod ? '' : infoPod.startsWith('rec') ? 'rec' : UZ[infoPod] ? (RADOVI.includes(infoPod) ? 'rad' : 'mat') : infoPod;
 const infoNazad = () => { if (!infoPod) return false; infoPod = infoPod.startsWith('rec-') ? 'rec' : UZ[infoPod] ? (RADOVI.includes(infoPod) ? 'rad' : 'mat') : null; render(); scrollTo(0, 0); return true; };
 
 /* ---- PDF ---- */
@@ -236,7 +238,7 @@ self.stigaoExcel = async (ime, b64) => {
 };
 
 const INFO_A = {
-  infoIdi(b) { infoPod = b.dataset.v; render(); scrollTo(0, 0); }, infoNazad() { infoNazad(); },
+  infoIdi(b) { infoPod = b.dataset.v || null; render(); scrollTo(0, 0); }, infoNazad() { infoNazad(); },
   infoPct(b) {
     const id = b.dataset.id, x = fazeTrase().find(f => f.id === id);
     otvori(`<form><h2>${esc(POD() ? `${x.id}: ${x.naziv}` : x.naziv)}</h2><label>Završeno, %<input name="p" inputmode="decimal" value="${kolicina(pctFaze(id))}" autocomplete="off"></label><input type="range" name="r" min="0" max="100" step="1" value="${pctFaze(id)}" aria-label="Završeno, procenat"><p class="bad"></p><div class="row dno"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Sačuvaj</button></div></form>`, f => {
