@@ -124,6 +124,13 @@ public class Main extends Activity {
                 catch (ActivityNotFoundException e) { drive("greska", "Na telefonu nema preglednika."); }
             }});
         }
+        /** Pretraga vježbe na YouTubeu: otvara YouTube aplikaciju, a ako je nema, preglednik. */
+        @JavascriptInterface public void video(final String q) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))); }
+                catch (ActivityNotFoundException e) { android.widget.Toast.makeText(Main.this, "Na telefonu nema YouTubea ni preglednika.", android.widget.Toast.LENGTH_LONG).show(); }
+            }});
+        }
         @JavascriptInterface public String driveInfo() { String u = sp().getString("uri", ""); return u.isEmpty() ? "" : Uri.parse(u).getAuthority(); }
         @JavascriptInterface public void driveNovi() { biraj(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "trening-napredak.json"), 11); }
         @JavascriptInterface public void drivePostojeci() { biraj(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), 12); }
