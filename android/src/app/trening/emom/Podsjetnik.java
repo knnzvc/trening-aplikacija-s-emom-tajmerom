@@ -27,11 +27,18 @@ public class Podsjetnik extends BroadcastReceiver {
             }
             skloni(c, key.substring(0, key.indexOf(':')));
         }
+        if (Mir.POSLANO.equals(i.getAction())) {
+            if (getResultCode() != -1) Mir.nijePoslan(c, String.valueOf(i.getStringExtra("n")));
+            return;
+        }
+        Mir.provjeri(c);
         obradi(c);
     }
 
     /** Prikaži sve što je dospjelo i zakaži sljedeće. */
     static synchronized void obradi(Context c) {
+        // tokom treninga ništa ne stiže; Mir.iskljuci poziva ovo ponovo i tada stiže sve što je čekalo
+        if (Mir.cekaj(c)) { zakazi(c, 0); return; }
         SharedPreferences s = sp(c);
         String json = s.getString("list", "[]");
         long now = System.currentTimeMillis(), last = Math.min(s.getLong("last", now), now);
@@ -44,9 +51,12 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     private static void zakazi(Context c, long at) {
+        alarm(c, at, PendingIntent.getBroadcast(c, 1, new Intent(c, Podsjetnik.class).setAction(ALARM),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    static void alarm(Context c, long at, PendingIntent pi) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        PendingIntent pi = PendingIntent.getBroadcast(c, 1, new Intent(c, Podsjetnik.class).setAction(ALARM),
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.cancel(pi);
         if (at == 0) return;
         try {

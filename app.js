@@ -42,7 +42,7 @@ const light=()=>{const w=week();return w>0&&w%4===0};
 let V='danas',sel=null,act=LS.get('act'),ed=null,T=LS.get('T'),R=LS.get('R'),F={},len=0,home=LS.get('home')||{},sum=null,pick=null,met='tot',dirty=false,tt=0;
 // izbor „u stanu“ važi samo za dan kad je izabran
 const doma=id=>!!STAN[id]&&home[id]===key();
-const keep=()=>{LS.set('act',act);LS.set('T',T);LS.set('R',R)};
+const keep=()=>{LS.set('act',act);LS.set('T',T);LS.set('R',R);mirno()};
 const toast=(m,u)=>{const t=$('#toast');clearTimeout(tt);t.innerHTML='<span>'+esc(m)+'</span>'+(u?'<button>Vrati</button>':'');t.hidden=false;if(u)t.querySelector('button').onclick=()=>{u();t.hidden=true;draw()};tt=setTimeout(()=>t.hidden=true,u?8000:4000)};
 const tgt=e=>e.tgt||(e.fail?'do 2 prije otkaza'+(e.hi?', cilj '+e.lo+'–'+e.hi:''):(e.lo==null?'maks.':e.lo===e.hi?e.lo:e.lo+'–'+e.hi)+(e.u==='s'?' s':'')+(e.side?' '+e.side:''));
 const code=(b,i)=>b.m==='seq'||!/^Blok /.test(b.n)?'':b.n.slice(5)+(b.ex.length>1?i+1:'');
@@ -86,10 +86,29 @@ const beep=(f=880,d=.12)=>{try{const o=ac.createOscillator(),g=ac.createGain(),t
 const awake=async()=>{if(!act||document.hidden)return;try{wl=await navigator.wakeLock.request('screen')}catch{}};
 document.addEventListener('visibilitychange',awake);addEventListener('pointerdown',snd);
 
+/* ---------- mir tokom treninga: pozivi i obavještenja (samo Android) ---------- */
+let mirZ=null,mirAt=0;const mirTr=()=>!!act&&!act.edit&&Date.now()-act.at<144e5,mirI=()=>A5?.mirInfo?JSON.parse(A5.mirInfo()):null;
+// javlja telefonu da trening traje; telefon sam gasi mir ako se sat vremena niko ne javi
+const mirno=()=>{if(!A5?.mir)return;const on=mirTr()&&!act.glasno;if(on===mirZ&&(!on||Date.now()-mirAt<6e4))return;if(!on)zakazi();A5.mir(on);mirZ=on;mirAt=Date.now()};
+const mirN=()=>{const m=mirTr()&&mirI();if(!m)return'';const p=m.poz&&m.uloga,o=m.obav&&m.tisina;if(!p&&!o)return'';return`<div class="up row"><span class="g">${act.glasno?'Mir je isključen za ovaj trening.':'Do kraja treninga: '+[p&&'pozivi se odbijaju',o&&'obavještenja su utišana'].filter(Boolean).join(', ')+'.'}</span><button data-a="mirg">${act.glasno?'Uključi':'Isključi'}</button></div>`};
+const mirP=()=>{if(!A5?.mirPozivi)return'';const L=JSON.parse(A5.mirPozivi());if(!L.length)return LS.get('mirx')||!mirI()||['poz','sms','obav'].some(k=>mirI()[k])?'':`<div class="ed"><h3>Mir tokom treninga</h3><small>Odbij pozive uz SMS i utišaj obavještenja dok treniraš.</small><div class="row"><button class="pri" data-a="mirgo">Podesi</button><button class="lnk" data-a="mirx">Ne treba</button></div></div>`;
+ const M=new Map();for(const x of L){const k=x.n||'?',o=M.get(k);M.set(k,{...x,c:(o?.c||0)+1,s:o?.s||x.s})}
+ return`<section class="ed"><h3>Zvali su te tokom treninga</h3>${[...M.values()].reverse().map(x=>`<div class="row"><div class="g"><b>${esc(x.i||x.n||'Skriven broj')}</b><br><small>${new Date(x.t).toLocaleTimeString('bs',{hour:'2-digit',minute:'2-digit'})}${x.c>1?' · poziva: '+x.c:''} · ${x.s===1?'SMS poslan':x.s?'SMS nije poslan':'bez SMS-a'}</small></div>${x.n?`<button data-a="zovi" data-v="${esc(x.n)}">Nazovi</button>`:''}</div>`).join('')}<button class="lnk" data-a="mirc">Skloni spisak</button></section>`};
+const mirV=()=>{const m=mirI();if(!m)return'';const c=(k,n,d,ok)=>`<div class="ed"><label class="chk"><input type="checkbox" id="mr-${k}" data-mr="${k}" ${m[k]?'checked':''} ${k!=='obav'&&m.api<29||k==='sms'&&!m.poz?'disabled':''}><h3>${n}</h3></label><small>${d}</small>${m[k]&&!ok?`<p class="up">Još nije dozvoljeno, pa ne radi.</p><button class="pri" data-a="mird" data-v="${k}">Dozvoli</button>`:''}${k==='sms'&&m.sms?`<label>Poruka<input id="mr-txt" data-mt maxlength="70" value="${esc(m.txt)}"></label>`:''}</div>`;
+ return`<section class="w sec" id="mir"><h2>Mir tokom treninga</h2><p class="m">Važi od „Počni trening“ dok ga ne sačuvaš ili odbaciš.</p>${m.api<29?'<p class="up">Za odbijanje poziva treba Android 10 ili noviji.</p>':''}
+ ${c('poz','Odbij dolazne pozive','Odbija sve pozive, i hitne. Ostaju u spisku poziva, a poslije treninga ih vidiš na početnoj.',m.uloga&&m.kont)}
+ ${c('sms','Pošalji SMS onome ko zove','Jednom po broju u toku treninga, po cijeni tvog operatera. Ne šalje se na fiksne i skrivene brojeve, ni na strane koji nisu u imeniku.',m.slanje)}
+ ${c('obav','Utišaj ostala obavještenja','Uključuje „Ne ometaj“. Čuju se samo alarmi i tajmer. Podsjetnici ove aplikacije stižu poslije treninga.',m.tisina)}
+ <small>Ako telefon piše da je postavka ograničena: Postavke, Aplikacije, ova aplikacija, tri tačke gore desno, „Dozvoli ograničene postavke“.</small></section>`};
+
 /* ---------- pauza ---------- */
-let rs=0;const rest=(s,l)=>{if(!s)return;R={end:Date.now()+s*1000,tot:s,l};rs=0;keep()};
+let rs=0;const rest=(s,l,min)=>{if(!s||!min&&!slijedi())return;document.activeElement?.blur?.();R={end:Date.now()+s*1000,tot:s,l,min};rs=0;keep()};
+// šta slijedi poslije odmora: prva neurađena serija, ili minutni blok ako još ništa iza njega nije započeto
+const slijedi=()=>{if(!act||act.edit)return'';for(let bi=0;bi<act.blocks.length;bi++){const b=act.blocks[bi],t=e=>b.m==='emom'?b.rounds+' min':tgt(e);
+ if(b.m==='emom'){if(b.ex[0].done==null&&!act.blocks.slice(bi+1).some(x=>x.ex.some(e=>e.ok?.some(v=>v))))return[b.ex[0].n,t()];continue}
+ for(let s=0,n=Math.max(...b.ex.map(e=>e.s.length));s<n;s++)for(const e of b.m==='seq'?[b.ex.find(e=>e.s.includes(null))].filter(Boolean):b.ex)if(b.m==='seq'||s<e.s.length&&e.s[s]==null)return[e.n,t(e)+' · '+kgT(e.kg)]}return''};
 const tickR=()=>{const e=$('#rest');if(!R){e.hidden=true;return}const l=Math.ceil((R.end-(R.pause||Date.now()))/1000);if(l<=0){const late=l<-5;R=null;keep();e.hidden=true;if(!late)beep(1320,.6);return}
- if(l<=3&&rs!==l&&!R.pause){rs=l;beep()}e.hidden=!!T;e.querySelector('b').textContent=mmss(l);e.querySelector('span').textContent=R.pause?'Pauzirano · '+R.l:R.l;$('#rp').textContent=R.pause?'Nastavi':'Pauza';e.classList.toggle('pz',!!R.pause);e.querySelector('i').style.width=Math.min(100,l/R.tot*100)+'%'};
+ if(l<=3&&rs!==l&&!R.pause){rs=l;beep()}e.hidden=!!T;e.querySelector('b').textContent=mmss(l);e.querySelector('span').textContent=R.pause?'Pauzirano · '+R.l:R.l;$('#rp').textContent=R.pause?'Nastavi':'Pauza';e.className=(R.min?'min ':'')+(R.pause?'pz':'');if(!R.min){const n=slijedi(),h=n?`<small>Slijedi</small><strong>${esc(n[0])}</strong><small>${esc(n[1])}</small>`:'',q=$('#rn');if(q.dataset.h!==h){q.dataset.h=h;q.innerHTML=h}}e.querySelector('i').style.width=Math.min(100,l/R.tot*100)+'%'};
 
 /* ---------- tajmer preko ekrana ---------- */
 let ls='';
@@ -113,7 +132,7 @@ let fk='',fn_=0,ft=0;const fx=()=>{const e=$('#fx');let n=0,k='',dk=false;
  else if(!T&&R&&!R.pause){n=Math.ceil((R.end-Date.now())/1000);k='r'}
  if(!(n>0&&n<=10))n=0;const f=k+n;if(f===fk)return;const kraj=fn_===1&&(n!==1||f!==fk)&&!(T||R||{}).pause;fk=f;fn_=n;clearTimeout(ft);
  const m=$('#tm');m.classList.remove('t0','t1x','u0','u1');
- if(n){if(T)m.classList.add(n>5?(n%2?'t0':'t1x'):n%2?'u0':'u1');e.className=(n<6?'v':'')+(dk?' dk':'');const s=`style="--a:${n/10};--b:${(n-1)/10}"`;e.innerHTML=`<i class="e"></i><i class="l" ${s}></i><i class="d" ${s}></i>${!T&&(n<6||n===10)?'<b>'+n+'</b>':''}`}
+ if(n){const rb=$('#rest b');rb.classList.remove('ud0','ud1');if(!T&&!R.min&&n<6)rb.classList.add('ud'+n%2);if(T)m.classList.add(n>5?(n%2?'t0':'t1x'):n%2?'u0':'u1');e.className=(n<6?'v':'')+(dk?' dk':'');const s=`style="--a:${n/10};--b:${(n-1)/10}"`;e.innerHTML=`<i class="e"></i><i class="l" ${s}></i><i class="d" ${s}></i>${!T&&R?.min&&(n<6||n===10)?'<b>'+n+'</b>':''}`}
  else if(kraj){e.className='kraj';e.innerHTML='<i class="f"></i><i class="p"></i>';ft=setTimeout(()=>{e.innerHTML='';e.className=''},950)}
  else{e.innerHTML='';e.className=''}};
 setInterval(()=>{tickR();tickT();fx()},100);
@@ -163,7 +182,7 @@ const danas=()=>{
  return h+'<p id="stat" class="m" style="margin-top:28px"></p></div></div>'};
 const bodyF=()=>`<div class="row"><label class="g">Vaga (kg)<input id="b-kg" data-f inputmode="decimal" value="${esc(F['b-kg'])}"></label><label class="g">Struk (cm)<input id="b-st" data-f inputmode="decimal" value="${esc(F['b-st'])}"></label><button data-a="body" style="align-self:end">Upiši</button></div>`;
 const trening=()=>{let nx=null;act.blocks.forEach((b,bi)=>{if(nx||b.m==='emom')return;const n=Math.max(...b.ex.map(e=>e.s.length));if(b.m==='seq')b.ex.forEach((e,ei)=>{const s=e.s.indexOf(null);if(!nx&&s>=0)nx=bi+'-'+ei+'-'+s});else for(let s=0;s<n;s++)b.ex.forEach((e,ei)=>{if(!nx&&s<e.s.length&&e.s[s]==null)nx=bi+'-'+ei+'-'+s})});
- return`<div class="${act.wid}"><section class="hero"><div class="w" style="min-height:0"><p>${act.edit?'Ispravka treninga':act.wid.toUpperCase()+' · '+esc(act.place)+(act.light?' · lakša sedmica':'')}</p><h1 style="max-width:none">${esc(act.name)}</h1></div></section><div class="w">
+ return`<div class="${act.wid}"><section class="hero"><div class="w" style="min-height:0"><p>${act.edit?'Ispravka treninga':act.wid.toUpperCase()+' · '+esc(act.place)+(act.light?' · lakša sedmica':'')}</p><h1 style="max-width:none">${esc(act.name)}</h1></div></section><div class="w">${mirN()}
  ${act.edit?'':`<div class="blk"><div class="row"><h2>Zagrijavanje · 4 min</h2><button data-a="cd" data-v="4" data-l="Zagrijavanje">Pokreni</button></div></div>${act.warm.map(([t,c],i)=>`<div class="wi"><label class="chk"><input type="checkbox" id="w-${i}" data-warm="${i}" ${c?'checked':''}>${esc(t)}</label>${infoB(t)}</div>`).join('')}`}
  ${act.blocks.map((b,bi)=>`<div class="blk"><div class="row"><h2>${esc(b.n)}${b.m==='set'?' · krugova: '+b.rounds:b.mins||b.m==='emom'?' · '+(b.mins||b.rounds)+' min':''}</h2>${b.m==='emom'?`<button class="pri" data-a="emom" data-v="${bi}">Pokreni minute</button>`:b.m==='set'&&b.mins?`<button data-a="cd" data-v="${b.mins}" data-l="${esc(b.n)}">Pokreni</button>`:''}</div><p>${esc(b.note)}${b.m==='set'&&b.rest?' Odmor '+b.rest+' s.':''}</p></div>`+b.ex.map((e,ei)=>{const p=bi+'-'+ei;return`<div class="ex"><div class="hd">${code(b,ei)?`<span class="code">${code(b,ei)}</span>`:''}<h3>${esc(e.n)}</h3>${infoB(e.n,e.cue)}</div><div class="row"><span class="pill">${b.m==='emom'?'':e.s.length+' × '}${esc(tgt(e))}</span><div style="flex:1 1 104px;max-width:200px">${kgS(e,p)}</div>${e.kgt?`<small>plan: ${esc(e.kgt)}</small>`:''}</div>${e.cust?`<input id="c-${p}" data-cust="${p}" value="${esc(e.kg)}" placeholder="npr. 2 × 28 ili 24" aria-label="Druga težina">`:''}${why(e)}${hint(e)}
  ${b.m==='emom'?`<div class="f3" style="max-width:420px"><label>Urađeno krugova<input id="d-${p}" data-em="${p}-done" inputmode="numeric" value="${esc(e.done)}" placeholder="od ${b.rounds}"></label><label>${e.side?'Pon. '+esc(e.side):'Pon. po krugu'}<input id="r-${p}" data-em="${p}-rep" inputmode="numeric" value="${esc(e.rep)}"></label></div>`:
@@ -229,7 +248,7 @@ const promjena=()=>{if(!A5)return;clearTimeout(rt);rt=setTimeout(zakazi,300);cle
 // „Kupio sam“ iz obavještenja: kreatin je uvijek jedno pakovanje, a za protein se pita količina
 let pitajPro=0;const pitajKup=()=>{if(pitajPro&&!act&&!T&&!shCb){pitajPro=0;A.kup('pro')}};
 const uzmi=()=>{if(!A5)return;let kk=0;for(const x of JSON.parse(A5.uzmi()||'[]')){const[k,d]=x.split(':');if(k[0]==='z'){if(k==='zkre'){if(!kk++)setZ('kre',(ost('kre')||0)+PAK)}else pitajPro=1;continue}put('day',d,{...all('day')[d],[k]:true})}};
-self.naPovratak=()=>{uzmi();zakazi();dsync();paint();pitajKup()};self.naPauzu=()=>{clearTimeout(rt);zakazi();dsync()};
+self.naPovratak=()=>{uzmi();zakazi();mirAt=0;mirno();if(V==='plan'&&!ed)draw();dsync();paint();pitajKup()};self.naPauzu=()=>{clearTimeout(rt);zakazi();dsync()};
 
 /* ---------- Google Drive: jedan fajl, za svaki zapis važi novija izmjena ---------- */
 let dz=0,dopet=0,dprvi=0,dst=LS.get('dst')||'';
@@ -252,11 +271,12 @@ const gotovoD=()=>{dprvi=0;const d=new Date();setD('Zadnja sinhronizacija: '+dt(
 const chk=(k,d,n,v)=>`<label class="chk"><input type="checkbox" id="h-${k}" data-hab="${k}" data-d="${d}" ${v?'checked':''}><span>${n}</span></label>`;
 // periodični podsjetnik: ne prikazuje se na početnoj, kvačica i termin su u Plan → Podsjetnici
 const injP=()=>{const i=inj(),t=key();if(!i)return'';const ok=i.last&&all('day')[i.last]?.inj;return(i.last?chk('inj',i.last,'Primljeno '+(i.last===t?'danas':dt(fromKey(i.last))),ok):'')+`<small>Sljedeći termin: ${dt(fromKey(i.next))} (${DANI[wd(fromKey(i.next))].toLowerCase()})</small>`};
-const danasB=()=>{const t=key(),D=all('day'),y=D[t]||{};const os=k=>ost(k)==null?'':` <small>· ostalo ${Math.floor(ost(k))}</small>`;let h=maloB()+chk('kre',t,'Kreatin, 3–5 g'+os('kre'),y.kre);
+const danasB=()=>{const t=key(),D=all('day'),y=D[t]||{};const os=k=>ost(k)==null?'':` <small>· ostalo ${Math.floor(ost(k))}</small>`;let h=mirP()+maloB()+chk('kre',t,'Kreatin, 3–5 g'+os('kre'),y.kre);
  if(y.sejAt||y.sej||logs().some(l=>key(l.at)===t))h+=chk('sej',t,'Proteinski šejk poslije treninga'+os('pro'),y.sej);
  return`<section style="margin-bottom:14px">${h}</section>`};
 const vr=(k,r)=>`<div class="row">${r.t.map((t,i)=>`<span class="vr"><input type="time" id="rt-${k}-${i}" data-rt="${k}-${i}" value="${esc(t)}" aria-label="Vrijeme ${i+1}">${r.t.length>1?`<button data-a="rx1" data-v="${k}-${i}" aria-label="Ukloni ${esc(t)}">×</button>`:''}</span>`).join('')}<button class="lnk" data-a="ra" data-v="${k}">Dodaj vrijeme</button></div>`;
-const remV=()=>{const r=rem(),sw=(k,n)=>`<label class="chk"><input type="checkbox" id="ro-${k}" data-ro="${k}" ${r[k].on?'checked':''}><h3>${n}</h3></label>`;
+const remV=()=>mirV()+remV0();
+const remV0=()=>{const r=rem(),sw=(k,n)=>`<label class="chk"><input type="checkbox" id="ro-${k}" data-ro="${k}" ${r[k].on?'checked':''}><h3>${n}</h3></label>`;
  return`<section class="w sec"><h2>Podsjetnici</h2>${A5?(A5.dozvola()?'':'<p class="up">Obavještenja su isključena za ovu aplikaciju.</p><button class="pri" data-a="npost">Uključi obavještenja</button>'):'<p class="m">Obavještenja stižu samo u Android aplikaciji.</p>'}
  <div class="ed">${sw('tr','Trening po planu')}<small>Na dan treninga, dok ga ne sačuvaš.</small>${r.tr.on?vr('tr',r.tr):''}</div>
  <div class="ed">${sw('kre','Kreatin, svaki dan')}${r.kre.on?vr('kre',r.kre):''}</div>
@@ -294,12 +314,13 @@ const A={
  bdel(v){const o=bells();setB(o.filter((_,i)=>i!==+v));draw();toast('Girja je uklonjena sa spiska.',()=>setB(o))},
  ra(v){const L=rem()[v].t;let t='12:00';for(let h=7;h<23&&L.includes(t);h++)t=String(h).padStart(2,'0')+':00';setR(v,{t:[...L,t].sort()});draw()},rx1(v){const[k,i]=v.split('-');setR(k,{t:rem()[k].t.filter((_,j)=>j!==+i)});draw()},
  kup(v){if(v==='kre')return kupi('kre',PAK);sheet('Koliko proteina si kupio?',[...[1,2,2.5,5].map(x=>[String(x),fn(x)+' kg · '+kom(x*1000/MJERICA,'pro')]),['?','Druga količina…']],'',x=>{if(x!=='?')return kupi('pro',x*1000/MJERICA);A.tab('plan');const e=$('#z-kg');e.scrollIntoView({block:'center'});e.focus()})},
+ mirg(){act.glasno=act.glasno?0:1;keep();draw()},mirgo(){A.tab('plan');$('#mir')?.scrollIntoView()},mirx(){LS.set('mirx',1);draw()},mirc(){A5.mirOcisti();draw()},mird(v){A5.mirDozvola(v)},zovi(v){A5.zovi(v)},
  ai(v){pitajAI(v)},info(v,b){infoS(v,b.dataset.c)},yt(v){A5?.video(v)},
  kupkg(){const x=num(F['z-kg']);if(!x||x<0||x>50){toast('Upiši koliko kilograma si kupio.');return}delete F['z-kg'];kupi('pro',x*1000/MJERICA)},
  npost(){A5.postavke()},ntest(){const z=new Date(Date.now()+6e4),hm=String(z.getHours()).padStart(2,'0')+':'+String(z.getMinutes()).padStart(2,'0');clearTimeout(rt);A5.raspored(JSON.stringify([...dogadjaji(),{at:key(z)+'T'+hm,k:'test',d:key(z),t:'Probno obavještenje',x:'Radi. Ovako će stizati podsjetnici.'}]));toast('Zatvori aplikaciju i sačekaj do '+hm+'.');testAt=+z},
  dnew(){A5.driveNovi()},dold(){A5.drivePostojeci()},dnow(){setD('Sinhronizujem…');dsync()},doff(){A5.driveOdvoji();setD('');draw();toast('Sinhronizacija je isključena.')},
- emom(v){emom(+v)},cd(v,b){rest(v*60,b.dataset.l);tickR()},
- radd(v){if(R){R.end+=v*1000;R.tot=Math.max(R.tot,(R.end-(R.pause||Date.now()))/1000);keep();tickR()}},rpause(){if(!R)return;if(R.pause){R.end+=Date.now()-R.pause;delete R.pause}else R.pause=Date.now();keep();tickR()},rend(){R=null;keep();tickR()},
+ emom(v){emom(+v)},cd(v,b){rest(v*60,b.dataset.l,1);tickR()},
+ radd(v){if(R){R.end+=v*1000;R.tot=Math.max(R.tot,(R.end-(R.pause||Date.now()))/1000);keep();tickR()}},rpause(){if(!R)return;if(R.pause){R.end+=Date.now()-R.pause;delete R.pause}else R.pause=Date.now();keep();tickR()},rend(){R=null;keep();tickR()},rmin(){if(!R)return;R.min=R.min?0:1;keep();tickR()},
  tstop(){adv()},tskip(){adv()},tend(){endT(false)},tpause(){if(T.pause){T.t0+=Date.now()-T.pause;T.pause=0}else T.pause=Date.now();keep();drawT()},
  fin(){const l=cl(act);if(!exOf(l).length){toast('Upiši bar jednu seriju pa završi.');return}const id=act.edit||'s'+Date.now(),now=Date.now();const doc={wid:l.wid,name:l.name,place:l.place||'',light:!!l.light,note:l.note||'',at:l.date&&l.date!==key(l.edit?l.at:now)?+fromKey(l.date):l.edit?l.at:now,dur:l.edit?l.dur||0:Math.min(180,Math.max(1,Math.round((now-l.at)/6e4))),blocks:l.blocks.map(b=>({...b,ex:b.ex.map(({cust,...e})=>e)}))};put('log',id,doc);if(!l.edit&&key(doc.at)===key(now)){const r=rem().sej,z=new Date(now+r.min*6e4),y=all('day')[key()]||{};if(r.on&&!y.sej)put('day',key(),{...y,sejAt:key(z)+'T'+String(z.getHours()).padStart(2,'0')+':'+String(z.getMinutes()).padStart(2,'0')});A5?.skloni('tr')}learn(exOf(doc).filter(e=>!e.sub).map(e=>e.kg));act=null;R=null;keep();try{wl?.release()}catch{}sum=id;V='napredak';draw();top()},
  drop(){const a=act;act=null;R=null;keep();draw();top();toast(a.edit?'Ispravka je odbačena.':'Trening je odbačen.',()=>{act=a;V='danas';keep()})},
@@ -321,6 +342,8 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset,v=t.value;
  else if(d.act){act[d.act]=v;keep()}else if(d.ed){const p=d.ed.split('.');if(p[0]==='b')ed.blocks[p[1]][p[2]]=v;else if(p[0]==='x'){const x=ed.blocks[p[1]].ex[p[2]];x[p[3]]=v;if(/lo|hi|u/.test(p[3])){delete x.tgt;delete x.top;delete x.up;delete x.fail}if(p[3]==='kg'){delete x.kgt}}else ed[p[0]]=v}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.warm){act.warm[d.warm][1]=+t.checked;keep()}else if(d.hab){const k=d.d||key();put('day',k,{...all('day')[k],[d.hab]:t.checked});if(t.checked)A5?.skloni(d.hab);if(d.hab==='kre'||d.hab==='sej')draw()}
+ else if(d.mr){A5.mirPostavi(d.mr,t.checked);if(d.mr==='poz'&&!t.checked)A5.mirPostavi('sms',false);draw();const m=mirI();if(t.checked&&!({poz:m.uloga&&m.kont,sms:m.slanje,obav:m.tisina})[d.mr])A5.mirDozvola(d.mr)}
+ else if('mt'in d){A5.mirTekst(t.value);t.value=mirI().txt}
  else if(d.zl){const v=num(t.value);if(v!=null&&v>=0&&v<=2000)setZ(d.zl,Math.floor(v));draw()}
  else if(d.ro){const k=d.ro;setR(k,{on:+t.checked,...(k==='inj'&&t.checked&&!rem().inj.start?{start:key()}:{})});draw()}
  else if(d.rt){const[k,i]=d.rt.split('-'),L=rem()[k].t.slice();if(t.value){L[i]=t.value;setR(k,{t:[...new Set(L)].sort()})}draw()}
@@ -328,13 +351,13 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='start')put('cfg','main',{start:t.value})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shCb)shut()});$('#sheet').onclick=e=>{if(e.target===e.currentTarget)shut()};
 // dugme Nazad u Android aplikaciji: true = obrađeno ovdje
-self.nazad=()=>{if(shCb)shut();else if(T)return true;else if(ed){ed=null;draw()}else if(V!=='danas')A.tab('danas');else return false;return true};
+self.nazad=()=>{if(shCb||!$('#sheet').hidden)shut();else if(T)return true;else if(R&&!R.min)A.rmin();else if(ed){ed=null;draw()}else if(V!=='danas')A.tab('danas');else return false;return true};
 // Pozdrav pri otvaranju (2,4 s): iscrta se girja, riječi izrone, pa se sve podigne kao zavjesa. Nikad usred treninga ili tajmera.
 const pozdrav=()=>{if(act||T||R||ed||shCb)return;$('#pozdrav')?.remove();const e=document.createElement('div'),O='M36 50C30 34 31 10 60 10S90 34 84 50',B='M36 50C10 66 8 98 32 114H88C112 98 110 66 84 50Q60 40 36 50Z',S='M60 64V84L73 92';e.id='pozdrav';e.setAttribute('aria-hidden','true');
  e.innerHTML=`<div class="sr"><div class="zn"><svg viewBox="0 0 120 120"><defs><linearGradient id="zp" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe89c"/><stop offset="1" stop-color="#c98f22"/></linearGradient></defs><g class="lin">${[O,B,S].map(d=>`<path pathLength="1" d="${d}"/>`).join('')}</g><g class="pun"><path d="${O}" fill="none" stroke="url(#zp)" stroke-width="12"/><path d="${B}" fill="url(#zp)"/><path d="${S}" fill="none" stroke="#141005" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></svg></div><b>${['Кнежевич','тренировка'].map((w,i)=>`<span><i style="animation-delay:${450+i*110}ms">${w}</i></span>`).join(' ')}</b><hr></div><p>est. 2026 by <em>Knežević</em></p>`;
  e.onanimationend=x=>{if(x.target===e)e.remove()};e.onclick=()=>e.remove();document.body.append(e)};
 let skrit=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)skrit=Date.now();else if(skrit&&Date.now()-skrit>6e5)pozdrav()});
-const boot=s=>{uzmi();if(s?.V){({V,sel,act,ed,T,R,F,len,home}=s)}draw();drawT();awake();pitajKup();if(!s?.V)pozdrav();if(A5){offline=true;ready=true;if(self.MOJE?.inj&&!all('cfg').rem?.inj)put('cfg','rem',{...all('cfg').rem,inj:rem().inj},ops.find(p=>p.id==='rem')?.t||0);/* t=0: početna vrijednost nikad ne prepisuje podešeno na drugom telefonu */draw();zakazi();dsync()}else connect();setTimeout(()=>{if(!ready)stat()},1e4)};
+const boot=s=>{uzmi();if(s?.V){({V,sel,act,ed,T,R,F,len,home}=s)}draw();drawT();awake();pitajKup();if(!s?.V)pozdrav();if(A5){offline=true;ready=true;if(self.MOJE?.inj&&!all('cfg').rem?.inj)put('cfg','rem',{...all('cfg').rem,inj:rem().inj},ops.find(p=>p.id==='rem')?.t||0);/* t=0: početna vrijednost nikad ne prepisuje podešeno na drugom telefonu */draw();zakazi();mirno();dsync()}else connect();setTimeout(()=>{if(!ready)stat()},1e4)};
 const hot=self.claude?.hot;hot?.snapshot?.(()=>cl({V,sel,act,ed,T,R,F,len,home}));
 let up=0;const once=s=>{if(!up){up=1;boot(s)}};if(hot?.ready){hot.ready(once);setTimeout(once,1500)}else once(hot?.data);
 }

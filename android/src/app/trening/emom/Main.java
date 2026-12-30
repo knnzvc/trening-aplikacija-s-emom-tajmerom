@@ -74,7 +74,14 @@ public class Main extends Activity {
 
     @Override protected void onResume() { super.onResume(); js("self.naPovratak&&naPovratak()"); }
     @Override protected void onPause() { js("self.naPauzu&&naPauzu()"); super.onPause(); }
-    @Override public void onRequestPermissionsResult(int q, String[] p, int[] g) { js("self.naPovratak&&naPovratak()"); }
+    @Override public void onRequestPermissionsResult(int q, String[] p, int[] g) {
+        // kad telefon više ne prikazuje pitanje, dozvola se daje u postavkama aplikacije
+        if (q == 4 && g.length > 0 && g[0] != 0 && !shouldShowRequestPermissionRationale(p[0])) {
+            android.widget.Toast.makeText(this, "Dozvolu uključi ovdje, pod Dozvole.", android.widget.Toast.LENGTH_LONG).show();
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        }
+        js("self.naPovratak&&naPovratak()");
+    }
 
     @Override protected void onActivityResult(int req, int res, Intent d) {
         super.onActivityResult(req, res, d);
@@ -129,6 +136,44 @@ public class Main extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))); }
                 catch (ActivityNotFoundException e) { android.widget.Toast.makeText(Main.this, "Na telefonu nema YouTubea ni preglednika.", android.widget.Toast.LENGTH_LONG).show(); }
+            }});
+        }
+        /* ---------- mir tokom treninga ---------- */
+        @JavascriptInterface public void mir(boolean traje) { if (traje) Mir.ukljuci(Main.this); else Mir.iskljuci(Main.this); }
+        @JavascriptInterface public String mirInfo() {
+            SharedPreferences s = Mir.sp(Main.this);
+            try {
+                return new JSONObject().put("api", Build.VERSION.SDK_INT).put("poz", s.getBoolean("poz", false)).put("sms", s.getBoolean("sms", false)).put("obav", s.getBoolean("obav", false))
+                    .put("txt", s.getString("txt", Mir.TEKST)).put("uloga", Mir.uloga(Main.this)).put("kont", Mir.ima(Main.this, "android.permission.READ_CONTACTS"))
+                    .put("slanje", Mir.ima(Main.this, "android.permission.SEND_SMS")).put("tisina", Mir.nm(Main.this).isNotificationPolicyAccessGranted()).toString();
+            } catch (org.json.JSONException e) { return "{}"; }
+        }
+        @JavascriptInterface public void mirPostavi(String k, boolean on) {
+            if (!"poz".equals(k) && !"sms".equals(k) && !"obav".equals(k)) return;
+            synchronized (Podsjetnik.class) {
+                Mir.sp(Main.this).edit().putBoolean(k, on).commit();
+                if ("obav".equals(k) && !on) Mir.vratiFilter(Main.this);
+            }
+        }
+        @JavascriptInterface public void mirTekst(String t) { Mir.sp(Main.this).edit().putString("txt", t.trim().isEmpty() ? Mir.TEKST : t.trim()).commit(); }
+        /** Otvara sistemsko pitanje za prvu dozvolu koja nedostaje. */
+        @JavascriptInterface public void mirDozvola(final String k) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    if ("obav".equals(k)) startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                    else if ("sms".equals(k)) requestPermissions(new String[]{"android.permission.SEND_SMS"}, 4);
+                    else if (Build.VERSION.SDK_INT >= 29 && !Mir.uloga(Main.this))
+                        startActivityForResult(getSystemService(android.app.role.RoleManager.class).createRequestRoleIntent("android.app.role.CALL_SCREENING"), 13);
+                    else requestPermissions(new String[]{"android.permission.READ_CONTACTS"}, 4);
+                } catch (ActivityNotFoundException e) { drive("greska", "Ovaj telefon nema tu postavku."); }
+            }});
+        }
+        @JavascriptInterface public String mirPozivi() { return Mir.sp(Main.this).getString("log", "[]"); }
+        @JavascriptInterface public void mirOcisti() { synchronized (Podsjetnik.class) { Mir.sp(Main.this).edit().remove("log").commit(); } }
+        /** Otvara birač s upisanim brojem; poziv započinje korisnik. */
+        @JavascriptInterface public void zovi(final String broj) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", broj, null))); } catch (ActivityNotFoundException e) { drive("greska", "Na telefonu nema aplikacije za pozive."); }
             }});
         }
         @JavascriptInterface public String driveInfo() { String u = sp().getString("uri", ""); return u.isEmpty() ? "" : Uri.parse(u).getAuthority(); }
