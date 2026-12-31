@@ -70,6 +70,14 @@ public class Podsjetnik extends BroadcastReceiver {
         } catch (JSONException e) { return false; }
     }
 
+    /** Da li je dan u dnevniku upisan kao neradni (neradni() u app.js). */
+    static boolean neradni(String podaci, Calendar dan) {
+        try {
+            JSONObject m = new JSONObject(podaci).getJSONObject("mjeseci").optJSONObject(mjesec(dan)), d = m == null ? null : m.optJSONObject("neradni");
+            return d != null && d.has(String.valueOf(dan.get(Calendar.DAY_OF_MONTH)));
+        } catch (JSONException e) { return false; }
+    }
+
     /** Isto pravilo kao dodatak() u app.js. */
     static int obroka(int ljudi) { return ljudi == 0 ? 0 : ljudi > 10 ? ljudi + 2 : ljudi + 1; }
 
@@ -402,7 +410,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** „Danas se ne radi“, s obavještenja ili sa zvonceta u aplikaciji: do kraja dana nema podsjetnika, osim ako se neko ipak označi da je na poslu. */
     static void preskoci(Context c) { pref(c).edit().putString("preskoci", datum(Calendar.getInstance())).apply(); nm(c).cancel(UPISI); }
-    static boolean neradi(Context c) { return datum(Calendar.getInstance()).equals(pref(c).getString("preskoci", "")) && danas(c)[0] == 0; }
+    static boolean neradi(Context c) { return danas(c)[0] == 0 && (neradni(podaci(c), Calendar.getInstance()) || datum(Calendar.getInstance()).equals(pref(c).getString("preskoci", ""))); }
 
     static void zakazi(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
@@ -635,6 +643,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Poslije svake izmjene: obavještenje koje još stoji mora imati tačan broj. */
     static void osvjezi(Context c) {
+        if (neradni(podaci(c), Calendar.getInstance())) nm(c).cancel(UPISI);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
             if (s.getId() == REGISTRACIJA) {
                 boolean stoji = false;
