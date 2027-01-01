@@ -67,14 +67,14 @@ const objekti = () => (POD() ? POD().trasa.objekti.map(([n, l]) => `<div class="
 const razlike = () => (POD() ? POD().stavke.filter(s => s.pred != null) : []);
 /* Početni ekran kartice: svaka cjelina ima svoj ekran */
 function vInfo() {
-  if (infoPod) return ({ trasa: vTrasa, mat: () => vMaterijali(false), rad: () => vMaterijali(true), rec: vRecepti, pred: vPredmjeri, raz: vRazlike, tab: vTabele, kol: vKnjiga, pri: vPrijem }[infoPod] || (infoPod.startsWith('knj-') ? () => vKnjigaList(infoPod.slice(4)) : infoPod.startsWith('rec-') ? () => vRecept(infoPod.slice(4)) : () => vMaterijal(infoPod)))();
+  if (infoPod) return ({ trasa: vTrasa, mat: () => vMaterijali(false), rad: () => vMaterijali(true), rec: vRecepti, pred: vPredmjeri, raz: vRazlike, tab: vTabele, kol: vKnjiga, pri: vPrijem, bet: vBeton }[infoPod] || (infoPod.startsWith('knj-') ? () => vKnjigaList(infoPod.slice(4)) : infoPod.startsWith('rec-') ? () => vRecept(infoPod.slice(4)) : () => vMaterijal(infoPod)))();
   const p = POD(), f = fazeTrase(), uk = ukupnoPct(), ima = stavkeSve().length, l = ima ? materijali().l : [], n = rad => l.filter(m => RADOVI.includes(m.kat) === rad).length;
   const k = (id, naslov, opis, znak = '') => `<button class="sec kat put2" data-a="infoIdi" data-v="${id}" data-f="put${id}"><h2>${znak}${naslov}</h2><small>${opis}</small></button>`;
   return `<div class="sec"><h2>${esc(naslovTrase() || 'Podaci o gradilištu')}</h2>${linijaTrase()}<div class="proc"><b class="num">${kolicina(Math.round(uk * 10) / 10)}\u00a0%</b> završeno<div class="traka"><i style="width:${uk}%"></i></div></div></div>
     ${k('trasa', 'O trasi', p ? `Info za čitanje, ${km(f[f.length - 1].do)} km, završenost po fazama i osnovni podaci` : 'Završenost, osnovni podaci i napomena', INFO_SVG)}
     ${ima ? k('mat', 'Materijali', `${rijec(n(false), 'grupa', 'grupe', 'grupa')} materijala, zahtjevi za ponudu`) + k('rad', 'Radovi', 'Zemljani radovi, šipovi, oplata i skela, pripremni i završni radovi') : ''}
     ${k('kol', 'Građevinska knjiga', 'Urađene količine s mjerama, koliko je ostalo i šta je ovjereno')}${k('pri', 'Prijem materijala', 'Isporuke, otpremnice i zbir po dobavljaču')}
-    ${k('rec', 'Recepti za beton', 'Okvirne recepture za betonaru, po klasama')}
+    ${k('bet', 'Naruči beton', 'Narudžbe za betonaru i šta je od njih poslato')}${k('rec', 'Recepti za beton', 'Okvirne recepture za betonaru, po klasama')}
     ${ima ? k('pred', 'Predmjeri', 'Sve stavke po fazama i vrsti radova') : ''}
     ${razlike().length ? k('raz', 'Projekat i predmjer', `${rijec(razlike().length, 'razlika', 'razlike', 'razlika')}, projekat je mjerodavan`) : ''}
     ${ima ? k('tab', 'Tabele', 'Beton po klasama, potporni zidovi, armatura i šipovi') : ''}${ima ? '' : dioExcel()}`;
@@ -179,7 +179,7 @@ function infoNaslov() {
   if (!infoPod) return [PUT(), 'trasa, materijali i radovi']; const f = fazaM || 'sve faze';
   if (infoPod.startsWith('rec-')) return [recept(infoPod.slice(4)).naziv.split(' za ')[0], 'okvirni recept'];
   if (infoPod.startsWith('knj-')) return [`List ${infoPod.slice(4)}`, 'građevinska knjiga'];
-  const n = { trasa: ['O trasi', 'info za čitanje'], mat: ['Materijali', f], rad: ['Radovi', f], rec: ['Recepti za beton', 'okvirno, po klasama'], pred: ['Predmjeri', f], raz: ['Projekat i predmjer', 'poređenje količina'], tab: ['Tabele', f], kol: ['Građevinska knjiga', 'mjere, zbir i ovjera'], pri: ['Prijem materijala', 'isporuke i otpremnice'] }[infoPod]; if (n) return n;
+  const n = { trasa: ['O trasi', 'info za čitanje'], mat: ['Materijali', f], rad: ['Radovi', f], rec: ['Recepti za beton', 'okvirno, po klasama'], pred: ['Predmjeri', f], raz: ['Projekat i predmjer', 'poređenje količina'], tab: ['Tabele', f], kol: ['Građevinska knjiga', 'mjere, zbir i ovjera'], pri: ['Prijem materijala', 'isporuke i otpremnice'], bet: ['Naruči beton', 'narudžbe za betonaru'] }[infoPod]; if (n) return n;
   const m = materijali().l.find(x => x.kat === infoPod); return [m ? m.naziv : 'Materijal', f];
 }
 /* Dio kartice u kojem je otvoren ekran: kategorija pripada materijalima ili radovima, recept receptima */

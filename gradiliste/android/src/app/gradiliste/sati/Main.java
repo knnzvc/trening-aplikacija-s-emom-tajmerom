@@ -163,6 +163,7 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
         else if (i.getBooleanExtra("zadaci", false)) js("self.otvoriZadatke&&otvoriZadatke()");
         else if (i.getBooleanExtra("htz", false)) js("self.otvoriHtz&&otvoriHtz()");
+        else if (i.getBooleanExtra("beton", false)) js("self.otvoriBeton&&otvoriBeton()");
         else if (i.getBooleanExtra("sipanje", false)) js("self.otvoriSipanje&&otvoriSipanje()");
         else if (i.getBooleanExtra("gorivo", false)) js("self.otvoriGorivo&&otvoriGorivo()");
         else if (i.getBooleanExtra("dnevnik", false)) js("self.otvoriDnevnik&&otvoriDnevnik()");
@@ -349,6 +350,7 @@ public class Main extends Activity {
 
         /** Obavještenje obrisano na zvoncetu skida se i s telefona. */
         @JavascriptInterface public void fuelIn(String l) { Podsjetnik.sipanja(Main.this, l); }
+        @JavascriptInterface public void betonIn(String l) { Podsjetnik.beton(Main.this, l); }
         @JavascriptInterface public void dismiss(String kljuc) { Podsjetnik.skloni(Main.this, kljuc); }
 
         /** Pita za obavještenja ako još nisu dozvoljena. */
@@ -470,13 +472,19 @@ public class Main extends Activity {
         @JavascriptInterface public void vezaObjavi(String baza, String tajna, String spisak) { veza("vezaObjavljeno", baza, tajna, spisak); }
         @JavascriptInterface public void vezaPrekini(String baza, String tajna, String poruka) { veza("vezaPrekinuta", baza, tajna, poruka); }
 
+        /* Isto za betonaru: narudžbe idu iz aplikacije, a odgovori se vraćaju; objava koja ne prođe čeka u Pozadina.java */
+        @JavascriptInterface public void betonUzmi(String baza, String tajna, String poznato) { Pozadina.zakazi(Main.this); veza("betonStiglo", baza, tajna, poznato); }
+        @JavascriptInterface public void betonObjavi(String baza, String tajna, String narudzbe) { Pozadina.zakazi(Main.this); Pozadina.cekaObjava(Main.this, baza, tajna, narudzbe); veza("betonObjavljeno", baza, tajna, narudzbe); }
+        @JavascriptInterface public void betonPrekini(String baza, String tajna, String poruka) { Pozadina.cekaObjava(Main.this, "", "", ""); veza("betonPrekinuta", baza, tajna, poruka); }
+
         private void veza(final String ishod, final String baza, final String tajna, final String x) {
             Pozadina.RED.execute(new Runnable() { @Override public void run() {
                 Veza.Odgovor o = new Veza.Odgovor(-1, "");
                 if (Veza.ispravna(baza)) try {
                     Veza v = new Veza(baza, tajna);
                     long t = System.currentTimeMillis();
-                    o = ishod.equals("vezaStiglo") ? v.novo(new JSONObject(x)) : ishod.equals("vezaObjavljeno") ? v.objaviSpisak(x, t) : v.prekini(x, t);
+                    o = ishod.endsWith("Stiglo") ? v.novo(new JSONObject(x)) : ishod.endsWith("Objavljeno") ? v.objaviSpisak(x, t) : v.prekini(x, t);
+                    if (ishod.equals("betonObjavljeno") && o.ok()) Pozadina.objavljeno(Main.this, x);
                 } catch (JSONException e) { /* ostaje -1 */ }
                 js(ishod + "(" + (o.ok() ? 200 : o.kod) + "," + JSONObject.quote(o.tekst) + ")");
             } });
@@ -605,9 +613,9 @@ public class Main extends Activity {
         runOnUiThread(new Runnable() { @Override public void run() { if (web == null) return; if (ready) web.evaluateJavascript(code, null); else queue.add(code); } });
     }
 
-    /** Novo gorivo koje je preuzela Pozadina; gotovo = stranica ga je obradila. Poziva se na glavnoj niti. */
-    void gorivo(String t, final Runnable gotovo) {
-        String code = "self.vezaStiglo&&vezaStiglo(200," + JSONObject.quote(t) + ")";
+    /** Novo gorivo i odgovori betonare koje je preuzela Pozadina; gotovo = stranica ih je obradila. Poziva se na glavnoj niti. */
+    void gorivo(String t, String beton, final Runnable gotovo) {
+        String code = "self.vezaStiglo&&vezaStiglo(200," + JSONObject.quote(t) + ");self.betonStiglo&&betonStiglo(200," + JSONObject.quote(beton) + ")";
         if (web == null || !ready) { js(code); gotovo.run(); return; }
         web.evaluateJavascript(code, new ValueCallback<String>() { @Override public void onReceiveValue(String v) { gotovo.run(); } });
     }

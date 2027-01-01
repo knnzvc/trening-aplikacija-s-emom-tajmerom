@@ -43,7 +43,7 @@ function dioDana(k, d) {
     ${N && N.photo ? `<div class="row"><button type="button" data-a="dnuslikaj" ${D} data-v="1">Uslikaj radove</button><button type="button" data-a="dnuslikaj" ${D}>Iz galerije</button></div>` : ''}
     <button type="button" class="who li" data-a="dnvrijeme" ${D}><span class="g"><small>Vrijeme</small>${v ? esc(v) : 'Upiši kakvo je bilo vrijeme'}</span></button>
     ${dioPolja(k, d)}<div class="pst f">${dioStavke(k, d)}</div>${q.map(x => `<button type="button" class="who li num" data-a="kolicinaE" data-id="${x.id}"><span class="g"><small>Urađeno</small>${esc(x.opis)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}${p.map(x => `<button type="button" class="who li num" data-a="prijemE" data-id="${x.id}"><span class="g"><small>Primljeno${x.firma ? `, ${esc(x.firma)}` : ''}</small>${esc(x.sta)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}
-    <div class="row"><button type="button" data-a="kolicinaE" data-v="${i}">Upiši količinu</button><button type="button" data-a="prijemE" data-v="${i}">Primljen materijal</button></div>${dioLista(k, d)}`;
+    <div class="row"><button type="button" data-a="kolicinaE" data-v="${i}">Upiši količinu</button><button type="button" data-a="prijemE" data-v="${i}">Primljen materijal</button></div>${dioIzvjestaj(k, d)}${dioLista(k, d)}`;
 }
 const crtajDnp = () => document.querySelectorAll('.dnp').forEach(e => { e.innerHTML = dioDana(e.dataset.k, +e.dataset.d); });
 /* Prozor otvoren iz dnevnika za neki dan vraća se na njega. Tekst je do tada već sačuvan. */

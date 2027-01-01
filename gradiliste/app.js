@@ -135,7 +135,7 @@ try {
   if (t) { const d = JSON.parse(t); if (valid(d)) S = ucitaj(d); else losi = true; }
 } catch (e) { losi = true; }
 /* Troškovi i radni sati svih mjeseci (bez „na poslu, sati još nisu upisani“): kad se promijene, uključena automatska kopija se pravi odmah */
-const zaKopiju = () => JSON.stringify([S.fakture || [], S.stanja, S.kolicine, S.prijem, S.vozila.map(v => [v.servisi, v.dijelovi])].concat(Object.entries(S.mjeseci).map(([k, m]) => [k, m.troskovi, m.korekcija, m.bonus, m.posao, m.dnevnikSlike, Object.entries(m.dani).flatMap(([d, x]) => Object.entries(x).filter(r => r[1] != null).map(r => [d, ...r]))])));
+const zaKopiju = () => JSON.stringify([S.fakture || [], S.stanja, S.kolicine, S.prijem, (S.beton || {}).nar, S.vozila.map(v => [v.servisi, v.dijelovi])].concat(Object.entries(S.mjeseci).map(([k, m]) => [k, m.troskovi, m.korekcija, m.bonus, m.posao, m.dnevnikSlike, Object.entries(m.dani).flatMap(([d, x]) => Object.entries(x).filter(r => r[1] != null).map(r => [d, ...r]))])));
 let uKopiji = zaKopiju();
 function save() {
   let ok; const t = JSON.stringify(S);
@@ -1351,7 +1351,7 @@ function obavjestenja() {
   for (const x of stigla().reverse()) for (const mjes in S.mjeseci) for (const g of S.mjeseci[mjes].gorivo || []) if (g.id === x.id && g.s === x.s) { const o = opisSipanja({ ...g, k: mjes }); nova(`sipanje:${g.id}:${x.s}`, `Nasuto gorivo: ${esc(o.ime)}`, esc(o.tekst), () => { cur = mjes === mk(T.y, T.m) ? { ...T } : { y: +mjes.slice(0, 4), m: mjes.slice(5) - 1, d: 1 }; tab = 'gorivo'; render(); scrollTo(0, 0); }); }
   for (const p of zaPitati()) nova(`gorivo:${p.k}:${p.id}:${p.litara}`, `Više goriva od predviđenog: ${esc(p.ime)}`, `Nasuto ${fmt(p.litara)}&nbsp;l, a za ${MJ[p.k.slice(5) - 1].toLowerCase()} je predviđeno oko&nbsp;${p.kraj}&nbsp;l.`, () => { cur = p.k === mk(T.y, T.m) ? { ...T } : { y: +p.k.slice(0, 4), m: p.k.slice(5) - 1, d: 1 }; tab = 'gorivo'; render(); scrollTo(0, 0); formaPitanje(p.id); });
   for (const a of vozila()) { const r = registracija(a); if (r && r.hitno) nova(`reg:${a.id}:${a.istek}:${r.nivo}`, `Registracija: ${znakV(a.naziv)}`, `${r.dana < 0 ? 'Istekla je' : `Ističe ${r.dana ? `za ${rijec(r.dana, 'dan', 'dana', 'dana')}` : 'danas'},`} ${dmy(a.istek)} Dodirni da pošalješ poruku ili upišeš novi datum.`, () => self.otvoriVozilo(a.id)); }
-  obavMasina(nova, min, dat);
+  obavBeton(nova); obavMasina(nova, min, dat);
   const ls = min >= 540 ? kasneListovi() : []; if (ls.length) nova(`listovi:${dat}`, `Dnevnik nije potpisan: ${rijec(ls.length, 'dan', 'dana', 'dana')}`, `${ls.slice(0, 4).map(dmy).join(', ')}${ls.length > 4 ? ` i još ${ls.length - 4}` : ''} Odštampaj listove i daj ih nadzoru na potpis.`, self.otvoriListove);
   for (const f of S.fakture || []) { const s = cekaFaktura(f); if (s) nova(s.k, `${poslata(f) ? 'Da li je plaćena faktura' : 'Pošalji fakturu na plaćanje'}: ${esc(f.firma)}`, `${f.broj ? `Br. ${esc(f.broj)}, upisana` : 'Upisana'} prije ${rijec(s.dana, 'dan', 'dana', 'dana')}. ${poslata(f) ? 'Dodirni i pošalji podsjetnik ili označi da je plaćena.' : 'Dodirni i pošalji je.'}`, () => self.otvoriFakturu(f.id)); }
   for (const q of S.kvarovi) { const s = stariKvar(q); if (s) nova(s.k, `Još u kvaru: ${znakV(vozilo(q.vozilo).naziv)}`, `${znak(q.opis.length > 80 ? `${q.opis.slice(0, 78)}…` : q.opis)}<br>Već ${rijec(s.dana, 'dan', 'dana', 'dana')}. Dodirni i ponovo pošalji na Viber ili obriši kvar.`, () => self.otvoriKvar(q.id)); }
@@ -2368,7 +2368,7 @@ self.ucitano = t => {
   let d, ok = false; try { d = JSON.parse(t); if (biraGorivo || (d && typeof d.gradiliste === 'string')) return self.stigloGorivo(t); ok = valid(d); } catch (e) { /* nije JSON ili je oštećen */ }
   if (biraGorivo) return self.stigloGorivo(t); if (!ok) return toast('Ovo nije kopija iz ove aplikacije.');
   otvori(`<div class="f"><h2>Učitati kopiju?</h2><p>U kopiji: ${radnika(d.radnici.filter(r => !r.arhiva).length)}, ${rijec(Object.keys(d.mjeseci).length, 'mjesec', 'mjeseca', 'mjeseci')}. Zamijeniće sve što je sada u aplikaciji.</p><div class="row"><button data-a="zatvori">Odustani</button><button class="pri" id="da">Učitaj</button></div></div>`);
-  $('#da').onclick = () => { zatvori(); saVracanjem('Kopija je učitana.', () => { const v = povezano(); S = ucitaj(d); zamrzniStare(); losi = false; if (v) sipacW().veza = v; if (!/^data:image\/png;base64,[\w+/=]+$/.test(S.slika)) S.slika = ''; }); };
+  $('#da').onclick = () => { zatvori(); saVracanjem('Kopija je učitana.', () => { const v = povezano(), vb = betonVeza(); S = ucitaj(d); zamrzniStare(); losi = false; if (v) sipacW().veza = v; if (vb) { betonW().veza = vb; betObjavljeno = ''; } if (!/^data:image\/png;base64,[\w+/=]+$/.test(S.slika)) S.slika = ''; }); };
 };
 
 /* Kratak ton iz telefona: viši kad se označi, niži kad se skine */
@@ -2387,7 +2387,7 @@ function zvuk(koji) {
 
 /* ---- Radnje ---- */
 const A = {
-  ...OBRACUN_A, ...INFO_A, ...MASINE_A, ...DNEVNIK_A, ...LISTOVI_A, ...KNJIGA_A,
+  ...OBRACUN_A, ...INFO_A, ...MASINE_A, ...DNEVNIK_A, ...LISTOVI_A, ...KNJIGA_A, ...BETON_A,
   tab(b) {
     const v = b.dataset.v, idi = () => { if (v === 'dan' || v === 'dnevnik') { T = danas(); cur = { ...T }; } tab = v; grupa = b.dataset.g || grupa; traze = false; infoPod = null; render(); scrollTo(0, 0); const p = $('#danas'); if (p && !p.value) p.focus({ preventScroll: true }); };
     if (v === 'vise' && tab !== 'vise') udjiUVise(idi); else if (GRUPE.novac.includes(v) && (v !== 'mjesec' || (b.dataset.g || grupa) === 'novac')) otkljucaj(idi, 'Novac'); else idi(); if (v === 'gorivo') pratiVezu();
@@ -2722,7 +2722,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { sacuvajDanas(); const bilo = vidi && uNovcu; zakljucaj(); izvana = Date.now() - vani < 10000; otisao = izvana && bilo ? Date.now() : 0; vani = 0; return; }
   if (otisao && uNovcu && Date.now() - otisao < 300000) { vidi = true; render(); } otisao = 0; // slanje na Viber ili slikanje iz kartice Novac: ne traži se ponovo otisak
   ocistiZadatke();
-  const bio = isT(), zad = $('#novizad'), obav = izObav; T = danas(); izObav = false; zapamtiProsle(); pratiGorivo(); pratiVezu();
+  const bio = isT(), zad = $('#novizad'), obav = izObav; T = danas(); izObav = false; zapamtiProsle(); pratiGorivo(); pratiVezu(); pratiBeton();
   if ((dlg.open && dlg.querySelector('form,canvas')) || (zad && zad.t.value.trim())) return;
   if (obav && performance.now() - obav < 5000) return; // dodir na obavještenje je već otvorio svoju karticu
   if (izvana) { if (bio && !isT()) { cur = { ...T }; render(); } if (dlg.open && dlg.querySelector('.obav')) formaObavjestenja(); return; }
@@ -2730,11 +2730,11 @@ document.addEventListener('visibilitychange', () => {
 });
 /* Kad dođe vrijeme za kišni dan ili sate, otvoren ekran se sam promijeni */
 const kojeDoba = () => [nudiSate(), nudiKisu()].join();
-setInterval(() => { ocistiZadatke(); if (!document.hidden) { osvjeziZvonce(); pratiVezu(); } if (tab === 'pocetna' && !dlg.open && !document.hidden) { T = danas(); if (vPocetna() !== pocetnaSad) render(); } if (tab !== 'dan' || dlg.open || document.hidden) return; const x = kojeDoba(); if (x !== doba) render(); }, 20000);
+setInterval(() => { ocistiZadatke(); if (!document.hidden) { osvjeziZvonce(); pratiVezu(); pratiBeton(); } if (tab === 'pocetna' && !dlg.open && !document.hidden) { T = danas(); if (vPocetna() !== pocetnaSad) render(); } if (tab !== 'dan' || dlg.open || document.hidden) return; const x = kojeDoba(); if (x !== doba) render(); }, 20000);
 self.nazad = () => { if (dlg.open) { zatvori(); return true; } if (tab === 'spisak' && traze) { traze = false; render(); scrollTo(0, 0); return true; } if (tab === 'info' && infoNazad()) return true; if (tab !== 'pocetna') { tab = 'pocetna'; render(); scrollTo(0, 0); return true; } return false; };
 const nacrt = S.nacrt; if (nacrt && /^\d{4}-\d\d$/.test(nacrt.k)) { cur = { y: +nacrt.k.slice(0, 4), m: nacrt.k.slice(5) - 1, d: 1 }; if (mk() === mk(T.y, T.m)) cur.d = T.d; tab = 'troskovi'; }
 if (N && N.pozadina) { // Pozadina.java: aplikacija nije otvorena, pa se samo upiše novo gorivo i javi ko je prešao predviđeno
-  zapamtiProsle(); self.vezaStiglo(200, N.pozadina()); const kraj = () => racunaKm ? setTimeout(kraj, 300) : N.gotovo(); kraj();
+  zapamtiProsle(); self.vezaStiglo(200, N.pozadina()); if (N.pozadinaB) self.betonStiglo(200, N.pozadinaB()); const kraj = () => racunaKm ? setTimeout(kraj, 300) : N.gotovo(); kraj();
 } else {
   if (!S.bankaIde && !losi) { // jednom, za mjesece započete prije nego što se iznos za banku počeo prenositi
     for (const k of Object.keys(S.mjeseci).filter(k => k >= mk(T.y, T.m)).sort()) for (const id in S.mjeseci[k].spisak) nosiBanku(id, k);
@@ -2746,6 +2746,6 @@ if (N && N.pozadina) { // Pozadina.java: aplikacija nije otvorena, pa se samo up
   if (tab === 'troskovi') formaTrosak(nacrt.t);
   /* Slike koje više ničemu ne pripadaju Android briše tek poslije 30 dana */
   if (N && N.cleanPhotos && !losi) N.cleanPhotos([...Object.values(S.mjeseci).flatMap(m => m.troskovi || []), nacrt ? nacrt.t : {}].map(t => t.slika).concat([...(S.fakture || []), S.fakNacrt || {}].flatMap(f => f.slike || []), slikeEvidencije()).filter(Boolean).join(','));
-  zapamtiProsle(); pratiGorivo(); pratiVezu();
+  zapamtiProsle(); pratiGorivo(); pratiVezu(); pratiBeton();
   if (losi) toast('Sačuvani podaci se ne mogu pročitati. Učitaj rezervnu kopiju u kartici sa zupčanikom.');
 }

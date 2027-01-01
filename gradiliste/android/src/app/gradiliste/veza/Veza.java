@@ -17,6 +17,7 @@ import org.json.*;
  *   /mjesto/spisak = {t, x}            imena radnika i vozila, objavljuje ih Gradilište
  *   /mjesto/gorivo/telefon = {t, x}    svi upisi s tog telefona od prvog dana prošlog mjeseca
  *   /mjesto/v/telefon = t              vrijeme zadnjeg slanja, po kojem se zna ima li nešto novo
+ * Aplikacija Бетонара ima svoju tajnu, pa i svoje mjesto s istim rasporedom: spisak su narudžbe betona, a gorivo/telefon odgovori rukovaoca.
  */
 public final class Veza {
     /** Korisnik ih jednom zalijepi u bazu: čitati i pisati može samo ko zna cijelo mjesto. Isti tekst je i u app.js. */

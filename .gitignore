@@ -1,6 +1,7 @@
 android/build/
 gradiliste/android/build/
 gorivo/android/build/
+betonara/android/build/
 *.apk
 *.keystore
 *.jks

@@ -13,7 +13,8 @@ Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa sa
 - `xlsx.js` – pravljenje Excel fajla
 - `pdf.js` – PDF za telefon: isplata, poručeni obroci, zahtjevi za ponudu
 - `android/src/app/gradiliste/sati/` – omotač: `Main.java` prikazuje stranicu, `Podaci.java` čuva podatke, `Pozadina.java` svakih 15 minuta preuzima gorivo dok aplikacija nije otvorena
-- `android/src/app/gradiliste/veza/Veza.java` – put do baze, isti za obje aplikacije
+- `beton.js` – narudžbe betona, veza s aplikacijom [Бетонара](../betonara) i dnevni izvještaj za Viber
+- `android/src/app/gradiliste/veza/Veza.java` – put do baze, isti za sve tri aplikacije
 - `android/build.sh` – pravi potpisan APK (na vrhu piše šta treba). Nova verzija mora biti potpisana istim ključem i imati veći `versionCode`.
 
 ## Gorivo s drugog telefona

@@ -29,7 +29,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20, 20 * 60 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, LISTOVI = 23, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, LISTOVI = 23, BETON = 24, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -461,6 +461,7 @@ public class Podsjetnik extends BroadcastReceiver {
             case "praznik": return PRAZNIK;
             case "gorivo": return GORIVO;
             case "sipanje": return SIPANJE;
+            case "beton": return BETON;
             case "reg": return REGISTRACIJA;
             case "htz": return HTZ;
             case "kvar": return KVAR;
@@ -635,7 +636,7 @@ public class Podsjetnik extends BroadcastReceiver {
         List<String> obrisani = new ArrayList<>();
         if (id == HTZ) for (String x : kljuc.substring(4).split(",")) obrisani.add(x.split("\\|")[0]);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
-            if (s.getId() != id || ((id == REGISTRACIJA || id == KVAR || id == FAKTURA || id == SIPANJE) && !k[1].equals(s.getTag()))) continue;
+            if (s.getId() != id || ((id == REGISTRACIJA || id == KVAR || id == FAKTURA || id == SIPANJE || id == BETON) && !k[1].equals(s.getTag()))) continue;
             if (id == HTZ) { // ostali radnici iz istog obavještenja ostaju
                 List<String> oznaka = new ArrayList<>(Arrays.asList(s.getTag().split(",")));
                 if (!oznaka.removeAll(obrisani)) continue;
@@ -718,13 +719,17 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     /** Gorivo stiglo s drugog telefona: za svako sipanje posebno obavještenje. l = [{id, naslov, tekst}], piše ga javiSipanja() u app.js. */
-    static void sipanja(Context c, String l) {
+    static void sipanja(Context c, String l) { javi(c, l, SIPANJE, 14, "sipanje"); }
+    /** Šta je betonara javila: pregledala, prihvatila, ne može, mikser je krenuo. Piše ga primiBeton() u beton.js. */
+    static void beton(Context c, String l) { javi(c, l, BETON, 24, "beton"); }
+
+    private static void javi(Context c, String l, int vrsta, int kod, String otvara) {
         if (!ukljucen(c) || odmor(c)) return;
         try {
             JSONArray a = new JSONArray(l);
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
-                nm(c).notify(o.getString("id"), SIPANJE, gradi(c, o.getString("naslov"), o.getString("tekst")).setContentIntent(otvori(c, 14, "sipanje")).build());
+                nm(c).notify(o.getString("id"), vrsta, gradi(c, o.getString("naslov"), o.getString("tekst")).setContentIntent(otvori(c, kod, otvara)).build());
             }
         } catch (JSONException e) { /* piše ga ista verzija app.js */ }
     }
