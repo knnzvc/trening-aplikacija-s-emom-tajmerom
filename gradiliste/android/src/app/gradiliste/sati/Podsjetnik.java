@@ -12,8 +12,8 @@ import java.util.*;
 import org.json.*;
 
 /**
- * Dnevna obavještenja. 8:00 podsjetnik da se upiše ko je na poslu; 8:15 broj doručaka za Viber;
- * 8:30 zadnja provjera: ponavlja dok obroci nisu javljeni za tačan broj ljudi, ili opominje da ništa nije upisano.
+ * Dnevna obavještenja. 8:00 podsjetnik da se upiše ko je na poslu; 8:15 broj doručaka za Viber (ta dva vremena i 17:20 korisnik može promijeniti u podešavanjima);
+ * 15 minuta poslije doručka zadnja provjera: ponavlja dok obroci nisu javljeni za tačan broj ljudi, ili opominje da ništa nije upisano.
  * 17:20 podsjetnik za sate, ako ih neko od prisutnih na satnici još nema (dan počinje u 7:00 i traje bar 10 sati).
  * 15:00 broj večera za Viber (rade i spavaju na gradilištu); 15:30 ponavlja ako nije javljen za tačan broj ljudi.
  * Zadnji dan u mjesecu u 12:00 (ili prvi termin poslije toga) poruka radnicima da pošalju sate; bira se u aplikaciji, Viber šalje korisnik.
@@ -28,8 +28,8 @@ import org.json.*;
  * 9:00 kvar koji nije popravljen: kad prođe više od 3 dana od kvara ili od zadnje poruke na Viber, pa opet svaka 3 dana.
  */
 public class Podsjetnik extends BroadcastReceiver {
-    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20, 20 * 60 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, LISTOVI = 23, BETON = 24, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20, 20 * 60, 8 * 60 };
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, LISTOVI = 23, BETON = 24, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, OSAM = 15, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -37,23 +37,55 @@ public class Podsjetnik extends BroadcastReceiver {
     /** Šta poslati u terminu; javljeno = za koliko su ljudi obroci već javljeni u Viber, -1 ako nisu. */
     static int odluka(int termin, int ljudi, int bezSati, int javljeno) {
         if (termin == VECE) return bezSati > 0 ? SATI : NISTA;
-        if (termin >= DEVET) return NISTA;
+        if (termin >= DEVET) return NISTA; // i OSAM: praznici, prognoza i TO DO ostaju u 8:00 i kad se vrijeme za upis promijeni
         if (ljudi == 0) return UPISI;
         if (termin == 0 || ljudi == javljeno) return NISTA;
         return OBROCI;
     }
 
     /** Prvi termin poslije zadanog trenutka: {vrijeme, redni broj}. */
-    static long[] sljedeci(Calendar sad) {
-        for (int dan = 0; ; dan++) for (int i = 0; i < MINUTE.length; i++) {
-            Calendar c = (Calendar) sad.clone();
-            c.add(Calendar.DAY_OF_MONTH, dan);
-            c.set(Calendar.HOUR_OF_DAY, MINUTE[i] / 60); c.set(Calendar.MINUTE, MINUTE[i] % 60); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-            if (c.getTimeInMillis() > sad.getTimeInMillis()) return new long[] { c.getTimeInMillis(), i };
+    static long[] sljedeci(Calendar sad) { return sljedeci(sad, MINUTE); }
+    static long[] sljedeci(Calendar sad, int[] minute) {
+        for (int dan = 0; ; dan++) {
+            long[] r = null;
+            for (int i = 0; i < minute.length; i++) {
+                Calendar c = (Calendar) sad.clone();
+                c.add(Calendar.DAY_OF_MONTH, dan);
+                c.set(Calendar.HOUR_OF_DAY, minute[i] / 60); c.set(Calendar.MINUTE, minute[i] % 60); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+                if (c.getTimeInMillis() > sad.getTimeInMillis() && (r == null || c.getTimeInMillis() < r[0])) r = new long[] { c.getTimeInMillis(), i };
+            }
+            if (r != null) return r;
         }
     }
 
-    static boolean puniSat(int termin) { return termin < VECE && MINUTE[termin] % 60 == 0; }
+    /** Termini s vremenima koja je korisnik izabrao (obavKad u app.js, ista pravila kao kadObav()): upis ljudi, doručak s ponavljanjem poslije 15 minuta i sati. */
+    static int[] minute(String podaci) {
+        int[] m = MINUTE.clone();
+        m[0] = vrijeme(podaci, "dan", m[0], 4 * 60, 11 * 60);
+        m[1] = vrijeme(podaci, "dorucak", m[1], 4 * 60, 11 * 60);
+        m[2] = m[1] + 15;
+        m[VECE] = vrijeme(podaci, "sati", m[VECE], 12 * 60, 23 * 60);
+        return m;
+    }
+    private static int vrijeme(String podaci, String kljuc, int inace, int od, int doKad) {
+        try {
+            JSONObject o = new JSONObject(podaci).optJSONObject("obavKad");
+            String t = o == null ? "" : o.optString(kljuc);
+            if (!t.matches("\\d\\d:\\d\\d")) return inace;
+            int m = Integer.parseInt(t.substring(0, 2)) * 60 + Integer.parseInt(t.substring(3));
+            return m < od || m > doKad ? inace : m;
+        } catch (JSONException e) { return inace; }
+    }
+    /** Svi termini u istom minutu kao zadani: jedan budilnik ih obavi zajedno. */
+    static int[] zajedno(int[] minute, int termin) {
+        int n = 0;
+        int[] r = new int[minute.length];
+        for (int i = 0; i < minute.length; i++) if (minute[i] == minute[termin]) r[n++] = i;
+        return Arrays.copyOf(r, n);
+    }
+    private static boolean ima(int[] l, int x) { for (int y : l) if (y == x) return true; return false; }
+
+    static boolean puniSat(int termin) { return termin == OSAM || (termin >= DEVET && termin < VECE && MINUTE[termin] % 60 == 0); }
 
     /** Tekstovi nezavršenih zadataka. */
     static List<String> zadaci(String podaci) {
@@ -536,8 +568,10 @@ public class Podsjetnik extends BroadcastReceiver {
 
     static void zakazi(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        long[] t = sljedeci(Calendar.getInstance());
-        PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", (int) t[1]), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        int[] m = minute(podaci(c));
+        long[] t = sljedeci(Calendar.getInstance(), m);
+        pref(c).edit().putString("vremena", m[0] + "," + m[1] + "," + m[VECE]).apply();
+        PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termini", zajedno(m, (int) t[1])), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (!ukljucen(c)) am.cancel(p); else tacno(am, t[0], p);
     }
 
@@ -553,10 +587,12 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context c, Intent i) {
+        int[] tt = i.getIntArrayExtra("termini");
+        if (tt == null) tt = new int[] { i.getIntExtra("termin", 0) };
         if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) Voznja.ugasen(c);
         if (odmor(c)) {
             utisaj(c);
-            if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) registracije(c);
+            if (ALARM.equals(i.getAction()) && ukljucen(c) && ima(tt, DEVET)) registracije(c);
             zakazi(c); return;
         }
         Voznja.kreni(c);
@@ -567,19 +603,18 @@ public class Podsjetnik extends BroadcastReceiver {
                 PendingIntent.getBroadcast(c, 4, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", VECE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             return;
         }
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); htz(c); kvarovi(c); masine(c); listovi(c); fakture(c); kopija(c); }
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && ima(tt, DEVET)) { registracije(c); htz(c); kvarovi(c); masine(c); listovi(c); fakture(c); kopija(c); }
         if (ukljucen(c) && trebaPoruka(podaci(c), Calendar.getInstance())) poruka(c);
         if (ukljucen(c)) najbolji(c);
-        if (ALARM.equals(i.getAction()) && ukljucen(c)) {
-            int t = i.getIntExtra("termin", 0);
-            if (t == 0 || t == CETIRI) praznik(c);
+        if (ALARM.equals(i.getAction()) && ukljucen(c)) for (int t : tt) {
+            if (t == OSAM || t == CETIRI) praznik(c);
             if (t == DEVET) plate(c);
-            if (t == 0) Vrijeme.javi(c); // stiglo noću
+            if (t == OSAM) Vrijeme.javi(c); // stiglo noću
             if (t == DVADESET) pozivi(c);
             if (t == DESET || t == CETRNAEST || t == SEDAMNAEST) potvrda(c);
         }
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && !neradi(c)) {
-            int termin = i.getIntExtra("termin", 0), o;
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && !neradi(c)) for (int termin : tt) {
+            int o;
             int[] n = danas(c);
             o = odluka(termin, n[0], n[1], n[2]);
             if (o == UPISI) upisi(c, termin); else if (o == OBROCI && !iskljuceno(c, OBROCI)) obroci(c, n[0], false); else if (o == SATI) sati(c);
@@ -825,6 +860,8 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Poslije svake izmjene: obavještenje koje još stoji mora imati tačan broj. */
     static void osvjezi(Context c) {
+        int[] m = minute(podaci(c));
+        if (!(m[0] + "," + m[1] + "," + m[VECE]).equals(pref(c).getString("vremena", ""))) zakazi(c); // promijenjeno u podešavanjima ili vraćeno iz kopije
         if (odmor(c)) utisaj(c);
         if (neradni(podaci(c), Calendar.getInstance())) nm(c).cancel(UPISI);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {

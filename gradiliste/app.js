@@ -237,7 +237,7 @@ function opcijeMjesta(t, prazna, sp = 'mjesta', nema = '<option disabled>Upiši 
 function opcijeMasina(v, prazna) {
   return opcija(v || '', '', prazna) + (S.vozila.filter(x => !x.arhiva || x.id === v).sort(poNazivu).map(x => opcija(v, x.id, x.naziv)).join('') || '<option disabled>Upiši ih u kartici Vozila</option>');
 }
-/* Sati se nude od 17:00, a za ranije dane uvijek; kišni dan od 8:15 do 9:30 */
+/* Sati se nude od 17:00 (ili ranije, ako je podsjetnik za sate raniji), a za ranije dane uvijek; kišni dan od 8:15 do 9:30 */
 const neradni = (d, k = mk()) => (mj(k).neradni || {})[d];
 const NERADNI = /^\s*((danas|данас|(je|je bio|bio je|bio|је)|ponedjeljak|utorak|srijeda|četvrtak|petak|subota|nedjelja|praznik)[\s,.:–-]+)*(neradni|neradan|нерадни|нерадан)\s+(dan|дан)/i;
 /* Kad u dnevniku nastane „Neradni dan“, svima je taj dan 0 sati; kad se taj tekst obriše, vrati se ono što je bilo. Poziva se poslije upisa teksta, bez crtanja ekrana, jer se možda još piše. */
@@ -256,7 +256,7 @@ function izNeradnog(k, d) {
   if (Object.keys(l).length) m.dani[d] = l; if (n.kisa) (m.kisa = m.kisa || {})[d] = true;
 }
 const minuta = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-const nudiSate = () => !!neradni(cur.d) || mk() + p2(cur.d) < mk(T.y, T.m) + p2(T.d) || (isT() && minuta() >= 1020);
+const nudiSate = () => !!neradni(cur.d) || mk() + p2(cur.d) < mk(T.y, T.m) + p2(T.d) || (isT() && minuta() >= Math.min(1020, kadObav('sati')));
 const nudiKisu = () => !neradni(cur.d) && isT() && minuta() >= 495 && minuta() <= 570;
 const poNazivu = (a, b) => a.naziv.localeCompare(b.naziv, 'hr');
 const vozila = vrsta => S.vozila.filter(v => !v.arhiva && (!vrsta || v.vrsta === vrsta)).sort(poNazivu);
@@ -1096,8 +1096,8 @@ function formaOdmor() {
 /* ---- Svako obavještenje se posebno uključuje i isključuje. S.obavNe: {dnevnik:true} = isključeno. Isključeno ne stiže na telefon (Podsjetnik.iskljuceno u Javi, isti ključevi), ne stoji na zvoncetu ni u „Zahtijeva pažnju“.
    [ključ, naziv, kad stiže, početak ključa na zvoncetu] ---- */
 const VRSTE_OBAV = [
-  ['Svaki dan', [['dan', 'Ko je na poslu', '8:00, i u 8:30 ako nije upisano', ['dan']], ['dorucak', 'Broj doručaka', '8:15, i u 8:30 ako nije javljen', ['dorucak']], ['dnevnik', 'Dnevnik radova', '10:00, ako nije upisan', ['dnevnik']],
-    ['vecera', 'Broj večera', '15:00, i u 15:30 ako nije javljen', ['vecera']], ['sati', 'Upiši sate', '17:20, ako nekome fale', ['sati', 'fale']], ['zadaci', 'TO DO', 'Svaki puni sat od 8:00 do 17:00, dok ima nezavršenih', ['zadaci']], ['pozivi', 'Broj poziva', '20:00, pozivi od 7 do 17 h', []]]],
+  ['Svaki dan', [['dan', 'Šihterica: ko je na poslu', '', ['dan']], ['dorucak', 'Broj doručaka', '', ['dorucak']], ['dnevnik', 'Dnevnik radova', '10:00, ako nije upisan', ['dnevnik']],
+    ['vecera', 'Broj večera', '15:00, i u 15:30 ako nije javljen', ['vecera']], ['sati', 'Šihterica: upiši sate', '', ['sati', 'fale']], ['zadaci', 'TO DO', 'Svaki puni sat od 8:00 do 17:00, dok ima nezavršenih', ['zadaci']], ['pozivi', 'Broj poziva', '20:00, pozivi od 7 do 17 h', []]]],
   ['Mjesec i novac', [['poruka', 'Poruka radnicima za sate', 'Zadnji dan u mjesecu u 12:00', ['poruka']], ['provjera', 'Potvrda sati za prošli mjesec', 'Od 1. do 5. u mjesecu u 10:00, 14:00 i 17:00', ['provjera', 'zakljucaj']], ['naj', 'Radnici mjeseca', 'Kad su sati zaključani', ['naj']],
     ['plate', 'Isplata plata', '9:00 svaki dan od 15. u mjesecu, dok ih ne označiš', ['plate']], ['fak', 'Fakture', '9:00, svaka 3 dana dok se ne plate', ['fak']]]],
   ['Mašine i vozila', [['reg', 'Registracija vozila', '9:00, 30, 25, 15 i 7 dana prije isteka, pa svaki dan', ['reg']], ['masine', 'Radni sati, kilometri i servis', '9:00, kako je izabrano u kartici Vozila', ['stanja', 'servis', 'trosi']], ['kvar', 'Kvarovi', '9:00, kad kvar traje duže od 3 dana, pa svaka 3 dana', ['kvar']],
@@ -1105,6 +1105,16 @@ const VRSTE_OBAV = [
   ['Gradilište', [['beton', 'Betonara', 'Kad betonara pregleda, prihvati ili pošalje beton', ['beton', 'betonceka']], ['listovi', 'Dnevnik nije potpisan', '9:00, dok listovi čekaju potpis', ['listovi']], ['htz', 'HTZ oprema', '9:00, 10 dana prije nego što prođe godina', ['htz']],
     ['vrijeme', 'Velike padavine', 'Čim prognoza najavi 20 mm kiše ili 10 cm snijega', ['vrijeme']], ['praznik', 'Čestitke za praznike', 'Na dan praznika u 8:00, a uoči praznika u 16:00', ['praznik']]]],
   ['Ostalo', [['km', 'Pređeni kilometri', 'Ponedjeljkom i prvog u mjesecu, samo na zvoncetu', ['km', 'kmm']], ['auto', 'Uključi lokaciju u autu', 'Kad se telefon spoji na auto', []], ['kopija', 'Kopija na Google Drive', 'Ako tri dana ne uspijeva', ['kopija']]]]];
+/* Vremena koja se mogu podesiti: [inače, najranije, najkasnije] u minutama. S.obavKad: {dan:'07:30'}; ista pravila ima minute() u Podsjetnik.java. Doručak se ponavlja 15 minuta poslije. */
+const VREMENA = { dan: [480, 240, 660], dorucak: [495, 240, 660], sati: [1040, 720, 1380] }, uMin = t => /^\d\d:\d\d$/.test(t || '') ? +t.slice(0, 2) * 60 + +t.slice(3) : NaN, satMin = m => `${Math.floor(m / 60)}:${p2(m % 60)}`;
+const kadObav = k => { const [x, od, dok] = VREMENA[k], m = uMin((S.obavKad || {})[k]); return m >= od && m <= dok ? m : x; };
+const opisObav = (k, opis) => k === 'dan' ? (x => x ? `Ako nije upisano, ponovo u ${satMin(x)}` : 'Ako nije upisano')([0, 15].map(z => kadObav('dorucak') + z).find(z => z > kadObav('dan'))) : k === 'dorucak' ? `Ako nije javljen, ponovo u ${satMin(kadObav('dorucak') + 15)}` : k === 'sati' ? 'Ako nekome fale' : opis;
+const vrijemeObav = k => VREMENA[k] ? `<label class="vro">Stiže u<input type="time" data-vrijeme="${k}" data-f="vr${k}" value="${satMin(kadObav(k)).padStart(5, '0')}" aria-label="Vrijeme: ${VRSTE_OBAV.flatMap(x => x[1]).find(x => x[0] === k)[1]}"></label>` : '';
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.vrijeme; if (!k) return; const [x, od, dok] = VREMENA[k], m = uMin(e.target.value);
+  if (!(m >= od && m <= dok)) { render(); return toast(`Izaberi vrijeme od ${satMin(od)} do ${satMin(dok)}.`); }
+  izmjena(() => { const o = S.obavKad = S.obavKad || {}; if (m === x) delete o[k]; else o[k] = e.target.value; if (!Object.keys(o).length) delete S.obavKad; }); toast(`Podsjetnik stiže u ${satMin(m)}.`);
+});
 const KLJUC_OBAV = Object.fromEntries(VRSTE_OBAV.flatMap(([, l]) => l.flatMap(([k, , , z]) => z.map(x => [x, k])))), obavIskljuceno = k => !!(S.obavNe || {})[KLJUC_OBAV[k.split(':')[0]]];
 const prekidac = (on, naslov, opis, a) => `<button class="who prek" role="switch" aria-checked="${on}" ${a}><span class="g">${naslov}${opis ? `<small>${opis}</small>` : ''}</span><span class="pk"></span></button>`;
 function podsjetnici(st) {
@@ -1113,7 +1123,7 @@ function podsjetnici(st) {
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     ${prekidac(st !== 'ne', '<b>Sva obavještenja na telefonu</b>', st === 'ne' ? 'Isključeno: na telefon ne stiže ništa, a zvonce u aplikaciji i dalje radi.' : 'Ispod biraš svako posebno.', 'data-a="podsjetnik" data-f="podsjetnik"')}
     ${n ? `<button data-a="obavSve">Uključi sva pojedinačna (isključeno: ${n})</button>` : ''}</div>
-    ${VRSTE_OBAV.map(([g, l]) => `<div class="sec obl"><h2>${g}</h2><div>${l.map(([k, naziv, opis]) => prekidac(!ne[k], naziv, opis, `data-a="obavVrsta" data-k="${k}" data-f="ov${k}"`)).join('')}</div></div>`).join('')}
+    ${VRSTE_OBAV.map(([g, l]) => `<div class="sec obl"><h2>${g}</h2><div>${l.map(([k, naziv, opis]) => `<div class="obr">${prekidac(!ne[k], naziv, opisObav(k, opis), `data-a="obavVrsta" data-k="${k}" data-f="ov${k}"`)}${ne[k] ? '' : vrijemeObav(k)}</div>`).join('')}</div></div>`).join('')}
     ${N.weather || st === 'da' ? `<div class="sec">${N.weather ? '<button data-a="prognoza">Prognoza za Tjentište</button>' : ''}${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>` : ''}`;
 }
 /* ---- Gorivo s drugog telefona. Čovjek koji sipa upisuje u aplikaciju Гориво (folder gorivo/), a ovdje upisi stižu sami, preko besplatne baze (Veza.java);
@@ -1359,15 +1369,15 @@ const ZVONO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a1.8 1.
 function obavjestenja() {
   const t = danas(), min = minuta(), k = mk(t.y, t.m), m = mj(k), dat = iso(t.y, t.m, t.d), l = [], ljudi = Object.keys(m.dani[t.d] || {}).length;
   const nova = (k, naslov, tekst, idi, jos) => l.push({ k, naslov, tekst, idi, jos }), nejavljeno = vr => { const o = obrok(t.d, k, vr); return o.ljudi && !(o.z && o.z.javljeno && o.svjez) ? o : null; };
-  if (!ljudi && min >= 480 && !neradni(t.d, k) && !(N && N.dayOff && N.dayOff())) nova(`dan:${dat}`, 'Upiši ko je danas na poslu', min < 540 ? 'Poslije toga stiže broj doručaka za kuhinju.' : 'Još nije označen nijedan radnik.', self.otvoriDan, N && N.setDayOff ? '<button data-a="neradi">Danas se ne radi</button>' : '');
-  const d = min >= 495 && min < 660 && nejavljeno('obroci'), v = min >= 900 && min < 1200 && nejavljeno('vecere');
+  if (!ljudi && min >= kadObav('dan') && !neradni(t.d, k) && !(N && N.dayOff && N.dayOff())) nova(`dan:${dat}`, 'Upiši ko je danas na poslu', min < kadObav('dorucak') + 45 ? 'Poslije toga stiže broj doručaka za kuhinju.' : 'Još nije označen nijedan radnik.', self.otvoriDan, N && N.setDayOff ? '<button data-a="neradi">Danas se ne radi</button>' : '');
+  const d = min >= kadObav('dorucak') && min < kadObav('dorucak') + 165 && nejavljeno('obroci'), v = min >= 900 && min < 1200 && nejavljeno('vecere');
   if (d) nova(`dorucak:${dat}:${d.ljudi}`, `Javi broj doručaka: ${d.uk}`, 'Upiši koliko je posnih i u restoranu, pa otvori Viber.', self.otvoriObroke);
   if (v) nova(`vecera:${dat}:${v.ljudi}`, `Javi broj večera: ${v.uk}`, 'Za one koji danas rade i spavaju na gradilištu.', self.otvoriVecere);
   if (ljudi && min >= 600 && !(m.dnevnik || {})[t.d]) nova(`dnevnik:${dat}`, 'Upiši u dnevnik šta se radi', 'Dodirni i opiši današnje radove.', self.otvoriDnevnik);
-  /* Sati: za danas od 17:20, a dani iz zadnje sedmice koji su ostali bez sati idu u jednu stavku; dodir otvara najstariji */
+  /* Sati: za danas od izabranog vremena (17:20), a dani iz zadnje sedmice koji su ostali bez sati idu u jednu stavku; dodir otvara najstariji */
   const nemaSati = [...Array(8)].map((_, i) => { const x = new Date(t.y, t.m, t.d - i), c = { y: x.getFullYear(), m: x.getMonth(), d: x.getDate() }, M = mj(mk(c.y, c.m)), dan = M.dani[c.d] || {}; return { ...c, i, n: Object.keys(dan).filter(id => dan[id] == null && !(id in (M.fiksno || {}))).length }; }).filter(c => c.n && !zakljucan(mk(c.y, c.m)));
   const naDan = ({ y, m, d }) => () => { T = danas(); cur = { y, m, d }; tab = 'dan'; render(); scrollTo(0, 0); }, ranije = nemaSati.filter(c => c.i), prvi = ranije[ranije.length - 1];
-  if (nemaSati.length > ranije.length && min >= 1040) nova(`sati:${dat}`, 'Upiši sate za danas', `Bez upisanih sati: ${radnika(nemaSati[0].n)}.`, naDan(t));
+  if (nemaSati.length > ranije.length && min >= kadObav('sati')) nova(`sati:${dat}`, 'Upiši sate za danas', `Bez upisanih sati: ${radnika(nemaSati[0].n)}.`, naDan(t));
   if (prvi) nova(`fale:${ranije.map(c => iso(c.y, c.m, c.d)).join()}`, `Fale sati za ${ranije.length > 1 ? rijec(ranije.length, 'dan', 'dana', 'dana') : prvi.i > 1 ? `${prvi.d}. ${MJ[prvi.m].toLowerCase()}` : 'juče'}`, ranije.length > 1 ? `${ranije.reverse().map(c => `${c.d}.${c.m + 1}.`).join(', ')} Dodir otvara prvi od njih.` : `Bez upisanih sati: ${radnika(prvi.n)}.`, naDan(prvi));
   if (t.d === dana(t.y, t.m) && min >= 720 && Object.keys(m.spisak).length && !m.poruka) nova(`poruka:${k}`, 'Pošalji radnicima poruku za sate', 'Zadnji je dan u mjesecu. Poruka je već napisana, šalješ je na Viber ili WhatsApp.', self.otvoriPoruku);
   const pz = praznik(t, min); if (pz && !(S.praznici || {})[pz.k]) nova(`praznik:${pz.k}`, `${pz.naziv}: pošalji čestitku`, 'Poruka je napisana. Dodirni i pošalji je u grupu na Viberu.', self.otvoriPraznik);
