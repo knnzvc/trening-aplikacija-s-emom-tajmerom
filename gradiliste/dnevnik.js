@@ -17,13 +17,14 @@ function stiglaSlika(id, ok) {
   delete S.slikaZa; if (!ok || !id) { save(); toast('Slika nije sačuvana. Pokušaj ponovo.'); return true; }
   if (z.sta === 'dn') { const m = mjW(z.k), s = m.dnevnikSlike = m.dnevnikSlike || {}; (s[z.dan] = s[z.dan] || []).push(id); save(); crtajDnp(); osvjeziZvonce(); return true; }
   if (z.sta === 'pc') { const v = S.vozila.find(x => x.id === z.vozilo); if (v) v.plocica = id; save(); if (v && (!dlg.open || dlg.querySelector(`[data-serija="${z.vozilo}"]`))) formaSerija(z.vozilo, z.n || '', true); return true; }
+  if (z.sta === 'vs') { stiglaSlikaV(z, id); return true; }
   if (z.sta === 'ko') { const q = (S.kolicine || []).find(x => x.id === z.ref); if (q) q.slika = id; save(); if (q && (!dlg.open || dlg.querySelector(`[data-ko="${z.ref}"]`))) formaKolicina(q, true); return true; }
   if (z.sta === 'mp') { save(); stigaoPotpis(id); return true; }
   if (z.sta === 'pl') { const l = jeList(z.dan); if (l && l.pot) (l.slike = l.slike || []).push(id); save(); if (l && (!dlg.open || dlg.querySelector('.potd'))) formaPotpisan(z.dan); return true; }
   const o = z.sta === 'pr' ? (S.prijem || []).find(x => x.id === z.ref) : ((S.vozila.find(v => v.id === z.vozilo) || {}).dijelovi || []).find(x => x.id === z.ref); if (o) o.slika = id; save();
   if (o && (!dlg.open || dlg.querySelector(`[data-${z.sta}="${z.ref}"]`))) { if (z.sta === 'pr') formaPrijem(z.ref); else formaDio(z.vozilo, z.ref); } return true;
 }
-const slikeEvidencije = () => [...Object.values(S.mjeseci).flatMap(m => Object.values(m.dnevnikSlike || {}).flat()), ...(S.prijem || []).map(p => p.slika), ...(S.kolicine || []).map(q => q.slika), ...S.vozila.flatMap(v => (v.dijelovi || []).map(d => d.slika)), ...S.vozila.map(v => v.plocica), ...slikeListova(), (S.slikaZa || {}).id];
+const slikeEvidencije = () => [...Object.values(S.mjeseci).flatMap(m => Object.values(m.dnevnikSlike || {}).flat()), ...(S.prijem || []).map(p => p.slika), ...(S.kolicine || []).map(q => q.slika), ...S.vozila.flatMap(v => (v.dijelovi || []).map(d => d.slika)), ...S.vozila.map(v => v.plocica), ...S.vozila.flatMap(v => slikeV(v).map(x => x.id)), ...slikeListova(), (S.slikaZa || {}).id];
 
 /* ---- Vrijeme po danima, iz iste prognoze kao i najave padavina (Vrijeme.java) ---- */
 const opisVremena = b => [b.min === b.max ? `${b.min} °C` : `${b.min} do ${b.max} °C`, b.kisa >= 1 ? `kiša ${b.kisa} mm` : '', b.snijeg >= 1 ? `snijeg ${b.snijeg} cm` : '', b.kisa < 1 && b.snijeg < 1 ? 'bez padavina' : ''].filter(Boolean).join(', ');

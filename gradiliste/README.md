@@ -42,7 +42,8 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 ## Dnevnik, mašine, količine i materijal (9.0)
 
 - `dnevnik.js` – slike, vrijeme i ljudi po danu, PDF dnevnika za mjesec, urađene količine, prijem materijala i trošak po vrsti posla
-- `masine.js` – stanja radnih sati i kilometara, podsjetnik za servis, potrošnja goriva po satu ili na 100 km, poruka čovjeku koji radi na mašini da javi stanje, serijski broj i spisak dijelova. Šeme dijelova za CAT nisu u aplikaciji jer su zaštićene; dugme otvara zvanični Cat servis
+- `korak.js` – dugme „Sljedeće“ na vrhu ekrana: pogađa naredni korak, dovede do njega i poslije završenog sam pomjera ekran; isključuje se u podešavanjima
+- `masine.js` – stanja radnih sati i kilometara, podsjetnik za servis, potrošnja goriva po satu ili na 100 km, poruka čovjeku koji radi na mašini da javi stanje, serijski broj, dvije slike stanja i spisak dijelova. Šeme dijelova za CAT nisu u aplikaciji jer su zaštićene; dugme otvara zvanični Cat servis
 - Radne sate i kilometre upisuje samo Gradilište; Гориво šalje mašinu i litre (1.3 je kratko slala i stanje, 1.4 više ne)
 
 ## Zaključen obračun i dnevnik za štampu (9.1)

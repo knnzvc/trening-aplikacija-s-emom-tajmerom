@@ -13,7 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}" "${SIFRA:?}"
 B=build; rm -rf "$B"; mkdir -p "$B"/{cls,assets/fonts,npm}
-cp ../ikona.svg ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js ../fakture.js ../karta.js ../predmjer.js ../recepti.js ../info.js ../masine.js ../dnevnik.js ../listovi.js ../crtezi.js ../knjiga.js ../beton.js ../obracun.js "$B/assets/"; cp -r ../marke ../karta "$B/assets/"; rm "$B/assets/karta/README.md"
+cp ../ikona.svg ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js ../fakture.js ../karta.js ../predmjer.js ../recepti.js ../info.js ../masine.js ../dnevnik.js ../listovi.js ../crtezi.js ../knjiga.js ../beton.js ../korak.js ../obracun.js "$B/assets/"; cp -r ../marke ../karta "$B/assets/"; rm "$B/assets/karta/README.md"
 [[ $SIFRA =~ ^[0-9]+$ ]]; echo "self.SIFRA='$SIFRA';" > "$B/assets/sifra.js"
 if [ -n "${PODACI:-}" ]; then cp "$PODACI" "$B/assets/podaci.js"; else echo "self.PODACI=null;" > "$B/assets/podaci.js"; fi
 printf '%s' "${OSTALI:-}" | python3 -c 'import json,sys; l=[x.strip() for x in sys.stdin.read().split("|") if x.strip()]; print("self.OSTALI=" + json.dumps(l or None) + ";")' >> "$B/assets/sifra.js"
