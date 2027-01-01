@@ -8,6 +8,8 @@ Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa sa
 - `info.js` – kartica puta: trasa, procenat završenosti, materijali i zahtjevi za ponudu; `recepti.js` su okvirne recepture za beton, `predmjer.js` čita predmjer iz Excela na telefonu i razvrstava stavke u materijale
 - `podaci.js` – podaci o ugovorenom poslu, nije u repozitoriju, dodaje ga `android/build.sh` ako je zadat `PODACI`
 - `listovi.js` – listovi građevinskog dnevnika: redni broj, potpis, ispravke; i potpis na PDF-u i Excelu
+- `knjiga.js` – građevinska knjiga: mjere i račun uz urađene količine, listovi po stavkama, ovjera i štampa
+- `ikona.svg` – isti crtež kao ikonica aplikacije, za pozdravni ekran
 - `xlsx.js` – pravljenje Excel fajla
 - `pdf.js` – PDF za telefon: isplata, poručeni obroci, zahtjevi za ponudu
 - `android/src/app/gradiliste/sati/` – omotač: `Main.java` prikazuje stranicu, `Podaci.java` čuva podatke, `Pozadina.java` svakih 15 minuta preuzima gorivo dok aplikacija nije otvorena
@@ -58,3 +60,13 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 Ime aplikacije na telefonu je „Стройка“. List dnevnika dobija redni broj kad se prvi put štampa i zadržava ga; dan koji je upisan naknadno dobija sljedeći slobodan broj. Kad nadzor potpiše, dan se zaključava sa sadržajem kakav je bio na papiru. Ispravka traži otisak i razlog, raniji sadržaj ostaje sačuvan, a novi list se ponovo potpisuje. Ako dan nije potpisan duže od 3 dana, stiže obavještenje (isto pravilo je u `kasneListovi` i `Podsjetnik.listovi`).
 
 Potpis vlasnika se ugrađuje pri pravljenju APK-a (`POTPIS`) i nije u repozitoriju; može se zamijeniti i iz aplikacije, slikom s papira. Serijski broj mašine čita se sa slike pločice istim čitačem kao fakture, na telefonu i bez interneta.
+
+## Građevinska knjiga (9.4)
+
+Svaka stavka predmjera u kojoj je nešto urađeno ima svoj list. Upisi su isti oni iz dnevnika (`S.kolicine`), a u knjizi se dopune mjestom, stacionažom i mjerama. Račun zavisi od jedinice mjere (m³, m², m, km, kg, t, komad); kad mjere postoje, količina je uvijek rezultat računa. U dan koji je potpisan mogu se dopisati samo mjere koje daju potpisanu količinu.
+
+Redni broj lista je stalan od prve štampe ili ovjere. Ovjerena količina vodi se odvojeno od izvedene, po mjesecu, i ne može biti veća od izvedene. Ako predmjer i projekat nemaju istu količinu, na listu stoje obje, a ostatak se računa prema projektu. Cijena u knjizi nema.
+
+U dnevniku se po riječima iz teksta prepozna vrsta radova (`VRSTE_RADA` u `knjiga.js`) i ponude stavke iz predmjera: prvo one na kojima se nedavno radilo, pa one s najviše istih riječi. Označena stavka odmah dobija list u knjizi, a dok nema količinu stoji pod „Rađeno, a nema količine“. Količina i stacionaža iz teksta se samo ponude, ne upisuju se same.
+
+Crteži u knjizi (`crtezi.js`) prave se sami. Po projektu: presjek i izgled potpornog zida po kampadama i slojevi kolovoza, iz `PODACI.presjeci` i `PODACI.kolovoz` (nisu u repozitoriju). Zid i kampade se prepoznaju iz mjesta („PZ 5, kampade 3-4“) ili iz stacionaže, a ako nije jasno koji je zid, crtež po projektu se ne stavlja. Izvedeno stanje: kotirana skica iz upisanih mjera. Za beton zida stoji i količina po projektu za iste kampade i razlika.

@@ -159,6 +159,6 @@ const PREDMJER = (() => {
     const o = {}; for (const s of l) if (s.jm === 'km' && /osovin/i.test(s.opis)) { const f = o[s.faza] = o[s.faza] || { glavna: 0, prikljucci: 0 }; if (f.glavna) f.prikljucci = r3(f.prikljucci + s.kol); else f.glavna = s.kol; }
     return o;
   }
-  return { citaj, stavke, materijali, faze, duzine, sipoviPo, T_ASF };
+  return { citaj, stavke, materijali, faze, duzine, sipoviPo, T_ASF, kat };
 })();
 if (typeof module === 'object') module.exports = PREDMJER;

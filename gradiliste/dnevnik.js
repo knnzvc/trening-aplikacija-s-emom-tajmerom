@@ -1,7 +1,7 @@
 'use strict';
 /* Uz dnevnik radova: slike, vrijeme, urađene količine, prijem materijala, PDF, i ko je radio na kojem poslu. Učitava se prije app.js.
    U mjesecu: dnevnikSlike:{'27': [id slike]}, vrijeme:{'27': {t: '4 do 9 °C, kiša 12 mm', sam: true ako je upisano rukom}}, posao:{'27': {idRadnika: idPosla}}.
-   S.kolicine: [{id, dan:'2027-01-05', opis, jm, kol, faza (ako je stavka iz predmjera)}]. S.prijem: [{id, dan, sta, kol, jm, firma, broj: otpremnice, slika}]. S.poslovi: [{id, ime, arhiva}].
+   S.kolicine: [{id, dan:'2027-01-05', opis, jm, kol, faza (ako je stavka iz predmjera), i mjere, vidi knjiga.js}]. S.prijem: [{id, dan, sta, kol, jm, firma, broj: otpremnice, slika}]. S.poslovi: [{id, ime, arhiva}].
    S.slikaZa: {id, sta: 'dn'|'di'|'pr', ...} čemu pripada slika koja se upravo pravi; Android za to vrijeme može ugasiti aplikaciju. */
 const DJM = { m3: 'm³', m2: 'm²', "m'": 'm' }, cjm = t => { const s = t.trim(); return DJM[s.toLowerCase()] || s; };
 const danK = (k, d) => `${k}-${p2(d)}`, kolJ = (n, jm) => `${kolicina(n)}\u00a0${esc(jm)}`;
@@ -17,12 +17,13 @@ function stiglaSlika(id, ok) {
   delete S.slikaZa; if (!ok || !id) { save(); toast('Slika nije sačuvana. Pokušaj ponovo.'); return true; }
   if (z.sta === 'dn') { const m = mjW(z.k), s = m.dnevnikSlike = m.dnevnikSlike || {}; (s[z.dan] = s[z.dan] || []).push(id); save(); crtajDnp(); osvjeziZvonce(); return true; }
   if (z.sta === 'pc') { const v = S.vozila.find(x => x.id === z.vozilo); if (v) v.plocica = id; save(); if (v && (!dlg.open || dlg.querySelector(`[data-serija="${z.vozilo}"]`))) formaSerija(z.vozilo, z.n || '', true); return true; }
+  if (z.sta === 'ko') { const q = (S.kolicine || []).find(x => x.id === z.ref); if (q) q.slika = id; save(); if (q && (!dlg.open || dlg.querySelector(`[data-ko="${z.ref}"]`))) formaKolicina(q, true); return true; }
   if (z.sta === 'mp') { save(); stigaoPotpis(id); return true; }
   if (z.sta === 'pl') { const l = jeList(z.dan); if (l && l.pot) (l.slike = l.slike || []).push(id); save(); if (l && (!dlg.open || dlg.querySelector('.potd'))) formaPotpisan(z.dan); return true; }
   const o = z.sta === 'pr' ? (S.prijem || []).find(x => x.id === z.ref) : ((S.vozila.find(v => v.id === z.vozilo) || {}).dijelovi || []).find(x => x.id === z.ref); if (o) o.slika = id; save();
   if (o && (!dlg.open || dlg.querySelector(`[data-${z.sta}="${z.ref}"]`))) { if (z.sta === 'pr') formaPrijem(z.ref); else formaDio(z.vozilo, z.ref); } return true;
 }
-const slikeEvidencije = () => [...Object.values(S.mjeseci).flatMap(m => Object.values(m.dnevnikSlike || {}).flat()), ...(S.prijem || []).map(p => p.slika), ...S.vozila.flatMap(v => (v.dijelovi || []).map(d => d.slika)), ...S.vozila.map(v => v.plocica), ...slikeListova(), (S.slikaZa || {}).id];
+const slikeEvidencije = () => [...Object.values(S.mjeseci).flatMap(m => Object.values(m.dnevnikSlike || {}).flat()), ...(S.prijem || []).map(p => p.slika), ...(S.kolicine || []).map(q => q.slika), ...S.vozila.flatMap(v => (v.dijelovi || []).map(d => d.slika)), ...S.vozila.map(v => v.plocica), ...slikeListova(), (S.slikaZa || {}).id];
 
 /* ---- Vrijeme po danima, iz iste prognoze kao i najave padavina (Vrijeme.java) ---- */
 const opisVremena = b => [b.min === b.max ? `${b.min} °C` : `${b.min} do ${b.max} °C`, b.kisa >= 1 ? `kiša ${b.kisa} mm` : '', b.snijeg >= 1 ? `snijeg ${b.snijeg} cm` : '', b.kisa < 1 && b.snijeg < 1 ? 'bez padavina' : ''].filter(Boolean).join(', ');
@@ -41,7 +42,7 @@ function dioDana(k, d) {
   return `${pitanjeNeradni(k, d)}${sl.length ? `<div class="sls">${sl.map((s, n) => `<button type="button" class="sl" data-a="dnslika" ${D} data-id="${s}" aria-label="Slika ${n + 1}"><img src="racun/${s}.jpg" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     ${N && N.photo ? `<div class="row"><button type="button" data-a="dnuslikaj" ${D} data-v="1">Uslikaj radove</button><button type="button" data-a="dnuslikaj" ${D}>Iz galerije</button></div>` : ''}
     <button type="button" class="who li" data-a="dnvrijeme" ${D}><span class="g"><small>Vrijeme</small>${v ? esc(v) : 'Upiši kakvo je bilo vrijeme'}</span></button>
-    ${dioPolja(k, d)}${q.map(x => `<button type="button" class="who li num" data-a="kolicinaE" data-id="${x.id}"><span class="g"><small>Urađeno</small>${esc(x.opis)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}${p.map(x => `<button type="button" class="who li num" data-a="prijemE" data-id="${x.id}"><span class="g"><small>Primljeno${x.firma ? `, ${esc(x.firma)}` : ''}</small>${esc(x.sta)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}
+    ${dioPolja(k, d)}<div class="pst f">${dioStavke(k, d)}</div>${q.map(x => `<button type="button" class="who li num" data-a="kolicinaE" data-id="${x.id}"><span class="g"><small>Urađeno</small>${esc(x.opis)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}${p.map(x => `<button type="button" class="who li num" data-a="prijemE" data-id="${x.id}"><span class="g"><small>Primljeno${x.firma ? `, ${esc(x.firma)}` : ''}</small>${esc(x.sta)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}
     <div class="row"><button type="button" data-a="kolicinaE" data-v="${i}">Upiši količinu</button><button type="button" data-a="prijemE" data-v="${i}">Primljen materijal</button></div>${dioLista(k, d)}`;
 }
 const crtajDnp = () => document.querySelectorAll('.dnp').forEach(e => { e.innerHTML = dioDana(e.dataset.k, +e.dataset.d); });
@@ -59,34 +60,32 @@ function formaVrijeme(k, d) {
 /* ---- Urađene količine ---- */
 const sifraQ = x => `${x.faza || ''}|${x.opis}|${x.jm}`;
 /* Stavke predmjera; iste se sabiraju */
-function stavkeZbir() { const m = new Map(); for (const s of stavkeSve()) { const k = sifraQ(s), x = m.get(k); if (x) x.kol += s.kol; else m.set(k, { faza: s.faza, opis: s.opis, jm: s.jm, kol: s.kol }); } return m; }
+function stavkeZbir() { const m = new Map(); for (const s of stavkeSve()) { const k = sifraQ(s), x = m.get(k); const ug = s.pred ?? s.kol; if (x) { x.kol = r2(x.kol + s.kol); x.ug = r2(x.ug + ug); if (s.br && !x.broj.split(', ').includes(s.br)) x.broj += (x.broj ? ', ' : '') + s.br; } else m.set(k, { faza: s.faza, opis: s.opis, jm: s.jm, kol: s.kol, ug, broj: s.br || '', kat: PREDMJER.kat(s), odj: s.odj || '' }); } return m; }
 const golo = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-function formaKolicina(x) {
+function formaKolicina(x, mjere, napomena) {
   const nov = !x.id, st = [...stavkeZbir().values()].map(s => ({ ...s, g: golo(`${s.faza || ''} ${s.opis}`) })); let izb = x.faza ? { faza: x.faza, opis: x.opis, jm: x.jm } : null;
-  otvori(`<form novalidate class="kol"><h2>${nov ? 'Šta je urađeno' : 'Urađena količina'}</h2><label>${st.length ? 'Stavka iz predmjera ili svoj naziv' : 'Naziv posla'}<textarea name="o" rows="2" maxlength="400" autocapitalize="sentences" placeholder="npr. iskop">${esc(x.opis || '')}</textarea></label><p class="m num" id="izb"></p><div id="pred" class="pred"></div>
-    <div class="dvije"><label>Količina<input name="k" inputmode="decimal" autocomplete="off" maxlength="12" value="${x.kol == null ? '' : kolicina(x.kol).replace(/\./g, '')}"></label><label>Mjera<input name="j" maxlength="10" autocomplete="off" autocapitalize="none" value="${esc(x.jm || '')}" placeholder="m³"></label></div><label>Dan<input name="dan" type="date" value="${x.dan}" max="${danasIso()}"></label><p class="bad" role="alert"></p>
+  otvori(`<form novalidate class="kol" data-ko="${x.id || ''}"><h2${x.opis ? ' tabindex="-1" autofocus' : ''}>${nov ? 'Šta je urađeno' : 'Urađena količina'}</h2>${napomena ? `<p class="m" role="status">${napomena}</p>` : ''}<label>${st.length ? 'Stavka iz predmjera ili svoj naziv' : 'Naziv posla'}<textarea name="o" rows="2" maxlength="400" autocapitalize="sentences" placeholder="npr. iskop">${esc(x.opis || '')}</textarea></label><p class="m num" id="izb"></p><div id="pred" class="pred"></div>
+    <div class="dvije"><label>Količina<input name="k" inputmode="decimal" autocomplete="off" maxlength="12" value="${x.kol == null ? '' : kolicina(x.kol).replace(/\./g, '')}"></label><label>Mjera<input name="j" maxlength="10" autocomplete="off" autocapitalize="none" value="${esc(x.jm || '')}" placeholder="m³"></label></div><label>Dan<input name="dan" type="date" value="${x.dan}" max="${danasIso()}"></label>${mjereHtml(x, mjere)}<p class="bad" role="alert"></p>
     <button class="pri">Sačuvaj</button>${nov ? '' : '<button value="x">Obriši</button>'}${NAZAD}</form>`, (f, b) => {
-    if (b === 'x') { if (zakljucanDan(x.dan)) return; saVracanjem('Količina je obrisana.', () => { S.kolicine = S.kolicine.filter(y => y.id !== x.id); }); return vratiSe(); }
-    const opis = f.o.value.trim().replace(/\s+/g, ' '), kol = broj(f.k.value), jm = cjm(f.j.value), dan = f.dan.value; if (!opis) { f.o.focus(); return greska('Upiši šta je urađeno.'); } if (!kol) { f.k.focus(); return greska('Upiši količinu, na primjer 45,5.'); } if (!jm) { f.j.focus(); return greska('Upiši mjeru, na primjer m³.'); }
+    if (b === 'x') { if (zakljucanDan(x.dan)) return; saVracanjem('Količina je obrisana.', () => { S.kolicine = S.kolicine.filter(y => y.id !== x.id); urediBrojeve(); }); return vratiSe(); }
+    const opis = f.o.value.trim().replace(/\s+/g, ' '), jm = cjm(f.j.value), c = citajMjere(f, jm), ra = c.polje ? null : racunMjera(c.mj, jm), kol = ra && ra.kol ? ra.kol : broj(f.k.value), dan = f.dan.value; if (c.polje) { c.polje.focus(); return greska(c.t); } if (ra && ra.fali) return greska(ra.fali); if (!opis) { f.o.focus(); return greska('Upiši šta je urađeno.'); } if (!kol) { f.k.focus(); return greska('Upiši količinu, na primjer 45,5.'); } if (!jm) { f.j.focus(); return greska('Upiši mjeru, na primjer m³.'); }
     if (!ISO.test(dan) || dan > danasIso()) { f.dan.focus(); return greska('Izaberi dan, najkasnije današnji.'); }
-    if (zakljucanDan(x.id && x.dan, dan)) return;
-    const y = { id: x.id || noviId(), dan, opis: izb ? izb.opis : opis, jm, kol, ...(izb && izb.jm === jm && izb.faza ? { faza: izb.faza } : {}) }; izmjena(() => { S.kolicine = (S.kolicine || []).filter(z => z.id !== y.id).concat(y); }); vratiSe();
+    const slika = b === 'bezsl' ? '' : x.slika, y = { id: x.id || noviId(), dan, opis: izb ? izb.opis : opis, jm, kol, ...(izb && izb.jm === jm && izb.faza ? { faza: izb.faza } : {}), ...(c.mj ? { mj: c.mj } : {}), ...(c.gdje ? { gdje: c.gdje } : {}), ...(slika ? { slika } : {}) };
+    const isto = x.id && x.dan === dan && x.kol === kol && sifraQ(x) === sifraQ(y); // u potpisan dan mogu se dopisati samo mjere koje daju istu količinu
+    if (!isto && x.id && ra && x.dan === dan && sifraQ(x) === sifraQ(y) && (jeList(dan) || {}).pot) return greska(`Po mjerama je ${kolicina(kol)} ${jm}, a na potpisanom listu piše ${kolicina(x.kol)} ${jm}. Provjeri mjere ili ispravi potpisan dan u kartici Dnevnik.`);
+    if (!isto && zakljucanDan(x.id && x.dan, dan)) return;
+    izmjena(() => { S.kolicine = (S.kolicine || []).filter(z => z.id !== y.id).concat(y); urediBrojeve(); }); if (b === 'bezsl') return formaKolicina(y, true);
+    if (b === 'cam' || b === 'gal') { formaKolicina(y, true); return uzmiSliku({ sta: 'ko', ref: y.id }, b === 'cam'); } vratiSe();
   });
   const f = dlg.querySelector('form'), info = () => { const s = izb && st.find(y => sifraQ(y) === sifraQ(izb)), u = s ? uradjeno().get(sifraQ(s)) || 0 : 0; $('#izb').textContent = s ? `${s.faza ? `${s.faza}. ` : ''}U predmjeru ${kolicina(s.kol)} ${s.jm}, upisano ${kolicina(u)}.` : ''; };
   const trazi = () => {
     const w = golo(f.o.value).split(/\s+/).filter(Boolean), l = izb || !w.length || w.join('').length < 2 ? [] : st.filter(s => w.every(y => s.g.includes(y))).slice(0, 8);
     $('#pred').innerHTML = l.map(s => `<button type="button" class="who li" data-i="${st.indexOf(s)}"><span class="g"><small>${esc(s.faza || '')}</small>${esc(s.opis.length > 90 ? s.opis.slice(0, 90) + '…' : s.opis)}</span><b class="num">${esc(s.jm)}</b></button>`).join('');
   };
-  f.o.oninput = () => { izb = null; info(); trazi(); }; $('#pred').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const s = st[b.dataset.i]; izb = { faza: s.faza, opis: s.opis, jm: s.jm }; f.o.value = s.opis.slice(0, 400); f.j.value = s.jm; info(); trazi(); f.k.focus(); };
-  info(); if (nov) f.o.focus();
+  f.o.oninput = () => { izb = null; info(); trazi(); }; $('#pred').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const s = st[b.dataset.i]; izb = { faza: s.faza, opis: s.opis, jm: s.jm }; f.o.value = s.opis.slice(0, 400); f.j.value = s.jm; info(); trazi(); f.dispatchEvent(new Event('mjere')); (f.querySelector('.mjere').open ? f.gdje : f.k).focus(); };
+  info(); pratiMjere(f); if (nov && !x.opis) f.o.focus();
 }
 const uradjeno = () => { const m = new Map(); for (const x of S.kolicine || []) m.set(sifraQ(x), r2((m.get(sifraQ(x)) || 0) + x.kol)); return m; };
-function vKolicine() {
-  const u = uradjeno(), st = stavkeZbir(), q = [...(S.kolicine || [])].sort((a, b) => a.dan < b.dan ? 1 : a.dan > b.dan ? -1 : 0);
-  return `<div class="sec"><button class="pri" data-a="kolicinaE">Upiši urađeno</button><p class="m">Upisuješ koliko je čega urađeno, a ovdje vidiš koliko je ostalo prema predmjeru.</p>${q.length ? '<button data-a="kolicinePdf">Preuzmi PDF</button>' : ''}</div>
-    ${[...u].map(([k, n]) => { const s = st.get(k), x = q.find(y => sifraQ(y) === k), p = s && s.kol ? n / s.kol * 100 : 0; return `<div class="sec num"><p>${x.faza ? `<small class="m">${esc(x.faza)}</small><br>` : ''}${esc(x.opis)}</p><p><b>${kolJ(n, x.jm)}</b>${s ? ` od ${kolJ(s.kol, s.jm)}, ${n > s.kol ? `<span class="bad">više za ${kolJ(n - s.kol, s.jm)}</span>` : `ostalo ${kolJ(s.kol - n, s.jm)}`}` : ''}</p>${s ? `<div class="traka"><i style="width:${Math.min(100, p)}%"></i></div>` : ''}
-      <details><summary>Upisi po danima</summary><div>${q.filter(y => sifraQ(y) === k).map(y => `<button class="who li" data-a="kolicinaE" data-id="${y.id}"><span class="g">${dmy(y.dan)}</span><b>${kolJ(y.kol, y.jm)}</b></button>`).join('')}</div></details></div>`; }).join('')}`;
-}
 
 /* ---- Prijem materijala ---- */
 let prijemK = '';
@@ -135,11 +134,11 @@ function formaStampa() {
   const k = mk(), n = daniDnevnika(k).length, danas = k === mk(T.y, T.m) && daniDnevnika(k).includes(T.d);
   otvori(`<div class="f"><div><h2>Dnevnik za štampu</h2><p>A4, za svaki dan jedan list: naprijed podaci i radovi, pozadi količine, materijal, slike, primjedbe nadzora i mjesto za potpise i pečat.</p></div><button class="pri num" data-a="dnlist">${naziv(k)}., ${rijec(n + 1, 'list', 'lista', 'listova')} s naslovnim</button>${danas ? `<button data-a="dnlist" data-v="${T.d}">Samo današnji list</button>` : ''}<div class="row"><button data-a="dnobrazac">Podaci na obrascu</button><button data-a="mojpotpis">Moj potpis${potpisImg() ? ' ✓' : ''}</button></div>${Object.keys(S.listovi || {}).length ? '<button data-a="potpisi">Potpisivanje listova</button>' : ''}<p class="m">Listovi imaju redni broj kroz cijelo gradilište. U štampaču izaberi: dvostrano, okretanje po dužoj ivici, stvarna veličina. Po zakonu RS dnevnik vodi izvođač, a potpisuje ga nadzor. Ovo nije zvanični obrazac, pa prije upotrebe pitaj nadzornog organa da li mu odgovara.</p><button data-a="zatvori">Zatvori</button></div>`);
 }
-function formaObrazac() {
+function formaObrazac(knj) {
   const o = obrazac();
-  otvori(`<form novalidate><div><h2>Podaci na obrascu</h2><p class="m">Štampaju se na svakom listu. Ako nešto ostaviš prazno, ostaje crta da se upiše rukom.</p></div>${OBRAZAC.map(([id, n, p]) => `<label>${n}<input name="${id}" maxlength="140" autocomplete="off" value="${esc(o[id] || '')}"${p ? ` placeholder="${p}"` : ''}></label>`).join('')}${Object.keys(S.listovi || {}).length ? '' : `<div class="dvije"><label>Broj prvog lista<input name="prvi" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(o.prvi || '1')}"></label><label>Vodi se od<input type="date" name="od" value="${esc(o.od || '')}" max="${danasIso()}"></label></div><p class="m">Ako si dio dnevnika već vodio na papiru, upiši sljedeći broj lista i dan od kojeg ga nastavljaš ovdje.</p>`}<p class="bad" role="alert"></p><div class="row"><button type="button" data-a="dnstampa">Nazad</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+  otvori(`<form novalidate><div><h2>Podaci na obrascu</h2><p class="m">Štampaju se na svakom listu. Ako nešto ostaviš prazno, ostaje crta da se upiše rukom.</p></div>${OBRAZAC.map(([id, n, p]) => `<label>${n}<input name="${id}" maxlength="140" autocomplete="off" value="${esc(o[id] || '')}"${p ? ` placeholder="${p}"` : ''}></label>`).join('')}${Object.keys(S.listovi || {}).length ? '' : `<div class="dvije"><label>Broj prvog lista<input name="prvi" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(o.prvi || '1')}"></label><label>Vodi se od<input type="date" name="od" value="${esc(o.od || '')}" max="${danasIso()}"></label></div><p class="m">Ako si dio dnevnika već vodio na papiru, upiši sljedeći broj lista i dan od kojeg ga nastavljaš ovdje.</p>`}<p class="bad" role="alert"></p><div class="row"><button type="button" data-a="${knj ? 'zatvori' : 'dnstampa'}">Nazad</button><button class="pri">Sačuvaj</button></div></form>`, f => {
     const prvi = f.prvi ? f.prvi.value.trim() : o.prvi || '', od = f.od ? f.od.value : o.od || ''; if (prvi && !/^[1-9]\d{0,3}$/.test(prvi)) { f.prvi.focus(); return greska('Broj lista upiši kao cijeli broj, na primjer 1.'); }
-    izmjena(() => { S.obrazac = Object.fromEntries(OBRAZAC.map(([id]) => [id, f[id].value.trim().replace(/\s+/g, ' ')])); if (prvi > 1) S.obrazac.prvi = prvi; if (ISO.test(od)) S.obrazac.od = od; }); formaStampa();
+    izmjena(() => { S.obrazac = Object.fromEntries(OBRAZAC.map(([id]) => [id, f[id].value.trim().replace(/\s+/g, ' ')])); if (prvi > 1) S.obrazac.prvi = prvi; if (ISO.test(od)) S.obrazac.od = od; }); if (knj) { zatvori(); toast('Podaci su sačuvani.'); } else formaStampa();
   });
 }
 
@@ -177,7 +176,7 @@ const DNEVNIK_A = {
   dnslika(b) { izDnevnika(b); const { k, d, id } = b.dataset; otvori(`<div class="f"><h2>${danNaziv(+d)}</h2><img class="rac" src="racun/${id}.jpg" alt="Slika radova">${N && N.share ? `<button data-a="dnpodijeli" data-id="${id}">Pošalji sliku</button>` : ''}<button data-a="dnobrisi" data-k="${k}" data-d="${d}" data-id="${id}">Obriši sliku</button><button class="pri dno" data-a="evnazad">Nazad</button></div>`); },
   dnpodijeli(b) { drugaApp().share(`content://app.gradiliste.sati.slike/${b.dataset.id}.jpg`, 'image/jpeg'); },
   dnobrisi(b) { const { k, d, id } = b.dataset; saVracanjem('Slika je obrisana iz dnevnika.', () => { const s = mjW(k).dnevnikSlike; s[d] = s[d].filter(x => x !== id); if (!s[d].length) delete s[d]; }); vratiSe(); },
-  kolicinaE(b) { izDnevnika(b); formaKolicina(b.dataset.id ? S.kolicine.find(x => x.id === b.dataset.id) : { dan: b.dataset.v || danasIso() }); },
+  kolicinaE(b) { const { id, v, br, mjere } = b.dataset, l = br && listoviKnjige().find(([, o]) => o.br === +br), s = l && stavkaK(l[0]); izDnevnika(b); formaKolicina(id ? S.kolicine.find(x => x.id === id) : { dan: v || danasIso(), ...(s ? { opis: s.opis, jm: s.jm, ...(s.faza ? { faza: s.faza } : {}) } : {}) }, !!mjere); },
   prijemE(b) { izDnevnika(b); formaPrijem(b.dataset.id, b.dataset.v); }, prijemMj(b) { prijemK = b.dataset.v; render(); }, kosta() { formaPosao(); },
   dnstampa() { sacuvajDanas(); if (dlg.open) zavrsi(); formaStampa(); }, dnobrazac() { formaObrazac(); }, dnlist(b) { const d = +b.dataset.v || 0; zatvori(); return stampaj(mk(), d); },
   dnlistdan() { const d = +dlg.querySelector('.dne').dan.value; zavrsi(); zatvori(); return stampaj(mk(), d); },
