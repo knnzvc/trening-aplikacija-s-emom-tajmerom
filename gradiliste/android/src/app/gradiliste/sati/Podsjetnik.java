@@ -20,14 +20,15 @@ import org.json.*;
  * Od prvog do petog u 10:00, 14:00 i 17:00 potvrda sati za prošli mjesec, dok nisu potvrđeni svi radnici; poslije petog se mjesec sam zaključa.
  * Kad je mjesec zaključan: čestitka radniku s najviše sati i radniku s najvećom zaradom. Od 15. svaki dan u 9:00 plate za prošli mjesec, dok se ne označe kao isplaćene.
  * Praznici: gotova čestitka za grupu, Nova godina, Badnje veče i Srpska Nova godina u 16:00, Božić, Bogojavljenje i Vaskrs u 8:00.
+ * 20:00 svaki dan broj današnjih poziva od 7 do 17 h, ako je pristup dozvoljen.
  * 10:00 dnevnik radova, ako za danas još nije upisan. TO DO: na puni sat od 8:00 do 17:00 dok ima nezavršenih zadataka.
  * 9:00 registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok se ne upiše novi datum.
  * 9:00 HTZ oprema: 10 dana prije nego što prođe godina od zaduženja, jednom za svako zaduženje.
  * 9:00 kvar koji nije popravljen: kad prođe više od 3 dana od kvara ili od zadnje poruke na Viber, pa opet svaka 3 dana.
  */
 public class Podsjetnik extends BroadcastReceiver {
-    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20, 20 * 60 };
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -51,7 +52,7 @@ public class Podsjetnik extends BroadcastReceiver {
         }
     }
 
-    static boolean puniSat(int termin) { return MINUTE[termin] % 60 == 0; }
+    static boolean puniSat(int termin) { return termin < VECE && MINUTE[termin] % 60 == 0; }
 
     /** Tekstovi nezavršenih zadataka. */
     static List<String> zadaci(String podaci) {
@@ -77,6 +78,16 @@ public class Podsjetnik extends BroadcastReceiver {
             return d != null && d.has(String.valueOf(dan.get(Calendar.DAY_OF_MONTH)));
         } catch (JSONException e) { return false; }
     }
+
+    /** Kolektivni odmor (naOdmoru() u app.js): {od, do}, oba dana uračunata. */
+    static boolean odmor(String podaci, Calendar dan) {
+        try {
+            JSONObject o = new JSONObject(podaci).optJSONObject("odmor");
+            String d = mjesec(dan) + String.format(Locale.US, "-%02d", dan.get(Calendar.DAY_OF_MONTH));
+            return o != null && o.getString("od").compareTo(d) <= 0 && o.getString("do").compareTo(d) >= 0;
+        } catch (JSONException e) { return false; }
+    }
+    static boolean odmor(Context c) { return odmor(podaci(c), Calendar.getInstance()); }
 
     /** Isto pravilo kao dodatak() u app.js. */
     static int obroka(int ljudi) { return ljudi == 0 ? 0 : ljudi > 10 ? ljudi + 2 : ljudi + 1; }
@@ -424,8 +435,12 @@ public class Podsjetnik extends BroadcastReceiver {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, kad, p);
     }
 
+    /** Odmor je: skida sve što stoji i prekida mjerenje kilometraže. Budilnik ostaje, pa se poslije odmora sve samo nastavi. */
+    private static void utisaj(Context c) { nm(c).cancelAll(); Voznja.stani(c); }
+
     @Override public void onReceive(Context c, Intent i) {
         if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) Voznja.ugasen(c);
+        if (odmor(c)) { utisaj(c); zakazi(c); return; }
         Voznja.kreni(c);
         if (PRESKOCI.equals(i.getAction())) { preskoci(c); return; }
         if (KASNIJE.equals(i.getAction())) {
@@ -441,6 +456,7 @@ public class Podsjetnik extends BroadcastReceiver {
             int t = i.getIntExtra("termin", 0);
             if (t == 0 || t == CETIRI) praznik(c);
             if (t == DEVET) plate(c);
+            if (t == DVADESET) pozivi(c);
             if (t == DESET || t == CETRNAEST || t == SEDAMNAEST) potvrda(c);
         }
         if (ALARM.equals(i.getAction()) && ukljucen(c) && !neradi(c)) {
@@ -544,6 +560,15 @@ public class Podsjetnik extends BroadcastReceiver {
         if (AutoKopija.kasni(c)) nm(c).notify(KOPIJA, gradi(c, "Kopija na Google Drive ne uspijeva", "Izmjene već tri dana nisu sačuvane. Dodirni i pogledaj šta treba.").setContentIntent(otvori(c, 7, "kopija")).build());
     }
 
+    private static void pozivi(Context c) {
+        try {
+            JSONObject o = new JSONObject(Pozivi.danas(c));
+            if (!o.optBoolean("dozvola") || !o.has("primljeni")) return;
+            int p = o.getInt("primljeni"), u = o.getInt("upuceni"), n = o.getInt("propusteni");
+            nm(c).notify(POZIVI, gradi(c, "Poziva danas: " + (p + u + n), "Od 7 do 17 h: primljeni " + p + ", upućeni " + u + ", propušteni " + n + ".").setContentIntent(otvori(c, 20, "pocetna")).build());
+        } catch (JSONException e) { /* evidencija se ne može pročitati */ }
+    }
+
     private static void dnevnik(Context c) {
         nm(c).notify(DNEVNIK, gradi(c, "Upiši u dnevnik šta se radi", "Dodirni i opiši današnje radove.").setContentIntent(otvori(c, 8, "dnevnik")).build());
     }
@@ -590,7 +615,7 @@ public class Podsjetnik extends BroadcastReceiver {
         Vraća false ako obavještenja nisu uključena ili dozvoljena, pa se javi kasnije. */
     static boolean gorivo(Context c, String naslov, String tekst, boolean novo) {
         if (naslov.isEmpty()) { nm(c).cancel(GORIVO); return true; }
-        if (!ukljucen(c) || !nm(c).areNotificationsEnabled()) return false;
+        if (!ukljucen(c) || odmor(c) || !nm(c).areNotificationsEnabled()) return false;
         boolean stoji = false;
         for (StatusBarNotification s : nm(c).getActiveNotifications()) if (s.getId() == GORIVO) stoji = true;
         if (novo || stoji) nm(c).notify(GORIVO, gradi(c, naslov, tekst).setOnlyAlertOnce(!novo).setContentIntent(otvori(c, 12, "gorivo")).build());
@@ -599,7 +624,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Gorivo stiglo s drugog telefona: za svako sipanje posebno obavještenje. l = [{id, naslov, tekst}], piše ga javiSipanja() u app.js. */
     static void sipanja(Context c, String l) {
-        if (!ukljucen(c)) return;
+        if (!ukljucen(c) || odmor(c)) return;
         try {
             JSONArray a = new JSONArray(l);
             for (int i = 0; i < a.length(); i++) {
@@ -643,6 +668,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Poslije svake izmjene: obavještenje koje još stoji mora imati tačan broj. */
     static void osvjezi(Context c) {
+        if (odmor(c)) { utisaj(c); return; }
         if (neradni(podaci(c), Calendar.getInstance())) nm(c).cancel(UPISI);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
             if (s.getId() == REGISTRACIJA) {

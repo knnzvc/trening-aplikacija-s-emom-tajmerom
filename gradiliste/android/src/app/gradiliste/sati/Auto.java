@@ -45,7 +45,7 @@ public class Auto extends BroadcastReceiver {
             Voznja.otkucaj(c); // vrijeme do sada računa se po starom stanju
             pref(c).edit().putBoolean("spojen", spojen).apply();
             if (!spojen) { skloni(c); return; }
-            if (!Voznja.ukljuceno(c)) return;
+            if (!Voznja.ukljuceno(c) || Podsjetnik.odmor(c)) return;
             Voznja.kreni(c);
             if (Voznja.lokacija(c)) return;
             NotificationManager nm = c.getSystemService(NotificationManager.class);

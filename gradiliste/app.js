@@ -339,11 +339,18 @@ const ikona = d => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${d}<
   rec: '<path d="M9.5 3.5h5M10.5 3.5V9L5 18.5a1.4 1.4 0 0 0 1.2 2h11.6a1.4 1.4 0 0 0 1.2-2L13.5 9V3.5M7.8 14.5h8.4"/>'
 };
 /* Početni ekran: iznosi se ovdje nikad ne pišu */
+/* Pozivi od 7 do 17 h, na vrhu početnog ekrana (Pozivi.java); za vrijeme odmora se ne prikazuju */
+function redPoziva() {
+  if (!N || !N.calls || naOdmoru()) return ''; let p; try { p = JSON.parse(N.calls()); } catch (e) { return ''; }
+  if (p.dozvola === false) return '<button class="kmt poz" data-a="pozivi" data-f="ppoz">Broj poziva od 7 do 17 h: dozvoli pristup</button>';
+  return p.dozvola ? `<div class="poz num"><span>Pozivi danas, 7–17 h</span><b>${p.primljeni + p.upuceni + p.propusteni}</b><small>Primljeni ${p.primljeni} · Upućeni ${p.upuceni} · Propušteni ${p.propusteni}</small></div>` : '';
+}
+function stigliPozivi() { if (tab === 'pocetna') render(); }
 function vPocetna() {
   const sp = spisak(), d = mj().dani[T.d] || {}, tu = sp.filter(x => x.id in d), bez = tu.filter(x => d[x.id] == null && x.fiksno == null).length, kv = S.kvarovi.filter(q => !q.popravljeno).length, z = otvoreni().length, pct = ukupnoPct();
   const p = (v, g, kl, znak, ime, opis) => `<button class="plo ${kl}" data-a="tab" data-v="${v}" data-g="${g}" data-f="p${v}"><span class="kr">${znak}</span><span class="g"><b>${ime}</b><small>${opis}</small></span></button>`;
   /* Najčešće je najniže i desno, da se dohvati palcem desne ruke: Šihterica na dnu, a TO DO iznad nje */
-  return `<div class="ploce">${p('info', '', '', ikona(IK.info), esc(PUT()), pct ? `${kolicina(Math.round(pct * 10) / 10)}\u00a0% završeno` : 'Trasa, materijali i radovi')}${p('gorivo', 'masine', '', ikona(IK.vozila), 'Mašine i gorivo', kv ? `U kvaru: ${kv}` : 'Vozila, gorivo i kvarovi')}
+  return `${naOdmoru() ? `<button class="kmt odm num" data-a="odmor" data-f="podmor">Kolektivni odmor do ${dmy(S.odmor.do)} Obavještenja su ugašena.</button>` : ''}${redPoziva()}<div class="ploce">${p('info', '', '', ikona(IK.info), esc(PUT()), pct ? `${kolicina(Math.round(pct * 10) / 10)}\u00a0% završeno` : 'Trasa, materijali i radovi')}${p('gorivo', 'masine', '', ikona(IK.vozila), 'Mašine i gorivo', kv ? `U kvaru: ${kv}` : 'Vozila, gorivo i kvarovi')}
     ${p('kes', 'novac', '', ikona(IK.kes), 'Novac', otvoreneFakture().length ? `Neplaćene fakture: ${otvoreneFakture().length}` : 'Keš, troškovi i mjesečni pregled')}${p('todo', '', 'ztd', ikona(IK.todo), 'TO DO', z ? `Nezavršeno: ${z}` : 'Nema otvorenih zadataka')}
     ${p('dan', 'sihterica', 'sir2', CEKIC, 'Šihterica', !sp.length ? 'Radnici, sati i dnevnik' : !tu.length ? neradni(T.d) ? 'Danas je neradni dan' : 'Označi ko je danas na poslu' : `Danas na poslu: <b class="nap">${tu.length}</b> od ${sp.length}${nudiSate() && bez ? `<br>Još bez sati: ${radnika(bez)}` : ''}`)}</div>${redKm()}`;
 }
@@ -1027,8 +1034,29 @@ async function slikaKes() {
   t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905 + vise, 28, '#51647a'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965 + vise, 30, '#a3200d');
   preuzmi(`Kes-${mk()}.png`, Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), z => z.charCodeAt(0)), PNG);
 }
+/* ---- Kolektivni godišnji odmor. S.odmor: {od, do}, oba dana uračunata. Dok traje, nema obavještenja ni na telefonu (Podsjetnik.odmor u Javi) ni na zvoncetu. ---- */
+const odmor = () => { const o = S.odmor; return o && praviDan(o.od) && praviDan(o.do) && o.do >= danasIso() ? o : null; }; // prošli se ne prikazuje
+const naOdmoru = () => { const o = odmor(); return !!o && o.od <= danasIso(); };
+function vOdmor() {
+  const o = odmor(), sad = danasIso(), ist = o ? S.vozila.filter(v => v.reg && v.istek && v.istek >= sad && v.istek >= o.od && v.istek <= o.do) : [];
+  return `<div class="sec"><h2>Kolektivni odmor</h2>${o ? `<p class="num"><b>${dmy(o.od)} – ${dmy(o.do)}</b><br>${o.od <= sad ? 'Traje. Obavještenja su ugašena.' : 'Obavještenja se tada sama ugase.'} Poslije zadnjeg dana opet stižu.</p>${ist.length ? `<p class="bad num">Za to vrijeme ističe registracija: ${ist.map(v => `${esc(v.naziv)} (${dmy(v.istek)})`).join(', ')}</p>` : ''}
+    <div class="row"><button data-a="odmor">Promijeni</button><button data-a="bezodmora">${o.od <= sad ? 'Prekini odmor' : 'Ukloni odmor'}</button></div>` : '<p>Upiši od kad do kad ne radite. U tom periodu ne stiže nijedno obavještenje.</p><button data-a="odmor">Upiši odmor</button>'}</div>`;
+}
+function formaOdmor() {
+  const o = odmor(), sad = danasIso();
+  otvori(`<form novalidate><div><h2>Kolektivni odmor</h2><p class="m">Oba dana su uključena. Podaci ostaju, a gorivo s drugog telefona i dalje stiže, samo bez obavještenja.</p></div>
+    <label>Prvi dan odmora<input name="od" type="date" value="${o ? o.od : sad}"></label><label>Zadnji dan odmora<input name="do" type="date" min="${sad}" value="${o ? o.do : ''}"></label><p class="bad" role="alert"></p>
+    ${o ? `<button type="button" data-a="bezodmora">${o.od <= sad ? 'Prekini odmor' : 'Ukloni odmor'}</button>` : ''}<div class="row"><button type="button" data-a="zatvori">Zatvori</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+    const od = f.od.value, dok = f.do.value;
+    if (!praviDan(od)) { f.od.focus(); return greska('Izaberi prvi dan odmora.'); }
+    if (!praviDan(dok)) { f.do.focus(); return greska('Izaberi zadnji dan odmora.'); }
+    if (dok < od) { f.do.focus(); return greska('Zadnji dan ne može biti prije prvog.'); }
+    if (dok < danasIso()) { f.do.focus(); return greska('Taj period je već prošao.'); }
+    izmjena(() => { S.odmor = { od, do: dok }; }); zatvori(); toast(od <= danasIso() ? `Obavještenja su ugašena do ${dmy(dok)}` : `Odmor je upisan: ${dmy(od)} – ${dmy(dok)}`);
+  });
+}
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> fakture koje čekaju plaćanje: svaka 3 dana<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> kvar koji traje duže od 3 dana: ponovo pošalji poruku na Viber, pa opet svaka 3 dana dok se ne popravi<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima da pošalju sate<br><b>1–5. u mjesecu, u 10:00, 14:00 i 17:00</b> potvrdi sate za prošli mjesec, dok ne potvrdiš svakog radnika. Poslije 5. sati se sami zaključaju<br><b>Kad su sati zaključani</b> čestitka radniku s najviše sati i radniku s najvećom zaradom<br><b>Od 15. u mjesecu, 9:00</b> plate za prošli mjesec, svaki dan dok ih ne označiš kao isplaćene<br><b>Praznici</b> gotova čestitka za grupu: Nova godina (31.12. u 16:00), Badnje veče (6.1. u 16:00), Božić (7.1. u 8:00), Srpska Nova godina (13.1. u 16:00), Bogojavljenje (19.1.) i Vaskrs u 8:00<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> fakture koje čekaju plaćanje: svaka 3 dana<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> kvar koji traje duže od 3 dana: ponovo pošalji poruku na Viber, pa opet svaka 3 dana dok se ne popravi<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima da pošalju sate<br><b>1–5. u mjesecu, u 10:00, 14:00 i 17:00</b> potvrdi sate za prošli mjesec, dok ne potvrdiš svakog radnika. Poslije 5. sati se sami zaključaju<br><b>Kad su sati zaključani</b> čestitka radniku s najviše sati i radniku s najvećom zaradom<br><b>Od 15. u mjesecu, 9:00</b> plate za prošli mjesec, svaki dan dok ih ne označiš kao isplaćene<br><b>Praznici</b> gotova čestitka za grupu: Nova godina (31.12. u 16:00), Badnje veče (6.1. u 16:00), Božić (7.1. u 8:00), Srpska Nova godina (13.1. u 16:00), Bogojavljenje (19.1.) i Vaskrs u 8:00<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>20:00</b> koliko si poziva imao od 7 do 17 h<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
     ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
@@ -1320,7 +1348,7 @@ function kadVidjeno(k) {
 }
 /* Pogledano nestaje poslije 4 h, a obrisano odmah. Vrati se tek s novim ključem: novi dan, drugi broj ljudi, bliži istek registracije… */
 const sakriveno = k => { const t = kadVidjeno(k); return t !== null && Math.abs(Date.now() - t) >= 4 * 36e5; };
-const naZvoncetu = () => obavjestenja().filter(o => !sakriveno(o.k));
+const naZvoncetu = () => naOdmoru() ? [] : obavjestenja().filter(o => !sakriveno(o.k));
 const upisiVidjeno = (k, t) => { S.vidjeno = { ...S.vidjeno, ...Object.fromEntries(dijelovi(k).map(x => [x, t])) }; };
 /* Obrisano na zvoncetu ne treba više da stoji ni među obavještenjima telefona; gorivo je tamo jedno za sve radnike, pa se skida tek sa zadnjim */
 const skloni = l => { if (N && N.dismiss) for (const k of l) if (!k.startsWith('gorivo:') || !naZvoncetu().some(o => o.k.startsWith('gorivo:'))) N.dismiss(k); };
@@ -1339,12 +1367,12 @@ function redObavjestenja(li, html) {
 }
 function formaObavjestenja() {
   const l = naZvoncetu(), st = N && N.reminders ? N.reminders() : 'da';
-  otvori(`<div class="f obav"><div><div class="duo"><h2>Obavještenja</h2>${l.length ? `<button class="ed" data-a="brisiobavjestenja" id="svaobav"${l.length < 2 ? ' hidden' : ''}>Obriši sve</button>` : ''}</div>${l.length ? '<p class="m">Kad ih pogledaš, sama nestanu poslije 4 sata.</p>' : ''}</div>${l.length ? `<div>${l.map(o => `<div class="li">${redObav(o)}</div>`).join('')}</div>` : '<p>Nema ništa novo. Kad nešto treba upisati ili javiti, pisaće ovdje.</p>'}
+  otvori(`<div class="f obav"><div><div class="duo"><h2>Obavještenja</h2>${l.length ? `<button class="ed" data-a="brisiobavjestenja" id="svaobav"${l.length < 2 ? ' hidden' : ''}>Obriši sve</button>` : ''}</div>${l.length ? '<p class="m">Kad ih pogledaš, sama nestanu poslije 4 sata.</p>' : ''}</div>${l.length ? `<div>${l.map(o => `<div class="li">${redObav(o)}</div>`).join('')}</div>` : naOdmoru() ? `<p class="num">Kolektivni odmor traje do ${dmy(S.odmor.do)} Do tada nema obavještenja.</p>` : '<p>Nema ništa novo. Kad nešto treba upisati ili javiti, pisaće ovdje.</p>'}
     ${st === 'zabranjeno' ? '<div class="note"><p>Telefon ne dozvoljava obavještenja ove aplikacije, pa ih vidiš samo ovdje.</p><button data-a="dozvoli">Dozvoli obavještenja</button></div>' : ''}<button class="${l.length ? 'dno' : 'pri'}" data-a="zatvori" autofocus>Zatvori</button></div>`); pogledajRedove();
 }
 /* Pogledano je ono što se na ekranu zaista vidjelo; što je niže, tek kad se dođe do njega. Ključevi kojih više nema se zaborave. */
 function pogledajRedove() {
-  if (losi || document.hidden || !dlg.open || !dlg.querySelector('.obav')) return;
+  if (losi || naOdmoru() || document.hidden || !dlg.open || !dlg.querySelector('.obav')) return;
   const dno = dlg.querySelector('[data-a=zatvori]').getBoundingClientRect().top, sad = new Set([...dlg.querySelectorAll('[data-a=obavijest]')].filter(e => e.getBoundingClientRect().top + 30 < dno).flatMap(e => dijelovi(e.dataset.k)));
   const k = [...obavjestenja().map(o => o.k), ...zaHtz().map(kljucHtz)].flatMap(x => dijelovi(x));
   const novo = Object.fromEntries(k.filter(x => x in S.vidjeno || sad.has(x)).map(x => [x, S.vidjeno[x] ?? Date.now()]));
@@ -1608,7 +1636,7 @@ function vVise() {
     <div class="sec"><h2>Pozdravna poruka</h2><p class="m">Pokaže se kratko kad otvoriš aplikaciju. Ako je polje prazno, nema pozdrava.</p><label>Tekst<input id="poztekst" maxlength="60" value="${esc(S.pozdrav)}" autocomplete="off" autocapitalize="sentences"></label><button data-a="pozdrav">Pogledaj</button></div>
     <div class="sec"><h2>Valuta satnice</h2><label>Valuta<select id="valuta">${['KM', 'BAM', '€', 'RSD', 'CHF', '$'].map(v => `<option${v === S.valuta ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
     <div class="sec"><h2>Zvuk</h2><button class="who" role="checkbox" aria-checked="${S.zvuk !== false}" data-a="zvuk" data-f="zvuk"><span class="box"></span><span class="g">Zvučna potvrda pri označavanju<small>Glasnoća je ista kao za muziku i video.</small></span></button></div>
-    ${N && N.reminders ? podsjetnici(N.reminders()) : ''}
+    ${vOdmor()}${N && N.reminders ? podsjetnici(N.reminders()) : ''}
     <div class="sec"><h2>${JAVNA ? 'Redovni mjesečni troškovi' : 'Početno stanje plata'}</h2><p class="num">${JAVNA ? 'Iznos koji se u kartici Keš svaki mjesec dodaje na plate:' : 'Plate u kartici Keš svaki mjesec kreću od'} <b>${money(redovni(mk(T.y, T.m)))} ${esc(S.valuta)}</b>${JAVNA ? '.' : ', a na to se dodaju plate radnika u kešu.'}</p><button data-a="redovni">${JAVNA ? 'Promijeni iznos' : 'Promijeni početno stanje'}</button></div>
     <div class="sec"><h2>Pranje vozila</h2><p class="num">${vazi(S.pranje, mk(T.y, T.m)) ? `Cijena jednog pranja: <b>${money(vazi(S.pranje, mk(T.y, T.m)).iznos)} ${esc(S.valuta)}</b>` : 'Cijena jednog pranja nije upisana.'}</p><p class="m">Broj pranja se štiklira u kartici Troškovi.</p><button data-a="cijenapranja">${S.pranje.length ? 'Promijeni cijenu' : 'Upiši cijenu'}</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
@@ -2535,6 +2563,9 @@ const A = {
   htz(b) { formaHtz(b.dataset.id, !!b.dataset.novo); },
   obavijest(b) { const o = obavjestenja().find(x => x.k === b.dataset.k); zatvori(); if (o) o.idi(); else render(); },
   neradi() { N.setDayOff(); zatvori(); render(); toast('U redu. Podsjetnici opet stižu sutra.'); },
+  pozivi() { N.allowCalls(); },
+  odmor() { formaOdmor(); },
+  bezodmora() { zatvori(); saVracanjem('Odmor je uklonjen. Obavještenja opet stižu.', () => { delete S.odmor; }); },
   proba() { N.testReminder(); toast('Poslano. Pogledaj obavještenja na vrhu telefona.'); },
   redovni() { formaRedovni(); },
   pranje(b) { stiklirajPranje(+b.dataset.v); },

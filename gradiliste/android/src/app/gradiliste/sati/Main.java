@@ -29,7 +29,7 @@ import org.json.*;
 /** Prikazuje stranicu iz paketa (assets) i čuva podatke u fajl. Stranica nema pristup internetu; koristi ga samo veza/Veza.java, za bazu preko koje stiže gorivo s drugog telefona. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
-    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7, EXCEL = 8, PDF = 9, LOKACIJA = 10, UVIJEK = 11;
+    static final int SAVE = 1, PICK = 2, SHOT = 3, GALLERY = 4, AUTO = 6, IMENIK = 7, EXCEL = 8, PDF = 9, LOKACIJA = 10, UVIJEK = 11, POZIVI = 12;
     /** Otvorena aplikacija; dok je ima, novo gorivo upisuje ona, a ne Pozadina. */
     static volatile Main otvorena;
     private WebView web;
@@ -106,6 +106,7 @@ public class Main extends Activity {
             if (Voznja.dozvola(this)) { Voznja.ukljuci(this, true); if (!Voznja.uvijek(this)) requestPermissions(new String[] { "android.permission.ACCESS_BACKGROUND_LOCATION" }, UVIJEK); }
             js("self.stiglaLokacija&&stiglaLokacija(" + Voznja.dozvola(this) + ")"); return;
         }
+        if (code == POZIVI) { js("self.stigliPozivi&&stigliPozivi()"); return; }
         if (code != IMENIK) { js("self.osvjezi&&osvjezi()"); return; }
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) citajImenik(); else js("imenik(null)");
     }
@@ -331,6 +332,18 @@ public class Main extends Activity {
         @JavascriptInterface public void contacts() {
             if (checkSelfPermission("android.permission.READ_CONTACTS") == PackageManager.PERMISSION_GRANTED) citajImenik();
             else runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { "android.permission.READ_CONTACTS" }, IMENIK); } });
+        }
+
+        /** Broj današnjih poziva u radno vrijeme; brojevi i imena se ne čitaju. */
+        @JavascriptInterface public String calls() { return Pozivi.danas(Main.this); }
+        /** Kad je dozvola već odbijena pa je Android više ne nudi, otvara dozvole aplikacije. */
+        @JavascriptInterface public void allowCalls() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                boolean pitano = getPreferences(MODE_PRIVATE).getBoolean("pitanoPozivi", false);
+                getPreferences(MODE_PRIVATE).edit().putBoolean("pitanoPozivi", true).apply();
+                if (pitano && !shouldShowRequestPermissionRationale(Pozivi.DOZVOLA)) gpsSettings(true);
+                else requestPermissions(new String[] { Pozivi.DOZVOLA }, POZIVI);
+            } });
         }
 
         /** Otvara brojčanik s upisanim brojem; poziv kreće tek kad korisnik dodirne zelenu slušalicu. */
