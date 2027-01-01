@@ -45,3 +45,9 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 
 - `obracun.js` – kad se plate označe kao isplaćene, obračun mjeseca se zapamti i više se ne mijenja; kasnije izmjene se vide samo kao razlika. Preplata na banci mora se riješiti (smanjiti banku, prenijeti kao dug ili ne tražiti nazad) prije zaključavanja i isplate. Sati se zbog neradnog dana brišu tek poslije potvrde
 - Dnevnik za štampu (`a4` u `pdf.js`): A4, svaki dan poseban list s licem i naličjem, mjesto za primjedbe i ovjeru. Nije zvanični obrazac
+
+## Zaštita (9.2)
+
+- `Brava.java` – kopija se može zaključati lozinkom (PBKDF2 i AES-GCM, format je opisan u fajlu). Važi i za automatsku kopiju; stare kopije se i dalje čitaju. Podaci na telefonu nisu dodatno zaključani, njih već štiti sam telefon
+- Poslije 5 pogrešnih šifri čeka se minut, pa 5, 15 i 60 minuta; otisak prsta radi i tada
+- U spisku otvorenih aplikacija sadržaj se ne vidi

@@ -91,7 +91,7 @@ public class AutoKopija extends JobService {
             try {
                 String podaci = Podaci.citaj(c);
                 if (!ispravni(podaci)) throw new FileNotFoundException();
-                Kopija.zip(podaci, c.getFilesDir(), f);
+                Brava.kopija(c, podaci, f);
             } catch (IOException e) { greska = "podaci"; }
             if (greska.isEmpty()) try (InputStream in = new FileInputStream(f); OutputStream o = c.getContentResolver().openOutputStream(Uri.parse(uri), "wt")) {
                 if (o == null) throw new IOException("nema fajla");

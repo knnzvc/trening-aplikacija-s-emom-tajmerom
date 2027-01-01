@@ -45,6 +45,8 @@ public class Main extends Activity {
         Pozadina.skloni();
         Podaci.preuzmi(this);
         otvorena = this;
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); // u spisku otvorenih aplikacija se ne vidi sadržaj
+        new File(getCacheDir(), "zakljucana").delete();
         web = new WebView(this);
         if (tamno()) web.setBackgroundColor(TAMNA);
         WebSettings s = web.getSettings();
@@ -122,7 +124,9 @@ public class Main extends Activity {
             js("imenik(" + l + ")");
         } }).start();
     }
-    @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
+    /* Na starijim telefonima se isto postiže zabranom slikanja samo dok aplikacija nije naprijed */
+    @Override protected void onPause() { if (Build.VERSION.SDK_INT < 33) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (Build.VERSION.SDK_INT < 33) getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); js("self.osvjezi&&osvjezi()"); }
     @Override protected void onStart() { super.onStart(); Voznja.kreni(this); autoKopija(false); prognoza(); }
     private void prognoza() {
         if (!Vrijeme.staro(this)) return;
@@ -224,9 +228,35 @@ public class Main extends Activity {
 
         /** Kopija: podaci i sve slike računa u jednom ZIP-u. */
         @JavascriptInterface public void backup(String name) {
-            try { Kopija.zip(Podaci.citaj(Main.this), getFilesDir(), exportFile()); }
+            try { Brava.kopija(Main.this, Podaci.citaj(Main.this), exportFile()); }
             catch (IOException e) { saved(false, name, "", ""); return; }
-            export(name, "application/zip");
+            export(name, Brava.ima(Main.this) ? "application/octet-stream" : "application/zip");
+        }
+
+        @JavascriptInterface public boolean kopijaIma() { return Brava.ima(Main.this); }
+        /** Računanje ključa traje, pa ide u pozadini; ishod stiže u lozinkaKopije(). */
+        @JavascriptInterface public void kopijaLozinka(final String l) {
+            new Thread(new Runnable() { @Override public void run() {
+                boolean ok = true;
+                try { Brava.postavi(Main.this, l); AutoKopija.izmijenjeno(Main.this); AutoKopija.uskoro(Main.this); } catch (IOException | RuntimeException e) { ok = false; }
+                js("self.lozinkaKopije&&lozinkaKopije(" + ok + ")");
+            } }).start();
+        }
+        /** Otvara izabranu zaključanu kopiju. Lozinka kojom je otvorena važi i za nove kopije ako na ovom telefonu još nema nijedne. */
+        @JavascriptInterface public void kopijaOtkljucaj(final String l) {
+            new Thread(new Runnable() { @Override public void run() {
+                File z = new File(getCacheDir(), "zakljucana"), g = new File(getCacheDir(), "otkljucana");
+                String t = "";
+                try {
+                    try (InputStream in = new BufferedInputStream(new FileInputStream(z)); OutputStream o = new BufferedOutputStream(new FileOutputStream(g))) { Brava.otkljucaj(in, o, l); }
+                    try (InputStream in = new FileInputStream(g)) { t = Kopija.read(in, getFilesDir()); }
+                    if (!Brava.ima(Main.this)) Brava.postavi(Main.this, l);
+                } catch (Brava.Pogresna e) { js("self.pogresnaLozinka&&pogresnaLozinka()"); return; }
+                catch (IOException | RuntimeException e) { /* prazan tekst: app.js javlja grešku */ }
+                finally { g.delete(); }
+                z.delete();
+                js("ucitano(" + JSONObject.quote(t) + ")");
+            } }).start();
         }
 
         /** Ishod stiže u otisak() u app.js. */
@@ -596,7 +626,13 @@ public class Main extends Activity {
         } else if (code == PICK && u != null) {
             new Thread(new Runnable() { @Override public void run() {
                 String t = "";
-                try (InputStream in = getContentResolver().openInputStream(u)) { t = Kopija.read(in, getFilesDir()); }
+                File z = new File(getCacheDir(), "zakljucana");
+                try {
+                    try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(z)) { Kopija.copy(in, o); }
+                    if (Brava.zakljucan(z)) { js("self.traziLozinku&&traziLozinku()"); return; }
+                    try (InputStream in = new FileInputStream(z)) { t = Kopija.read(in, getFilesDir()); }
+                    z.delete();
+                }
                 catch (IOException | RuntimeException e) { /* prazan tekst: app.js javlja grešku */ }
                 js("ucitano(" + JSONObject.quote(t) + ")");
             } }).start();

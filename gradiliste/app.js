@@ -1662,7 +1662,7 @@ function vVise() {
     <div class="sec"><h2>Pranje vozila</h2><p class="num">${vazi(S.pranje, mk(T.y, T.m)) ? `Cijena jednog pranja: <b>${money(vazi(S.pranje, mk(T.y, T.m)).iznos)} ${esc(S.valuta)}</b>` : 'Cijena jednog pranja nije upisana.'}</p><p class="m">Broj pranja se štiklira u kartici Troškovi.</p><button data-a="cijenapranja">${S.pranje.length ? 'Promijeni cijenu' : 'Upiši cijenu'}</button></div>
     <div class="sec"><h2>Rezervna kopija</h2><p>Svi podaci i slike računa su samo na ovom telefonu. Povremeno sačuvaj kopiju i pošalji je sebi, da ih ne izgubiš ako promijeniš telefon ili obrišeš aplikaciju.</p>
     <div class="row"><button class="pri" data-a="kopija">Sačuvaj kopiju</button><button data-a="vratikopiju">Učitaj kopiju</button></div></div>
-    ${N && N.autoState ? autoKopija() : ''}${JAVNA ? `<div class="sec"><h2>Šifra</h2><p>${S.sifra ? 'Šifra je napravljena.' : 'Još nemaš šifru.'}</p><button data-a="novasifra">${S.sifra ? 'Promijeni šifru' : 'Napravi šifru'}</button></div><div class="sec"><h2>O aplikaciji</h2><button data-a="privatnost">Privatnost i izvori podataka</button></div>` : ''}`;
+    ${N && N.autoState ? autoKopija() : ''}${N && N.kopijaIma ? vLozinka() : ''}${JAVNA ? `<div class="sec"><h2>Šifra</h2><p>${S.sifra ? 'Šifra je napravljena.' : 'Još nemaš šifru.'}</p><button data-a="novasifra">${S.sifra ? 'Promijeni šifru' : 'Napravi šifru'}</button></div><div class="sec"><h2>O aplikaciji</h2><button data-a="privatnost">Privatnost i izvori podataka</button></div>` : ''}`;
 }
 
 /* ---- Prozori ---- */
@@ -2087,12 +2087,22 @@ function novaSifra(gotovo) {
   });
   dlg.querySelector('input').focus();
 }
+/* S.pokusaji: {n: pogrešnih zaredom, do: vrijeme do kojeg se šifra ne prima}. Poslije 5 pogrešnih čeka se minut, pa svaki put duže. Otisak i dalje radi. */
+function cekaSifru() {
+  const p = S.pokusaji, t = p && p.do ? Math.min(p.do - Date.now(), 36e5) : 0; // najviše sat, i ako je neko pomjerao sat na telefonu
+  return t > 0 ? `Previše pogrešnih pokušaja. Probaj ponovo za ${rijec(Math.ceil(t / 6e4), 'minut', 'minuta', 'minuta')}.` : '';
+}
+function pogresnaSifra() {
+  const n = (S.pokusaji ? S.pokusaji.n : 0) + 1; S.pokusaji = { n, ...(n >= 5 ? { do: Date.now() + [1, 5, 15, 60][Math.min(n - 5, 3)] * 6e4 } : {}) }; save();
+  return cekaSifru() || `Šifra nije tačna.${n >= 3 ? ` Još ${rijec(5 - n, 'pokušaj', 'pokušaja', 'pokušaja')}.` : ''}`;
+}
 function traziSifru(naslov, tekst, dugme, gotovo) {
   if (JAVNA && !S.sifra) return novaSifra(() => traziSifru(naslov, tekst, dugme, gotovo));
   otvori(`<form novalidate><div><h2>${naslov}</h2><p class="num">${tekst}</p></div><label>Šifra<input name="s" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label><p class="bad" role="alert"></p>
     <div class="row"><button type="button" data-a="zatvori">Odustani</button><button class="pri">${dugme}</button></div></form>`, f => {
-    if (!sifra() || f.s.value.trim() !== sifra()) { f.s.value = ''; f.s.focus(); return greska('Šifra nije tačna.'); }
-    zatvori(); gotovo();
+    const ceka = cekaSifru(); if (ceka) { f.s.value = ''; return greska(ceka); }
+    if (!sifra() || f.s.value.trim() !== sifra()) { f.s.value = ''; f.s.focus(); return greska(pogresnaSifra()); }
+    delete S.pokusaji; save(); zatvori(); gotovo();
   });
   dlg.querySelector('input').focus();
 }
@@ -2332,6 +2342,26 @@ self.sacuvano = (ok, ime, uri, mime) => {
   for (const b of dlg.querySelectorAll('[data-kome]')) b.onclick = () => { if (!drugaApp().shareTo(b.dataset.kome, uri, mime)) dlg.querySelector('p').innerHTML = `<span class="bad">${b.dataset.kome === 'viber' ? 'Viber' : 'WhatsApp'} nije instaliran na ovom telefonu ili ne prima ovaj fajl. Dodirni „Pošalji drugačije“.</span>`; };
   if ($('#vidi')) $('#vidi').onclick = () => { if (!drugaApp().open(uri, mime)) dlg.querySelector('p').innerHTML = `<span class="bad">${mime === PNG ? 'Slika se ne može otvoriti. Naći ćeš je u folderu Preuzimanja.' : mime === PM ? 'Na telefonu nema aplikacije za PDF. Instaliraj Google Drive ili Adobe Reader.' : 'Na telefonu nema aplikacije za Excel tabele. Instaliraj Microsoft Excel ili Google tabele, ili je pošalji na računar.'}</span>`; };
 };
+/* ---- Lozinka kopije (Brava.java). Podaci na telefonu se ne zaključavaju njom, samo kopije koje odlaze s telefona. ---- */
+const LOZ = (n, t, a) => `<label>${t}<input name="${n}" type="password" maxlength="64" autocomplete="${a}" autocapitalize="off"></label>`;
+function vLozinka() {
+  const ima = N.kopijaIma(); return `<div class="sec" id="lozinka"><h2>Lozinka za kopije</h2><p>${ima ? '<b class="dobro">Kopije su zaključane lozinkom.</b> Na novom telefonu izaberi „Učitaj kopiju“ i upiši je.' : 'Kopija je običan fajl: ko dođe do nje, vidi plate i brojeve. Lozinkom je može otvoriti samo onaj ko je zna.'}</p>
+    <button data-a="lozinka">${ima ? 'Promijeni lozinku' : 'Postavi lozinku'}</button>${ima ? '<button data-a="bezlozinke">Ukloni lozinku</button>' : ''}</div>`;
+}
+function formaLozinka() {
+  otvori(`<form novalidate><div><h2>Lozinka za kopije</h2><p>Zapiši je negdje van telefona. <b>Ako je zaboraviš, kopiju više niko ne može otvoriti.</b></p></div>${LOZ('l', 'Lozinka, najmanje 8 znakova', 'new-password')}${LOZ('d', 'Ponovi lozinku', 'new-password')}<p class="m">Kopije napravljene ranije ostaju kakve su bile.</p><p class="bad" role="alert"></p>
+    <div class="row dno"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+    const l = f.l.value.normalize('NFC'); if (l.length < 8) { f.l.focus(); return greska('Upiši najmanje 8 znakova.'); } if (l !== f.d.value.normalize('NFC')) { f.d.value = ''; f.d.focus(); return greska('Lozinke nisu iste.'); }
+    f.querySelector('.pri').disabled = true; greska(''); N.kopijaLozinka(l);
+  });
+}
+self.lozinkaKopije = ok => { zatvori(); if (tab === 'vise') render(); toast(!ok ? 'Lozinka nije sačuvana. Pokušaj ponovo.' : N.kopijaIma() ? 'Nove kopije su zaključane lozinkom.' : 'Nove kopije su bez lozinke.'); };
+self.traziLozinku = () => {
+  otvori(`<form novalidate><div><h2>Kopija je zaključana</h2><p>Upiši lozinku koju si postavio za kopije.</p></div>${LOZ('l', 'Lozinka', 'off')}<p class="bad" role="alert"></p><div class="row dno"><button type="button" data-a="zatvori">Odustani</button><button class="pri">Otvori</button></div></form>`, f => {
+    if (!f.l.value) return f.l.focus(); f.querySelector('.pri').disabled = true; greska(''); N.kopijaOtkljucaj(f.l.value.normalize('NFC'));
+  }); dlg.querySelector('input').focus();
+};
+self.pogresnaLozinka = () => { const f = dlg.querySelector('form'); if (!f || !f.l) return; f.querySelector('.pri').disabled = false; f.l.value = ''; f.l.focus(); greska('Lozinka nije tačna.'); };
 self.ucitano = t => {
   let d, ok = false; try { d = JSON.parse(t); if (biraGorivo || (d && typeof d.gradiliste === 'string')) return self.stigloGorivo(t); ok = valid(d); } catch (e) { /* nije JSON ili je oštećen */ }
   if (biraGorivo) return self.stigloGorivo(t); if (!ok) return toast('Ovo nije kopija iz ove aplikacije.');
@@ -2639,9 +2669,11 @@ const A = {
   crtaj, bezslike() { saVracanjem('Crtani potpis je uklonjen.', () => { S.slika = ''; }); },
   kopija() {
     const ime = `Gradiliste-kopija-${T.y}-${p2(T.m + 1)}-${p2(T.d)}`;
-    if (N && N.backup) { if (save()) N.backup(ime + '.zip'); return; }
+    if (N && N.backup) { if (save()) N.backup(ime + (N.kopijaIma && N.kopijaIma() ? '.kopija' : '.zip')); return; }
     preuzmi(ime + '.json', new TextEncoder().encode(JSON.stringify(S)), 'application/json');
   },
+  lozinka: formaLozinka,
+  bezlozinke(b) { if (!b.dataset.jos) { b.dataset.jos = 1; b.textContent = 'Dodirni još jednom za uklanjanje'; setTimeout(() => { delete b.dataset.jos; b.textContent = 'Ukloni lozinku'; }, 3000); return; } N.kopijaLozinka(''); },
   vratikopiju() {
     if (N) { biraGorivo = false; return drugaApp().pick(); }
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => i.files[0].text().then(self.ucitano); i.click();
