@@ -1093,11 +1093,28 @@ function formaOdmor() {
     izmjena(() => { S.odmor = { od, do: dok }; }); zatvori(); toast(od <= danasIso() ? `Do ${dmy(dok)} stižu samo obavještenja o registraciji.` : `Odmor je upisan: ${dmy(od)} – ${dmy(dok)}`);
   });
 }
+/* ---- Svako obavještenje se posebno uključuje i isključuje. S.obavNe: {dnevnik:true} = isključeno. Isključeno ne stiže na telefon (Podsjetnik.iskljuceno u Javi, isti ključevi), ne stoji na zvoncetu ni u „Zahtijeva pažnju“.
+   [ključ, naziv, kad stiže, početak ključa na zvoncetu] ---- */
+const VRSTE_OBAV = [
+  ['Svaki dan', [['dan', 'Ko je na poslu', '8:00, i u 8:30 ako nije upisano', ['dan']], ['dorucak', 'Broj doručaka', '8:15, i u 8:30 ako nije javljen', ['dorucak']], ['dnevnik', 'Dnevnik radova', '10:00, ako nije upisan', ['dnevnik']],
+    ['vecera', 'Broj večera', '15:00, i u 15:30 ako nije javljen', ['vecera']], ['sati', 'Upiši sate', '17:20, ako nekome fale', ['sati', 'fale']], ['zadaci', 'TO DO', 'Svaki puni sat od 8:00 do 17:00, dok ima nezavršenih', ['zadaci']], ['pozivi', 'Broj poziva', '20:00, pozivi od 7 do 17 h', []]]],
+  ['Mjesec i novac', [['poruka', 'Poruka radnicima za sate', 'Zadnji dan u mjesecu u 12:00', ['poruka']], ['provjera', 'Potvrda sati za prošli mjesec', 'Od 1. do 5. u mjesecu u 10:00, 14:00 i 17:00', ['provjera', 'zakljucaj']], ['naj', 'Radnici mjeseca', 'Kad su sati zaključani', ['naj']],
+    ['plate', 'Isplata plata', '9:00 svaki dan od 15. u mjesecu, dok ih ne označiš', ['plate']], ['fak', 'Fakture', '9:00, svaka 3 dana dok se ne plate', ['fak']]]],
+  ['Mašine i vozila', [['reg', 'Registracija vozila', '9:00, 30, 25, 15 i 7 dana prije isteka, pa svaki dan', ['reg']], ['masine', 'Radni sati, kilometri i servis', '9:00, kako je izabrano u kartici Vozila', ['stanja', 'servis', 'trosi']], ['kvar', 'Kvarovi', '9:00, kad kvar traje duže od 3 dana, pa svaka 3 dana', ['kvar']],
+    ['sipanje', 'Nasuto gorivo', 'Čim stigne s drugog telefona', ['sipanje', 'stiglo']], ['gorivo', 'Previše goriva', 'Čim neko nasuje više nego što je predviđeno', ['gorivo']]]],
+  ['Gradilište', [['beton', 'Betonara', 'Kad betonara pregleda, prihvati ili pošalje beton', ['beton', 'betonceka']], ['listovi', 'Dnevnik nije potpisan', '9:00, dok listovi čekaju potpis', ['listovi']], ['htz', 'HTZ oprema', '9:00, 10 dana prije nego što prođe godina', ['htz']],
+    ['vrijeme', 'Velike padavine', 'Čim prognoza najavi 20 mm kiše ili 10 cm snijega', ['vrijeme']], ['praznik', 'Čestitke za praznike', 'Na dan praznika u 8:00, a uoči praznika u 16:00', ['praznik']]]],
+  ['Ostalo', [['km', 'Pređeni kilometri', 'Ponedjeljkom i prvog u mjesecu, samo na zvoncetu', ['km', 'kmm']], ['auto', 'Uključi lokaciju u autu', 'Kad se telefon spoji na auto', []], ['kopija', 'Kopija na Google Drive', 'Ako tri dana ne uspijeva', ['kopija']]]]];
+const KLJUC_OBAV = Object.fromEntries(VRSTE_OBAV.flatMap(([, l]) => l.flatMap(([k, , , z]) => z.map(x => [x, k])))), obavIskljuceno = k => !!(S.obavNe || {})[KLJUC_OBAV[k.split(':')[0]]];
+const prekidac = (on, naslov, opis, a) => `<button class="who prek" role="switch" aria-checked="${on}" ${a}><span class="g">${naslov}${opis ? `<small>${opis}</small>` : ''}</span><span class="pk"></span></button>`;
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> fakture koje čekaju plaćanje: svaka 3 dana<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> radni sati mašina i kilometri: na kraju i početku mjeseca ili svakih 7 dana, kako izabereš u kartici Vozila. Servis ponedjeljkom, kad se približi<br><b>9:00</b> kvar koji traje duže od 3 dana: ponovo pošalji poruku na Viber, pa opet svaka 3 dana dok se ne popravi<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima da pošalju sate<br><b>1–5. u mjesecu, u 10:00, 14:00 i 17:00</b> potvrdi sate za prošli mjesec, dok ne potvrdiš svakog radnika. Poslije 5. sati se sami zaključaju<br><b>Kad su sati zaključani</b> čestitka radniku s najviše sati i radniku s najvećom zaradom<br><b>Od 15. u mjesecu, 9:00</b> plate za prošli mjesec, svaki dan dok ih ne označiš kao isplaćene<br><b>Praznici</b> gotova čestitka za grupu: Nova godina (31.12. u 16:00), Badnje veče (6.1. u 16:00), Božić (7.1. u 8:00), Srpska Nova godina (13.1. u 16:00), Bogojavljenje (19.1.) i Vaskrs u 8:00<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>20:00</b> koliko si poziva imao od 7 do 17 h<br><b>Padavine</b> čim prognoza za Tjentište najavi 20 mm kiše ili 10 cm snijega za dan, do tri dana unaprijed<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
+  const ne = S.obavNe || {}, n = VRSTE_OBAV.reduce((z, [, l]) => z + l.filter(x => ne[x[0]]).length, 0);
+  return `<div class="sec">${objasni('obv', '<h2>Obavještenja</h2>', 'Isključeno obavještenje ne stiže na telefon i ne stoji na zvoncetu ni u „Zahtijeva pažnju“. Na zvoncetu obavještenje možeš i obrisati, a pogledano samo nestane poslije 4 sata.')}
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
-    <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
-    ${N.weather ? '<button data-a="prognoza">Prognoza za Tjentište</button>' : ''}${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
+    ${prekidac(st !== 'ne', '<b>Sva obavještenja na telefonu</b>', st === 'ne' ? 'Isključeno: na telefon ne stiže ništa, a zvonce u aplikaciji i dalje radi.' : 'Ispod biraš svako posebno.', 'data-a="podsjetnik" data-f="podsjetnik"')}
+    ${n ? `<button data-a="obavSve">Uključi sva pojedinačna (isključeno: ${n})</button>` : ''}</div>
+    ${VRSTE_OBAV.map(([g, l]) => `<div class="sec obl"><h2>${g}</h2><div>${l.map(([k, naziv, opis]) => prekidac(!ne[k], naziv, opis, `data-a="obavVrsta" data-k="${k}" data-f="ov${k}"`)).join('')}</div></div>`).join('')}
+    ${N.weather || st === 'da' ? `<div class="sec">${N.weather ? '<button data-a="prognoza">Prognoza za Tjentište</button>' : ''}${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>` : ''}`;
 }
 /* ---- Gorivo s drugog telefona. Čovjek koji sipa upisuje u aplikaciju Гориво (folder gorivo/), a ovdje upisi stižu sami, preko besplatne baze (Veza.java);
    može i bez nje, kao fajl s Vibera. U svakom slanju je sve s tog telefona od dana „od“ (prvi dan prošlog mjeseca), pa se po id-u i potpisu (dan i litre) vidi
@@ -1378,7 +1395,7 @@ function obavjestenja() {
   if (h.length) nova(`htz:${h.map(r => kljucHtz(r).slice(4)).join()}`, `Poruči novu HTZ opremu: ${h.length > 1 ? radnika(h.length) : esc(h[0].ime)}`, h.length > 1 ? h.slice(0, 5).map(r => `${esc(r.ime)}: ${esc(velicine(r.htz))}`).join('<br>') + (h.length > 5 ? `<br>i još ${h.length - 5}` : '') : (({ rok, dana }) => `${esc(velikoSlovo(velicine(h[0].htz)))}. Godina od zaduženja ${dana < 0 ? 'je istekla' : `ističe ${dana ? `za ${rijec(dana, 'dan', 'dana', 'dana')}` : 'danas'},`} ${dmy(rok)}`)(htz(h[0])), self.otvoriHtz);
   if (N && N.autoState && JSON.parse(N.autoState()).kasni) nova(`kopija:${dat}`, 'Kopija na Google Drive ne uspijeva', 'Izmjene već tri dana nisu sačuvane. Dodirni i pogledaj šta treba.', self.otvoriKopiju);
   const z = otvoreni(); if (z.length) nova(`zadaci:${dat}`, `TO DO, nezavršeno: ${z.length}`, z.slice(0, 3).map(x => znak(x.tekst.length > 80 ? `${x.tekst.slice(0, 78)}…` : x.tekst)).join('<br>') + (z.length > 3 ? `<br>i još ${z.length - 3}` : ''), self.otvoriZadatke);
-  return l;
+  return l.filter(o => !obavIskljuceno(o.k));
 }
 const kljucHtz = r => `htz:${r.id}|${r.htz.datum}`, velikoSlovo = t => t[0].toUpperCase() + t.slice(1);
 /* Kad je obavještenje prvi put pogledano: null = još nije, 0 = obrisano. Ako ih je u ključu više, novo je dok bar jedno nije viđeno. Kad se
@@ -2614,6 +2631,8 @@ const A = {
     } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); }
     b.disabled = false;
   },
+  obavVrsta(b) { const k = b.dataset.k; izmjena(() => { const o = S.obavNe = S.obavNe || {}; if (o[k]) delete o[k]; else o[k] = true; if (!Object.keys(o).length) delete S.obavNe; }); },
+  obavSve() { izmjena(() => { delete S.obavNe; }); },
   podsjetnik() { N.setReminders(N.reminders() === 'ne'); render(); },
   dozvoli() { drugaApp().notificationSettings(); },
   obavjestenja: formaObavjestenja,

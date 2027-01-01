@@ -445,6 +445,43 @@ public class Podsjetnik extends BroadcastReceiver {
         return new String[] { "Poruči novu HTZ opremu: " + l.size() + (l.size() % 10 == 1 && l.size() % 100 != 11 ? " radnik" : " radnika"), t.toString() };
     }
 
+    /** Ključ iz VRSTE_OBAV u app.js za vrstu obavještenja. */
+    static String kljuc(int vrsta) {
+        switch (vrsta) {
+            case UPISI: return "dan";
+            case OBROCI: return "dorucak";
+            case VECERE: return "vecera";
+            case DNEVNIK: return "dnevnik";
+            case SATI: return "sati";
+            case ZADACI: return "zadaci";
+            case POZIVI: return "pozivi";
+            case PORUKA: return "poruka";
+            case POTVRDA: return "provjera";
+            case NAJBOLJI: return "naj";
+            case PLATE: return "plate";
+            case FAKTURA: return "fak";
+            case REGISTRACIJA: return "reg";
+            case MASINE: return "masine";
+            case KVAR: return "kvar";
+            case SIPANJE: return "sipanje";
+            case GORIVO: return "gorivo";
+            case BETON: return "beton";
+            case LISTOVI: return "listovi";
+            case HTZ: return "htz";
+            case PADAVINE: return "vrijeme";
+            case PRAZNIK: return "praznik";
+            case KOPIJA: return "kopija";
+            default: return "";
+        }
+    }
+
+    /** Obavještenje koje je korisnik posebno isključio u podešavanjima. */
+    static boolean iskljuceno(String podaci, String kljuc) {
+        try { JSONObject o = new JSONObject(podaci).optJSONObject("obavNe"); return o != null && o.optBoolean(kljuc); } catch (JSONException e) { return false; }
+    }
+    static boolean iskljuceno(Context c, int vrsta) { return iskljuceno(podaci(c), kljuc(vrsta)); }
+    static boolean iskljuceno(Context c, String kljuc) { return iskljuceno(podaci(c), kljuc); }
+
     /** Obavještenje telefona za stavku sa zvonceta u aplikaciji (početak ključa iz obavjestenja() u app.js). */
     static int vrsta(String stavka) {
         switch (stavka) {
@@ -545,7 +582,7 @@ public class Podsjetnik extends BroadcastReceiver {
             int termin = i.getIntExtra("termin", 0), o;
             int[] n = danas(c);
             o = odluka(termin, n[0], n[1], n[2]);
-            if (o == UPISI) upisi(c, termin); else if (o == OBROCI) obroci(c, n[0], false); else if (o == SATI) sati(c);
+            if (o == UPISI) upisi(c, termin); else if (o == OBROCI && !iskljuceno(c, OBROCI)) obroci(c, n[0], false); else if (o == SATI) sati(c);
             if (termin == DESET && !imaDnevnik(podaci(c), Calendar.getInstance())) dnevnik(c);
             if (termin == TRI || termin == TRI_I_PO) vecere(c, false);
             if (puniSat(termin)) zadaci(c, false);
@@ -565,16 +602,19 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     private static void listovi(Context c) {
+        if (iskljuceno(c, LISTOVI)) return;
         String[] m = listovi(podaci(c), Calendar.getInstance());
         if (m != null) nm(c).notify(LISTOVI, gradi(c, m[0], m[1]).setContentIntent(otvori(c, 23, "listovi")).build()); else nm(c).cancel(LISTOVI);
     }
 
     private static void masine(Context c) {
+        if (iskljuceno(c, MASINE)) return;
         String[] m = masine(podaci(c), Calendar.getInstance());
         if (m != null) nm(c).notify(MASINE, gradi(c, m[0], m[1]).setContentIntent(otvori(c, 22, "masine")).build()); else nm(c).cancel(MASINE);
     }
 
     private static void registracije(Context c) {
+        if (iskljuceno(c, REGISTRACIJA)) return;
         for (String[] v : registracije(podaci(c), Calendar.getInstance())) {
             long d = Long.parseLong(v[3]);
             String n = nivo(d), kljuc = "reg_" + v[0], stanje = v[2] + "|" + n;
@@ -587,6 +627,7 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     private static void fakture(Context c) {
+        if (iskljuceno(c, FAKTURA)) return;
         if (!nm(c).areNotificationsEnabled()) return;
         for (String[] f : fakture(podaci(c), Calendar.getInstance())) {
             String kljuc = "faktura_" + f[0];
@@ -599,6 +640,7 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     private static void kvarovi(Context c) {
+        if (iskljuceno(c, KVAR)) return;
         if (!nm(c).areNotificationsEnabled()) return;
         for (String[] q : kvarovi(podaci(c), Calendar.getInstance())) {
             String kljuc = "kvar_" + q[0];
@@ -612,6 +654,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Jedno obavještenje za sve koji su tog dana došli na red; svaki radnik samo jednom za isto zaduženje. */
     private static void htz(Context c) {
+        if (iskljuceno(c, HTZ)) return;
         if (!nm(c).areNotificationsEnabled()) return;
         List<String[]> l = new ArrayList<>();
         StringBuilder oznaka = new StringBuilder();
@@ -649,14 +692,17 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     private static void kopija(Context c) {
+        if (iskljuceno(c, KOPIJA)) return;
         if (AutoKopija.kasni(c)) nm(c).notify(KOPIJA, gradi(c, "Kopija na Google Drive ne uspijeva", "Izmjene već tri dana nisu sačuvane. Dodirni i pogledaj šta treba.").setContentIntent(otvori(c, 7, "kopija")).build());
     }
 
     static void padavine(Context c, String tekst) {
+        if (iskljuceno(c, PADAVINE)) return;
         nm(c).notify(PADAVINE, gradi(c, "Tjentište: najavljene velike padavine", tekst).setContentIntent(otvori(c, 21, "padavine")).build());
     }
 
     private static void pozivi(Context c) {
+        if (iskljuceno(c, POZIVI)) return;
         try {
             JSONObject o = new JSONObject(Pozivi.danas(c));
             if (!o.optBoolean("dozvola") || !o.has("primljeni")) return;
@@ -666,16 +712,19 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     private static void dnevnik(Context c) {
+        if (iskljuceno(c, DNEVNIK)) return;
         nm(c).notify(DNEVNIK, gradi(c, "Upiši u dnevnik šta se radi", "Dodirni i opiši današnje radove.").setContentIntent(otvori(c, 8, "dnevnik")).build());
     }
 
     private static void vecere(Context c, boolean tiho) {
+        if (iskljuceno(c, VECERE)) return;
         int[] v = vecere(podaci(c), Calendar.getInstance());
         if (!trebaVecera(v)) { nm(c).cancel(VECERE); return; }
         nm(c).notify(VECERE, gradi(c, "Javi broj večera: " + komada(podaci(c), Calendar.getInstance(), "vecere", v[0]), "Rade i spavaju na gradilištu. Dodirni i otvori Viber.").setOnlyAlertOnce(tiho).setContentIntent(otvori(c, 10, "vecere")).build());
     }
 
     private static void poruka(Context c) {
+        if (iskljuceno(c, PORUKA)) return;
         String m = mjesec(Calendar.getInstance());
         if (m.equals(pref(c).getString("poruka", ""))) return;
         nm(c).notify(PORUKA, gradi(c, "Pošalji radnicima poruku za sate", "Zadnji je dan u mjesecu. Dodirni i pošalji im gotovu poruku na Viber ili WhatsApp.").setContentIntent(otvori(c, 11, "poruka")).build());
@@ -683,17 +732,20 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     private static void potvrda(Context c) {
+        if (iskljuceno(c, POTVRDA)) return;
         int n = nepotvrdjeni(podaci(c), Calendar.getInstance());
         if (n > 0) nm(c).notify(POTVRDA, gradi(c, "Potvrdi sate za " + ime(prosli(Calendar.getInstance())) + ": " + n + (n % 10 == 1 && n % 100 != 11 ? " radnik" : " radnika"),
             "Dodirni i pošalji poruku onima koji nisu odgovorili. Poslije 5. dana sati se sami zaključaju.").setContentIntent(otvori(c, 16, "provjera")).build());
     }
 
     private static void praznik(Context c) {
+        if (iskljuceno(c, PRAZNIK)) return;
         String[] p = praznik(podaci(c), Calendar.getInstance(), true);
         if (p != null) nm(c).notify(PRAZNIK, gradi(c, p[1] + ": pošalji čestitku", "Poruka je napisana. Dodirni i pošalji je u grupu na Viberu.").setContentIntent(otvori(c, 18, "praznik")).build());
     }
 
     private static void plate(Context c) {
+        if (iskljuceno(c, PLATE)) return;
         StringBuilder t = new StringBuilder();
         for (String k : neplaceni(podaci(c), Calendar.getInstance())) t.append(t.length() == 0 ? "" : ", ").append(ime(k));
         if (t.length() > 0) nm(c).notify(PLATE, gradi(c, "Isplati plate za " + t, "Kad ih isplatiš, dodirni i označi to u kartici Keš.").setContentIntent(otvori(c, 17, "plate")).build());
@@ -701,6 +753,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Jednom za svaki mjesec; iznosi se na obavještenju ne pišu. */
     private static void najbolji(Context c) {
+        if (iskljuceno(c, NAJBOLJI)) return;
         String[] n = najbolji(podaci(c), Calendar.getInstance());
         if (n == null || n[0].equals(pref(c).getString("najbolji", "")) || !nm(c).areNotificationsEnabled()) return;
         nm(c).notify(NAJBOLJI, gradi(c, "Pošalji čestitku radnicima mjeseca", (n[1].isEmpty() ? "" : "Najviše sati: " + n[1] + "\n") + (n[2].isEmpty() ? "" : "Najveća zarada: " + n[2] + "\n") + "Dodirni i pošalji im sliku na Viber ili WhatsApp.").setContentIntent(otvori(c, 15, "naj")).build());
@@ -711,6 +764,7 @@ public class Podsjetnik extends BroadcastReceiver {
         Vraća false ako obavještenja nisu uključena ili dozvoljena, pa se javi kasnije. */
     static boolean gorivo(Context c, String naslov, String tekst, boolean novo) {
         if (naslov.isEmpty()) { nm(c).cancel(GORIVO); return true; }
+        if (iskljuceno(c, GORIVO)) { nm(c).cancel(GORIVO); return false; }
         if (!ukljucen(c) || odmor(c) || !nm(c).areNotificationsEnabled()) return false;
         boolean stoji = false;
         for (StatusBarNotification s : nm(c).getActiveNotifications()) if (s.getId() == GORIVO) stoji = true;
@@ -724,7 +778,7 @@ public class Podsjetnik extends BroadcastReceiver {
     static void beton(Context c, String l) { javi(c, l, BETON, 24, "beton"); }
 
     private static void javi(Context c, String l, int vrsta, int kod, String otvara) {
-        if (!ukljucen(c) || odmor(c)) return;
+        if (!ukljucen(c) || odmor(c) || iskljuceno(c, vrsta)) return;
         try {
             JSONArray a = new JSONArray(l);
             for (int i = 0; i < a.length(); i++) {
@@ -736,6 +790,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Jedno obavještenje za sve nezavršene; svaki sat zamijeni prethodno. */
     private static void zadaci(Context c, boolean tiho) {
+        if (iskljuceno(c, ZADACI)) return;
         List<String> l = zadaci(podaci(c));
         if (l.isEmpty()) { nm(c).cancel(ZADACI); return; }
         StringBuilder t = new StringBuilder();
@@ -745,12 +800,14 @@ public class Podsjetnik extends BroadcastReceiver {
     }
 
     static void sati(Context c) {
+        if (iskljuceno(c, SATI)) return;
         PendingIntent kasnije = PendingIntent.getBroadcast(c, 5, new Intent(c, Podsjetnik.class).setAction(KASNIJE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         nm(c).notify(SATI, gradi(c, "Upiši sate za danas", "Ko još radi, upiši ga kad završi.")
             .setContentIntent(otvori(c, 1, "dan")).addAction(new Notification.Action.Builder(null, "Podsjeti za 2 sata", kasnije).build()).build());
     }
 
     static void upisi(Context c, int termin) {
+        if (iskljuceno(c, UPISI)) return;
         PendingIntent preskoci = PendingIntent.getBroadcast(c, 2, new Intent(c, Podsjetnik.class).setAction(PRESKOCI), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         nm(c).notify(UPISI, gradi(c, termin == 0 ? "Upiši ko je danas na poslu" : "Još nije upisano ko je na poslu",
                 termin == 0 ? "Poslije toga stiže broj doručaka za kuhinju." : "Upiši radnike, pa javi broj doručaka u kuhinju.")
@@ -771,6 +828,7 @@ public class Podsjetnik extends BroadcastReceiver {
         if (odmor(c)) utisaj(c);
         if (neradni(podaci(c), Calendar.getInstance())) nm(c).cancel(UPISI);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
+            if (iskljuceno(c, s.getId())) { nm(c).cancel(s.getTag(), s.getId()); continue; } // upravo isključeno u podešavanjima
             if (s.getId() == REGISTRACIJA) {
                 boolean stoji = false;
                 for (String[] v : registracije(podaci(c), Calendar.getInstance())) stoji |= v[0].equals(s.getTag()) && nivo(Long.parseLong(v[3])) != null;

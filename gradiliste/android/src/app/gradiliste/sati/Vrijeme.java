@@ -148,7 +148,7 @@ public class Vrijeme extends JobService {
     static synchronized void javi(Context c) {
         Calendar sad = Calendar.getInstance();
         int h = sad.get(Calendar.HOUR_OF_DAY);
-        if (h < 7 || h >= 21 || !Podsjetnik.ukljucen(c) || Podsjetnik.odmor(c) || !Podsjetnik.nm(c).areNotificationsEnabled() || System.currentTimeMillis() - pref(c).getLong("kad", 0) > 24 * 3600000L) return;
+        if (h < 7 || h >= 21 || !Podsjetnik.ukljucen(c) || Podsjetnik.odmor(c) || Podsjetnik.iskljuceno(c, Podsjetnik.PADAVINE) || !Podsjetnik.nm(c).areNotificationsEnabled() || System.currentTimeMillis() - pref(c).getLong("kad", 0) > 24 * 3600000L) return;
         try {
             JSONObject j = new JSONObject(pref(c).getString("javljeno", "{}"));
             List<String> l = zaJaviti(new JSONArray(pref(c).getString("dani", "[]")), j, sad);
