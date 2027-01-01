@@ -18,7 +18,7 @@
    traze: {id, ime, tel, mjesto, odakle, preporuka} = ljudi koji traže posao; osim imena sve može nedostajati. Kad se neko primi, prelazi u radnici.
    kvarovi: {id, vozilo, dan:'2026-12-27', opis, popravljeno:'' ili datum, javljeno: kad je zadnji put poslan na Viber, ako jeste}; otvoren kvar se vidi i u narednim mjesecima.
    mjesta:{'27':{id:kod}} u mjesecu = gdje je radnik bio tog dana; kod je 'v:<id vozila>', 't:<tekst>' ili ''. Upisuje se kad se označi na poslu.
-   trPonisteno: iznos u mjesecu = toliko troškova iz prošlog mjeseca je poništeno, pa se više ne računa u keš.
+   trPonisteno: iznos u mjesecu = toliko troškova iz ranijih mjeseci je poništeno, pa se više ne računa u keš.
    korekcija:{id:±sati} u mjesecu = razlika koja se dodaje na zbir sati po danima.
    neradni:{'27':{prije:{id:sati}, kisa}} u mjesecu = neradni dan (upisan u dnevnik): niko nije na poslu dok se ne označi dežurni; prije = šta je bilo upisano, da se može poništiti.
    kisa:{'27':true} u mjesecu = kišni dan, prisutnima se upisuje po 1 sat.
@@ -169,17 +169,18 @@ function blagajna(k = mk()) {
   const zad = zbirT(zaduzenja(k)), tr = sviTroskovi(k);
   return { ima: Object.keys(S.mjeseci).some(m => m <= k && zaduzenja(m).length), prije, zad, tr, ost: r2(prije + zad - tr) };
 }
-/* Troškovi koji ulaze u keš: prošli mjesec dok se ne ponište i tekući, sve dok ih ne pokrije zaduženi novac. Računa se od januara 2027; decembar ulazi cijeli.
-   prije: ostalo iz prošlog mjeseca (manje od 0 = višak zaduženog), pokriveno: koliko je plaćeno zaduženim novcem, uk: koliko treba preuzeti */
+/* Troškovi koji ulaze u keš: svi raniji dok se ne ponište i tekući, sve dok ih ne pokrije zaduženi novac. Računa se od januara 2027; svi prije toga ulaze cijeli.
+   prije: ostalo iz ranijih mjeseci (manje od 0 = višak zaduženog), pokriveno: koliko je plaćeno zaduženim novcem, uk: koliko treba preuzeti */
 const TR_OD = '2027-01', mjPrije = k => { const d = new Date(+k.slice(0, 4), k.slice(5) - 2, 1); return mk(d.getFullYear(), d.getMonth()); };
 function trZaKes(k) {
   const tr = sviTroskovi(k); if (k < TR_OD) return { prije: 0, tr, zad: 0, pokriveno: 0, uk: tr };
   let prije = 0;
-  if (k === TR_OD) prije = sviTroskovi(mjPrije(k)); else { const p = trZaKes(mjPrije(k)); prije = p.uk || r2(p.prije + p.tr - p.zad); }
+  if (k === TR_OD) prije = r2(Object.keys(S.mjeseci).filter(m => m < k).reduce((s, m) => s + sviTroskovi(m), 0)); else { const p = trZaKes(mjPrije(k)); prije = p.uk || r2(p.prije + p.tr - p.zad); }
   if (prije > 0) prije = Math.max(0, r2(prije - (mj(k).trPonisteno || 0)));
   const zad = zbirT(zaduzenja(k)), svi = r2(Math.max(0, prije) + tr), pokriveno = Math.min(svi, r2(zad + Math.max(0, -prije)));
   return { prije, tr, zad, pokriveno, uk: r2(svi - pokriveno) };
 }
+const raniji = prije => prije > sviTroskovi(mjPrije(mk())) ? 'Troškovi unazad' : 'Troškovi prošli mjesec';
 const iso = (y, m, d) => `${y}-${p2(m + 1)}-${p2(d)}`, dmy = s => `${+s.slice(8)}.${+s.slice(5, 7)}.${s.slice(0, 4)}.`;
 /* Ostali koji sipaju, a nisu radnici ni vozila */
 const ostalo = id => S.ostali.find(o => o.id === id) || { id, ime: '(nepoznato)' }, ostali = () => S.ostali.filter(o => !o.arhiva);
@@ -679,12 +680,12 @@ function vPranje() {
     <div class="per">${Array.from({ length: kom }, (_, i) => `<button role="checkbox" aria-checked="${p.l.includes(i)}" data-a="pranje" data-v="${i}" data-f="pv${i}" aria-label="Pranje ${i + 1}"><span class="box"></span></button>`).join('')}</div>
     ${p.n ? p.cijena == null ? `<div class="note"><p>${rijec(p.n, 'pranje', 'pranja', 'pranja')}. Cijena nije upisana, pa se još ne računa u troškove.</p><button data-a="cijenapranja">Upiši cijenu jednog pranja</button></div>` : `<dl class="uk num"><dt>${rijec(p.n, 'pranje', 'pranja', 'pranja')} po ${iznos(p.cijena)} ${V}</dt><dd>${iznos(p.iznos)} ${V}</dd></dl>` : ''}</div>`;
 }
-/* Troškovi iz prošlog mjeseca koji su još u kešu; nude se samo u tekućem mjesecu */
+/* Troškovi iz ranijih mjeseci koji su još u kešu; nude se samo u tekućem mjesecu */
 function vProsliTroskovi() {
   const k = mk(); if (k !== mk(T.y, T.m)) return '';
   const t = trZaKes(k), ost = r2(t.prije - (t.zad || 0)), pon = mj().trPonisteno, V = esc(S.valuta);
-  if (ost > 0) return `<div class="sec"><dl class="uk num"><dt><b>Troškovi prošli mjesec</b></dt><dd><b>${iznos(ost)} ${V}</b></dd></dl><p class="m">Računaju se u keš dok ih ne poništiš ili ne zadužiš novac.</p><button data-a="ponistitroskove" data-f="ponistitroskove">Poništi</button></div>`;
-  return pon ? `<div class="sec"><p class="num">Troškovi za prošli mjesec su poništeni: ${iznos(pon)} ${V}</p><button data-a="vratitroskove" data-f="ponistitroskove">Vrati ih u keš</button></div>` : '';
+  if (ost > 0) return `<div class="sec"><dl class="uk num"><dt><b>${raniji(t.prije)}</b></dt><dd><b>${iznos(ost)} ${V}</b></dd></dl><p class="m">Računaju se u keš dok ih ne poništiš ili ne zadužiš novac.</p><button data-a="ponistitroskove" data-f="ponistitroskove">Poništi</button></div>`;
+  return pon ? `<div class="sec"><p class="num">Raniji troškovi su poništeni: ${iznos(pon)} ${V}</p><button data-a="vratitroskove" data-f="ponistitroskove">Vrati ih u keš</button></div>` : '';
 }
 function vTroskovi() {
   const l = troskovi(), pr = pranje(), z = zaduzenja(), V = esc(S.valuta), b = blagajna(), dani = [...new Set([...l, ...z].map(t => t.dan))].sort((x, y) => x - y);
@@ -982,7 +983,7 @@ function kes(k = mk()) {
 function kesZa(k = mk()) {
   const x = kes(k), cek = k === mk(T.y, T.m) ? neplaceni() : [], l = cek.length ? cek.map(m => ({ m, ...kes(m) })) : [{ m: '', ...x }], zb = p => l.reduce((s, y) => r2(s + y[p]), 0);
   const t = k === mk(T.y, T.m) ? trZaKes(k) : { prije: 0, tr: x.tr, pokriveno: 0, uk: x.tr }, red = (n, a) => [n, a, r2(uDrugu(a))];
-  const tr = [...(t.prije > 0 ? [red('Troškovi prošli mjesec', t.prije)] : []), red(t.prije > 0 ? 'Troškovi ovaj mjesec' : 'Troškovi', t.tr), ...(t.pokriveno ? [red('Plaćeno zaduženim', -t.pokriveno)] : [])];
+  const tr = [...(t.prije > 0 ? [red(raniji(t.prije), t.prije)] : []), red(t.prije > 0 ? 'Troškovi ovaj mjesec' : 'Troškovi', t.tr), ...(t.pokriveno ? [red('Plaćeno zaduženim', -t.pokriveno)] : [])];
   return { l, cek, x, o: l.flatMap(y => y.o), tr, uk: r2(zb('plate') + t.uk), uk2: r2(zb('plate2') + uDrugu(t.uk)) };
 }
 const POMJ = '<button class="pomj" data-a="kespomj" data-f="kespomj" aria-label="Keš po mjesecima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.8 8.8 0 1 0 2.9-6.5L3.4 8.2M3.4 3.4v4.8h4.8M12.3 7.2v5.1l3.6 2.2"/></svg></button>';
@@ -2398,9 +2399,9 @@ const A = {
   },
   ponistitroskove(b) { // dva dodira, da se ne poništi slučajno
     if (!b.dataset.jos) { b.dataset.jos = 1; b.textContent = 'Dodirni još jednom za poništavanje'; setTimeout(() => { delete b.dataset.jos; b.textContent = 'Poništi'; }, 3000); return; }
-    saVracanjem('Troškovi za prošli mjesec su poništeni i više nisu u kešu.', () => { const m = mjW(); const t = trZaKes(mk()); m.trPonisteno = r2((m.trPonisteno || 0) + t.prije - t.zad); });
+    saVracanjem('Raniji troškovi su poništeni i više nisu u kešu.', () => { const m = mjW(); const t = trZaKes(mk()); m.trPonisteno = r2((m.trPonisteno || 0) + t.prije - t.zad); });
   },
-  vratitroskove() { saVracanjem('Troškovi za prošli mjesec su opet u kešu.', () => { delete mjW().trPonisteno; }); },
+  vratitroskove() { saVracanjem('Raniji troškovi su opet u kešu.', () => { delete mjW().trPonisteno; }); },
   xdnevnik() { preuzmi(`Gradiliste-dnevnik-${mk()}.xlsx`, dnevnikX(), XM); },
   lokacija() { formaLokacija(); },
   bezlokacije() { zatvori(); saVracanjem('Lokacija gradilišta je uklonjena.', () => { S.gradilista = []; }); },
