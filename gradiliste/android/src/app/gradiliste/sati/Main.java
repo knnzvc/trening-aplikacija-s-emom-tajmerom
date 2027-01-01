@@ -194,7 +194,7 @@ public class Main extends Activity {
 
     static String mime(String f) {
         return f.endsWith(".html") ? "text/html" : f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css"
-            : f.endsWith(".woff2") ? "font/woff2" : f.endsWith(".webp") ? "image/webp" : "application/octet-stream";
+            : f.endsWith(".woff2") ? "font/woff2" : f.endsWith(".webp") ? "image/webp" : f.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream";
     }
 
     @Override protected void onSaveInstanceState(Bundle o) {
