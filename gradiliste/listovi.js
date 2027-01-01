@@ -140,7 +140,7 @@ const SAMO_ZVONCE = ['sipanje', 'km', 'kmm', 'zadaci', 'vrijeme', 'praznik', 'na
 const zaPaznju = () => obavjestenja().filter(o => !SAMO_ZVONCE.includes(o.k.split(':')[0]) && kadVidjeno(o.k) !== 0 && (o.k.startsWith('reg:') || !naOdmoru()));
 function redPaznje() {
   const l = zaPaznju(); if (!l.length) return '';
-  return `<button class="paz num" data-a="paznja" data-f="ppaz"><b class="bp2">${l.length}</b><span class="g"><b>Zahtijeva pažnju</b><small>${l[0].naslov}${l.length > 1 ? ` i još ${l.length - 1}` : ''}</small></span></button>`;
+  return `<button class="paz num" data-a="paznja" data-f="ppaz"><b class="bp2">${l.length}</b><span class="g"><b>Zahtijeva pažnju</b><small>${l[0].naslov}</small></span></button>`;
 }
 function formaPaznja() {
   const l = zaPaznju(); otvori(`<div class="f"><h2>Zahtijeva pažnju</h2>${l.length ? `<div>${l.map(o => `<div class="li"><button class="who" data-a="obavijest" data-k="${esc(o.k)}"><span class="g"><span class="nsl">${o.naslov}</span><small>${o.tekst}</small></span></button></div>`).join('')}</div>` : '<p>Sve je riješeno.</p>'}<button class="dno" data-a="zatvori">Zatvori</button></div>`);

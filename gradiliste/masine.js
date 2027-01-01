@@ -91,9 +91,9 @@ function opisStanja(v) { const z = zadnjeStanje(v.id), s = servis(v), p = potros
 const dugmeMasina = v => `<button data-a="masina" data-id="${v.id}" data-f="m${v.id}" aria-label="${staV(v)}, servis i dijelovi: ${esc(v.naziv)}">${jeAuto(v) ? 'Km' : 'Sati'}, servis, dijelovi</button>`;
 function dioStanja() {
   if (!vozila().length) return ''; const n = trebaStanje().length, nz = (S.stanja || []).filter(s => !s.vozilo && !s.obrisano).map(s => s.ime);
-  return `<div class="sec"><h2>Radni sati i kilometri</h2>${n ? `<p class="bad">Treba upisati za: ${n}.</p>` : ''}<button${n ? ' class="pri"' : ''} data-a="stanja">Upiši sate i kilometre</button>
+  return `<div class="sec">${objasni('st', '<h2>Radni sati i kilometri</h2>', 'Važi za ono na čemu neko radi. Ti ih upisuješ, a radniku možeš poslati gotovu poruku da ti javi stanje.')}${n ? `<p class="bad">Treba upisati za: ${n}.</p>` : ''}<button${n ? ' class="pri"' : ''} data-a="stanja">Upiši sate i kilometre</button>
     <fieldset class="tip"><legend>Podsjeti me</legend>${[['mjesec', 'Na kraju i početku mjeseca'], ['7', 'Svakih 7 dana']].map(([v, t]) => `<label><input type="radio" name="stkad" value="${v}"${(S.stanjaKad || 'mjesec') === v ? ' checked' : ''}>${t}</label>`).join('')}</fieldset>
-    <p class="m">Važi za ono na čemu neko radi. Ti ih upisuješ, a radniku možeš poslati gotovu poruku da ti javi stanje.</p>${nz.length ? `<p class="bad">S drugog telefona su stigli sati za: ${esc([...new Set(nz)].join(', '))}. Dodaj mašinu pod tim nazivom.</p>` : ''}</div>`;
+    ${nz.length ? `<p class="bad">S drugog telefona su stigli sati za: ${esc([...new Set(nz)].join(', '))}. Dodaj mašinu pod tim nazivom.</p>` : ''}</div>`;
 }
 
 /* ---- Prozori ---- */
@@ -138,7 +138,7 @@ function formaMasina(id) {
       ${jeCat(v) && N && N.cat && !JAVNA ? `<p class="m">Šeme i kataloški brojevi su u zvaničnoj CAT aplikaciji SIS2GO. ${v.serija ? 'Serijski broj se sam kopira, tamo ga samo zalijepi.' : 'Traži se po serijskom broju.'} Kad nađeš dio, snimi ekran i dodaj sliku ovdje.</p><div class="row"><button data-a="cat" data-id="${id}" data-v="sis">CAT šeme (SIS2GO)</button><button data-a="cat" data-id="${id}" data-v="dio">CAT prodavnica dijelova</button></div>` : ''}
       ${dj.length ? `<div>${dj.map(x => `<div class="li duo"><button class="who" data-a="dio" data-id="${id}" data-v="${x.id}"><span class="g">${esc(x.naziv)}${x.broj ? `<small class="num">${esc(x.broj)}</small>` : ''}</span>${x.slika ? `<img class="mala" src="racun/${x.slika}.jpg" alt="">` : ''}</button></div>`).join('')}</div>` : ''}<button data-a="dio" data-id="${id}">Dodaj dio ili šemu</button></div>
     ${l.length ? `<details><summary>Svi upisi (${l.length})</summary><div>${l.map(x => `<button class="who li num" data-a="jednostanje" data-id="${x.id}"><span class="g">${dmy(x.dan)}${x.tel ? '<small>s drugog telefona</small>' : ''}</span><b>${uJed(v, x.stanje)}</b></button>`).join('')}</div></details>` : ''}
-    <button class="who" role="checkbox" aria-checked="${!v.bezStanja}" data-a="bezstanja" data-id="${id}"><span class="box"></span><span class="g">Podsjećaj me na ${jeAuto(v) ? 'kilometre' : 'radne sate'}</span></button><button class="pri dno" data-a="zatvori">Zatvori</button></div>`);
+    <button class="who" role="checkbox" aria-checked="${!v.bezStanja}" data-a="bezstanja" data-id="${id}"><span class="box"></span><span class="g">Podsjećaj me na ${jeAuto(v) ? 'kilometre' : 'radne sate'}</span></button><button class="dno" data-a="zatvori">Zatvori</button></div>`);
 }
 function formaServis(id, uradjen) {
   const v = vozilo(id), s = servis(v), z = zadnjeStanje(id), st = uradjen || !s ? z && z.stanje : s.z.stanje;
