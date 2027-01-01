@@ -14,9 +14,9 @@ import org.json.*;
 /** Prikazuje stranicu iz paketa. Ništa se ne učitava s interneta, a aplikacija nema ni dozvolu za njega. */
 public class Main extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int OTKLJUCAJ = 1, KOPIJA = 2, VRATI = 3, IZVOZ = 4;
+    private static final int OTKLJUCAJ = 1, KOPIJA = 2, VRATI = 3, IZVOZ = 4, PDF = 5;
     private WebView web;
-    private boolean spremna, unos;
+    private boolean spremna, unos, faktura;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable kopija = new Runnable() { @Override public void run() { kopiraj(); } };
@@ -35,26 +35,47 @@ public class Main extends Activity {
                 String p = r.getUrl().getPath();
                 if (HOST.equals(r.getUrl().getHost()) && p != null) {
                     String f = p.length() < 2 ? "index.html" : p.substring(1);
+                    if (f.equals("faktura.pdf")) try { return new WebResourceResponse("application/pdf", null, new FileInputStream(pdf())); } catch (IOException e) { /* nema ga */ }
                     try { return new WebResourceResponse(mime(f), "utf-8", getAssets().open(f)); } catch (IOException e) { /* nema takvog fajla */ }
                 }
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
-            @Override public void onPageFinished(WebView v, String u) { spremna = true; otvoriUnos(); }
+            @Override public void onPageFinished(WebView v, String u) { spremna = true; otvoriUnos(); otvoriFakturu(); }
         });
         setContentView(web);
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); // iznosi se ne vide u spisku otvorenih aplikacija
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
-        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) unos = getIntent().getBooleanExtra("unos", false);
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) { unos = getIntent().getBooleanExtra("unos", false); podijeljeno(getIntent()); }
         web.loadUrl("https://" + HOST + "/");
     }
 
     /** Dodir na podsjetnik; dok se stranica učitava, čeka se. */
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("unos", false)) { unos = true; otvoriUnos(); } }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("unos", false)) { unos = true; otvoriUnos(); } podijeljeno(i); }
     private void otvoriUnos() { if (unos && spremna) { unos = false; js("otvoriUnos()"); } }
 
+    /** PDF podijeljen iz druge aplikacije. Kopira se u privatni keš, a čita ga faktura.js. */
+    private void podijeljeno(Intent i) {
+        if (!Intent.ACTION_SEND.equals(i.getAction())) return;
+        Uri u = null;
+        try { u = i.getParcelableExtra(Intent.EXTRA_STREAM); } catch (RuntimeException e) { /* neispravan sadržaj */ }
+        if (u != null && "content".equals(u.getScheme())) uzmiPdf(u);
+    }
+    private File pdf() { return new File(getCacheDir(), "faktura"); }
+    private void uzmiPdf(final Uri u) {
+        io.execute(new Runnable() { @Override public void run() {
+            pdf().delete();
+            try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(pdf())) {
+                byte[] b = new byte[16384]; long uk = 0;
+                for (int n; in != null && (n = in.read(b)) > 0; ) { if ((uk += n) > 30000000) throw new IOException(); o.write(b, 0, n); }
+            } catch (IOException | RuntimeException e) { pdf().delete(); } // stranica javlja da se ne može pročitati
+            runOnUiThread(new Runnable() { @Override public void run() { faktura = true; otvoriFakturu(); } });
+        } });
+    }
+    private void otvoriFakturu() { if (faktura && spremna) { faktura = false; js("stiglaFaktura()"); } }
+
     private static String mime(String f) {
-        return f.endsWith(".html") ? "text/html" : f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
+        return f.endsWith(".html") ? "text/html" : f.endsWith(".js") || f.endsWith(".mjs") ? "text/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
     }
 
     private void js(final String k) { runOnUiThread(new Runnable() { @Override public void run() { if (web != null && spremna) web.evaluateJavascript(k, null); } }); }
@@ -95,6 +116,7 @@ public class Main extends Activity {
         final Uri u = r == RESULT_OK && d != null ? d.getData() : null;
         if (u == null) return;
         if (q == KOPIJA) { if (Podaci.ukljuci(this, u)) kopiraj(); else javi("Ovo mjesto ne dozvoljava stalni pristup. Izaberi Google Drive."); }
+        else if (q == PDF) uzmiPdf(u);
         else if (q == IZVOZ) io.execute(new Runnable() { @Override public void run() {
             boolean ok = false;
             try (InputStream in = new FileInputStream(izvoz()); OutputStream o = getContentResolver().openOutputStream(u, "wt")) {
@@ -155,6 +177,7 @@ public class Main extends Activity {
         @JavascriptInterface public String backupInfo() { return Podaci.stanje(Main.this); }
         @JavascriptInterface public void backupPick() { pokreni(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "troskovi-kopija.json"), KOPIJA); }
         @JavascriptInterface public void backupOff() { Podaci.iskljuci(Main.this, ""); }
+        @JavascriptInterface public void pickPdf() { pokreni(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), PDF); }
         @JavascriptInterface public void restorePick() { pokreni(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), VRATI); }
     }
 

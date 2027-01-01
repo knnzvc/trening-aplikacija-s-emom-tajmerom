@@ -69,8 +69,34 @@ final class Racun {
         return x.toString();
     }
 
+    /** Dopiše u s fiksne troškove čiji je dan došao, a aplikacija od tada nije otvarana. Samo za obavještenje; trajno ih upisuje app.js. */
+    static void fiksni(JSONObject s, LocalDate danas) throws JSONException {
+        JSONArray l = s.optJSONArray("fix");
+        for (int i = 0; l != null && i < l.length(); i++) {
+            JSONObject f = l.getJSONObject(i);
+            YearMonth m = YearMonth.parse(f.getString("od"));
+            if (!f.getString("do").isEmpty()) { YearMonth z = YearMonth.parse(f.getString("do")).plusMonths(1); if (z.isAfter(m)) m = z; }
+            for (; ; m = m.plusMonths(1)) {
+                LocalDate d = m.atDay(Math.min(f.getInt("dan"), m.lengthOfMonth()));
+                if (d.isAfter(danas)) break;
+                s.getJSONArray("troskovi").put(new JSONObject().put("d", d.toString()).put("t", f.getString("t")).put("i", f.getLong("i")));
+            }
+        }
+    }
+
+    /** Isto pravilo kao planMj u app.js: zadnjih 5 dana za sljedeći mjesec, prvih 5 za tekući. */
+    static String plan(JSONObject s, LocalDate danas) {
+        JSONObject od = s.optJSONObject("od"), samo = s.optJSONObject("samo");
+        YearMonth k = YearMonth.from(danas), c = YearMonth.from(danas.plusDays(5)).isAfter(k) ? k.plusMonths(1) : danas.getDayOfMonth() <= 5 ? k : null;
+        if (c == null || s.optString("plan").compareTo(c.toString()) >= 0) return "";
+        for (JSONObject o : new JSONObject[] { od, samo })
+            if (o != null) for (java.util.Iterator<String> i = o.keys(); i.hasNext(); ) if (i.next().compareTo(c.toString()) < 0) return "\nDodirni i uskladi novac za " + (c.equals(k) ? "ovaj" : "sljedeći") + " mjesec.";
+        return "";
+    }
+
     /** { naslov, tekst } za dan prije datuma danas. */
     static String[] poruka(JSONObject s, LocalDate danas) throws JSONException {
+        fiksni(s, danas.minusDays(1));
         String juce = danas.minusDays(1).toString(), mj = juce.substring(0, 7), v = s.getString("valuta");
         final Map<String, Long> poTipu = new HashMap<>();
         long dan = 0, mjesec = 0;
@@ -91,7 +117,7 @@ final class Racun {
         for (String id : ids) x.append(x.length() > 0 ? ", " : "").append(imena.get(id)).append(' ').append(iznos(poTipu.get(id), v));
         if (dan == 0) x.append("Ako nešto nedostaje, dodirni i dopiši.");
         // raspoloživi iznos i ostatak se vide samo uz otisak prsta, pa ih u obavještenju nema
-        x.append("\nUkupno u ").append(MJ[Integer.parseInt(mj.substring(5)) - 1]).append(": ").append(iznos(mjesec, v));
+        x.append("\nUkupno u ").append(MJ[Integer.parseInt(mj.substring(5)) - 1]).append(": ").append(iznos(mjesec, v)).append(plan(s, danas));
         return new String[] { dan == 0 ? "Juče nema upisanih troškova" : "Juče potrošeno " + iznos(dan, v), x.toString() };
     }
 }
