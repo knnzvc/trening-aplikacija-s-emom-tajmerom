@@ -93,7 +93,7 @@ function dioStanja() {
   if (!vozila().length) return ''; const n = trebaStanje().length, nz = (S.stanja || []).filter(s => !s.vozilo && !s.obrisano).map(s => s.ime);
   return `<div class="sec"><h2>Radni sati i kilometri</h2>${n ? `<p class="bad">Treba upisati za: ${n}.</p>` : ''}<button${n ? ' class="pri"' : ''} data-a="stanja">Upiši sate i kilometre</button>
     <fieldset class="tip"><legend>Podsjeti me</legend>${[['mjesec', 'Na kraju i početku mjeseca'], ['7', 'Svakih 7 dana']].map(([v, t]) => `<label><input type="radio" name="stkad" value="${v}"${(S.stanjaKad || 'mjesec') === v ? ' checked' : ''}>${t}</label>`).join('')}</fieldset>
-    <p class="m">Važi za ono na čemu neko radi. Radnik dobije gotovu poruku na Viber ili WhatsApp, a može ih upisati i čovjek koji sipa gorivo.</p>${nz.length ? `<p class="bad">S drugog telefona su stigli sati za: ${esc([...new Set(nz)].join(', '))}. Dodaj mašinu pod tim nazivom.</p>` : ''}</div>`;
+    <p class="m">Važi za ono na čemu neko radi. Ti ih upisuješ, a radniku možeš poslati gotovu poruku da ti javi stanje.</p>${nz.length ? `<p class="bad">S drugog telefona su stigli sati za: ${esc([...new Set(nz)].join(', '))}. Dodaj mašinu pod tim nazivom.</p>` : ''}</div>`;
 }
 
 /* ---- Prozori ---- */

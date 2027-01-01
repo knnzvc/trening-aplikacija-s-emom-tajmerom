@@ -39,7 +39,7 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 
 - `dnevnik.js` – slike, vrijeme i ljudi po danu, PDF dnevnika za mjesec, urađene količine, prijem materijala i trošak po vrsti posla
 - `masine.js` – stanja radnih sati i kilometara, podsjetnik za servis, potrošnja goriva po satu ili na 100 km, poruka čovjeku koji radi na mašini da javi stanje, serijski broj i spisak dijelova. Šeme dijelova za CAT nisu u aplikaciji jer su zaštićene; dugme otvara zvanični Cat servis
-- Гориво 1.3 uz litre šalje i stanje mašine, ili samo stanje bez goriva. Starija verzija radi i dalje, samo bez stanja
+- Radne sate i kilometre upisuje samo Gradilište; Гориво šalje mašinu i litre (1.3 je kratko slala i stanje, 1.4 više ne)
 
 ## Zaključen obračun i dnevnik za štampu (9.1)
 
