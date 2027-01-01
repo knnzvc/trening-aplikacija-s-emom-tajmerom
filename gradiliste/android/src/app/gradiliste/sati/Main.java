@@ -336,6 +336,11 @@ public class Main extends Activity {
 
         /** Broj današnjih poziva u radno vrijeme; brojevi i imena se ne čitaju. */
         @JavascriptInterface public String calls() { return Pozivi.danas(Main.this); }
+        /** Lista poziva telefona, po mogućnosti odmah propušteni; ako je telefon ne otvara ovako, otvara se brojčanik. */
+        @JavascriptInterface public void openCalls() {
+            try { startActivity(new Intent(Intent.ACTION_VIEW).setType(android.provider.CallLog.Calls.CONTENT_TYPE).putExtra(android.provider.CallLog.Calls.EXTRA_CALL_TYPE_FILTER, android.provider.CallLog.Calls.MISSED_TYPE)); }
+            catch (RuntimeException e) { try { startActivity(new Intent(Intent.ACTION_DIAL)); } catch (RuntimeException x) { js("nemaPoziva()"); } }
+        }
         /** Kad je dozvola već odbijena pa je Android više ne nudi, otvara dozvole aplikacije. */
         @JavascriptInterface public void allowCalls() {
             runOnUiThread(new Runnable() { @Override public void run() {

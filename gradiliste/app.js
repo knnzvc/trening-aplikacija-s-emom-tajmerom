@@ -343,14 +343,14 @@ const ikona = d => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${d}<
 function redPoziva() {
   if (!N || !N.calls || naOdmoru()) return ''; let p; try { p = JSON.parse(N.calls()); } catch (e) { return ''; }
   if (p.dozvola === false) return '<button class="kmt poz" data-a="pozivi" data-f="ppoz">Broj poziva od 7 do 17 h: dozvoli pristup</button>';
-  return p.dozvola ? `<div class="poz num"><span>Pozivi danas, 7–17 h</span><b>${p.primljeni + p.upuceni + p.propusteni}</b><small>Primljeni ${p.primljeni} · Upućeni ${p.upuceni} · Propušteni ${p.propusteni}</small></div>` : '';
+  return p.dozvola ? `<button class="poz bp num" data-a="listapoziva" data-f="ppoz"><span>Pozivi danas, 7–17 h</span> <b>${p.primljeni + p.upuceni + p.propusteni}</b><small>Primljeni ${p.primljeni} · Upućeni ${p.upuceni} · <u>Propušteni <b>${p.propusteni}</b></u></small></button>` : '';
 }
 function stigliPozivi() { if (tab === 'pocetna') render(); }
 function vPocetna() {
   const sp = spisak(), d = mj().dani[T.d] || {}, tu = sp.filter(x => x.id in d), bez = tu.filter(x => d[x.id] == null && x.fiksno == null).length, kv = S.kvarovi.filter(q => !q.popravljeno).length, z = otvoreni().length, pct = ukupnoPct();
   const p = (v, g, kl, znak, ime, opis) => `<button class="plo ${kl}" data-a="tab" data-v="${v}" data-g="${g}" data-f="p${v}"><span class="kr">${znak}</span><span class="g"><b>${ime}</b><small>${opis}</small></span></button>`;
   /* Najčešće je najniže i desno, da se dohvati palcem desne ruke: Šihterica na dnu, a TO DO iznad nje */
-  return `${naOdmoru() ? `<button class="kmt odm num" data-a="odmor" data-f="podmor">Kolektivni odmor do ${dmy(S.odmor.do)} Obavještenja su ugašena.</button>` : ''}${redPoziva()}<div class="ploce">${p('info', '', '', ikona(IK.info), esc(PUT()), pct ? `${kolicina(Math.round(pct * 10) / 10)}\u00a0% završeno` : 'Trasa, materijali i radovi')}${p('gorivo', 'masine', '', ikona(IK.vozila), 'Mašine i gorivo', kv ? `U kvaru: ${kv}` : 'Vozila, gorivo i kvarovi')}
+  return `${naOdmoru() ? `<button class="kmt odm num" data-a="odmor" data-f="podmor">Kolektivni odmor do ${dmy(S.odmor.do)}</button>` : ''}${redPoziva()}<div class="ploce">${p('info', '', '', ikona(IK.info), esc(PUT()), pct ? `${kolicina(Math.round(pct * 10) / 10)}\u00a0% završeno` : 'Trasa, materijali i radovi')}${p('gorivo', 'masine', '', ikona(IK.vozila), 'Mašine i gorivo', kv ? `U kvaru: ${kv}` : 'Vozila, gorivo i kvarovi')}
     ${p('kes', 'novac', '', ikona(IK.kes), 'Novac', otvoreneFakture().length ? `Neplaćene fakture: ${otvoreneFakture().length}` : 'Keš, troškovi i mjesečni pregled')}${p('todo', '', 'ztd', ikona(IK.todo), 'TO DO', z ? `Nezavršeno: ${z}` : 'Nema otvorenih zadataka')}
     ${p('dan', 'sihterica', 'sir2', CEKIC, 'Šihterica', !sp.length ? 'Radnici, sati i dnevnik' : !tu.length ? neradni(T.d) ? 'Danas je neradni dan' : 'Označi ko je danas na poslu' : `Danas na poslu: <b class="nap">${tu.length}</b> od ${sp.length}${nudiSate() && bez ? `<br>Još bez sati: ${radnika(bez)}` : ''}`)}</div>${redKm()}`;
 }
@@ -1034,13 +1034,13 @@ async function slikaKes() {
   t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905 + vise, 28, '#51647a'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965 + vise, 30, '#a3200d');
   preuzmi(`Kes-${mk()}.png`, Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), z => z.charCodeAt(0)), PNG);
 }
-/* ---- Kolektivni godišnji odmor. S.odmor: {od, do}, oba dana uračunata. Dok traje, nema obavještenja ni na telefonu (Podsjetnik.odmor u Javi) ni na zvoncetu. ---- */
+/* ---- Kolektivni godišnji odmor. S.odmor: {od, do}, oba dana uračunata. Dok traje, i na telefonu (Podsjetnik.odmor u Javi) i na zvoncetu stižu samo obavještenja o registraciji vozila. ---- */
 const odmor = () => { const o = S.odmor; return o && praviDan(o.od) && praviDan(o.do) && o.do >= danasIso() ? o : null; }; // prošli se ne prikazuje
 const naOdmoru = () => { const o = odmor(); return !!o && o.od <= danasIso(); };
 function vOdmor() {
   const o = odmor(), sad = danasIso(), ist = o ? S.vozila.filter(v => v.reg && v.istek && v.istek >= sad && v.istek >= o.od && v.istek <= o.do) : [];
-  return `<div class="sec"><h2>Kolektivni odmor</h2>${o ? `<p class="num"><b>${dmy(o.od)} – ${dmy(o.do)}</b><br>${o.od <= sad ? 'Traje. Obavještenja su ugašena.' : 'Obavještenja se tada sama ugase.'} Poslije zadnjeg dana opet stižu.</p>${ist.length ? `<p class="bad num">Za to vrijeme ističe registracija: ${ist.map(v => `${esc(v.naziv)} (${dmy(v.istek)})`).join(', ')}</p>` : ''}
-    <div class="row"><button data-a="odmor">Promijeni</button><button data-a="bezodmora">${o.od <= sad ? 'Prekini odmor' : 'Ukloni odmor'}</button></div>` : '<p>Upiši od kad do kad ne radite. U tom periodu ne stiže nijedno obavještenje.</p><button data-a="odmor">Upiši odmor</button>'}</div>`;
+  return `<div class="sec"><h2>Kolektivni odmor</h2>${o ? `<p class="num"><b>${dmy(o.od)} – ${dmy(o.do)}</b><br>${o.od <= sad ? 'Traje. Stižu samo obavještenja o registraciji.' : 'Tada stižu samo obavještenja o registraciji.'} Poslije zadnjeg dana opet stižu sva.</p>${ist.length ? `<p class="bad num">Za to vrijeme ističe registracija: ${ist.map(v => `${esc(v.naziv)} (${dmy(v.istek)})`).join(', ')}</p>` : ''}
+    <div class="row"><button data-a="odmor">Promijeni</button><button data-a="bezodmora">${o.od <= sad ? 'Prekini odmor' : 'Ukloni odmor'}</button></div>` : '<p>Upiši od kad do kad ne radite. U tom periodu stižu samo obavještenja o registraciji vozila.</p><button data-a="odmor">Upiši odmor</button>'}</div>`;
 }
 function formaOdmor() {
   const o = odmor(), sad = danasIso();
@@ -1052,7 +1052,7 @@ function formaOdmor() {
     if (!praviDan(dok)) { f.do.focus(); return greska('Izaberi zadnji dan odmora.'); }
     if (dok < od) { f.do.focus(); return greska('Zadnji dan ne može biti prije prvog.'); }
     if (dok < danasIso()) { f.do.focus(); return greska('Taj period je već prošao.'); }
-    izmjena(() => { S.odmor = { od, do: dok }; }); zatvori(); toast(od <= danasIso() ? `Obavještenja su ugašena do ${dmy(dok)}` : `Odmor je upisan: ${dmy(od)} – ${dmy(dok)}`);
+    izmjena(() => { S.odmor = { od, do: dok }; }); zatvori(); toast(od <= danasIso() ? `Do ${dmy(dok)} stižu samo obavještenja o registraciji.` : `Odmor je upisan: ${dmy(od)} – ${dmy(dok)}`);
   });
 }
 function podsjetnici(st) {
@@ -1348,7 +1348,7 @@ function kadVidjeno(k) {
 }
 /* Pogledano nestaje poslije 4 h, a obrisano odmah. Vrati se tek s novim ključem: novi dan, drugi broj ljudi, bliži istek registracije… */
 const sakriveno = k => { const t = kadVidjeno(k); return t !== null && Math.abs(Date.now() - t) >= 4 * 36e5; };
-const naZvoncetu = () => naOdmoru() ? [] : obavjestenja().filter(o => !sakriveno(o.k));
+const naZvoncetu = () => obavjestenja().filter(o => !sakriveno(o.k) && (o.k.startsWith('reg:') || !naOdmoru())); // registracija se javlja i na odmoru
 const upisiVidjeno = (k, t) => { S.vidjeno = { ...S.vidjeno, ...Object.fromEntries(dijelovi(k).map(x => [x, t])) }; };
 /* Obrisano na zvoncetu ne treba više da stoji ni među obavještenjima telefona; gorivo je tamo jedno za sve radnike, pa se skida tek sa zadnjim */
 const skloni = l => { if (N && N.dismiss) for (const k of l) if (!k.startsWith('gorivo:') || !naZvoncetu().some(o => o.k.startsWith('gorivo:'))) N.dismiss(k); };
@@ -1367,12 +1367,12 @@ function redObavjestenja(li, html) {
 }
 function formaObavjestenja() {
   const l = naZvoncetu(), st = N && N.reminders ? N.reminders() : 'da';
-  otvori(`<div class="f obav"><div><div class="duo"><h2>Obavještenja</h2>${l.length ? `<button class="ed" data-a="brisiobavjestenja" id="svaobav"${l.length < 2 ? ' hidden' : ''}>Obriši sve</button>` : ''}</div>${l.length ? '<p class="m">Kad ih pogledaš, sama nestanu poslije 4 sata.</p>' : ''}</div>${l.length ? `<div>${l.map(o => `<div class="li">${redObav(o)}</div>`).join('')}</div>` : naOdmoru() ? `<p class="num">Kolektivni odmor traje do ${dmy(S.odmor.do)} Do tada nema obavještenja.</p>` : '<p>Nema ništa novo. Kad nešto treba upisati ili javiti, pisaće ovdje.</p>'}
+  otvori(`<div class="f obav"><div><div class="duo"><h2>Obavještenja</h2>${l.length ? `<button class="ed" data-a="brisiobavjestenja" id="svaobav"${l.length < 2 ? ' hidden' : ''}>Obriši sve</button>` : ''}</div>${l.length ? '<p class="m">Kad ih pogledaš, sama nestanu poslije 4 sata.</p>' : ''}</div>${l.length ? `<div>${l.map(o => `<div class="li">${redObav(o)}</div>`).join('')}</div>` : naOdmoru() ? `<p class="num">Kolektivni odmor traje do ${dmy(S.odmor.do)} Do tada stižu samo obavještenja o registraciji.</p>` : '<p>Nema ništa novo. Kad nešto treba upisati ili javiti, pisaće ovdje.</p>'}
     ${st === 'zabranjeno' ? '<div class="note"><p>Telefon ne dozvoljava obavještenja ove aplikacije, pa ih vidiš samo ovdje.</p><button data-a="dozvoli">Dozvoli obavještenja</button></div>' : ''}<button class="${l.length ? 'dno' : 'pri'}" data-a="zatvori" autofocus>Zatvori</button></div>`); pogledajRedove();
 }
 /* Pogledano je ono što se na ekranu zaista vidjelo; što je niže, tek kad se dođe do njega. Ključevi kojih više nema se zaborave. */
 function pogledajRedove() {
-  if (losi || naOdmoru() || document.hidden || !dlg.open || !dlg.querySelector('.obav')) return;
+  if (losi || document.hidden || !dlg.open || !dlg.querySelector('.obav')) return;
   const dno = dlg.querySelector('[data-a=zatvori]').getBoundingClientRect().top, sad = new Set([...dlg.querySelectorAll('[data-a=obavijest]')].filter(e => e.getBoundingClientRect().top + 30 < dno).flatMap(e => dijelovi(e.dataset.k)));
   const k = [...obavjestenja().map(o => o.k), ...zaHtz().map(kljucHtz)].flatMap(x => dijelovi(x));
   const novo = Object.fromEntries(k.filter(x => x in S.vidjeno || sad.has(x)).map(x => [x, S.vidjeno[x] ?? Date.now()]));
@@ -2564,6 +2564,7 @@ const A = {
   obavijest(b) { const o = obavjestenja().find(x => x.k === b.dataset.k); zatvori(); if (o) o.idi(); else render(); },
   neradi() { N.setDayOff(); zatvori(); render(); toast('U redu. Podsjetnici opet stižu sutra.'); },
   pozivi() { N.allowCalls(); },
+  listapoziva() { N.openCalls(); },
   odmor() { formaOdmor(); },
   bezodmora() { zatvori(); saVracanjem('Odmor je uklonjen. Obavještenja opet stižu.', () => { delete S.odmor; }); },
   proba() { N.testReminder(); toast('Poslano. Pogledaj obavještenja na vrhu telefona.'); },

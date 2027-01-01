@@ -435,12 +435,19 @@ public class Podsjetnik extends BroadcastReceiver {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, kad, p);
     }
 
-    /** Odmor je: skida sve što stoji i prekida mjerenje kilometraže. Budilnik ostaje, pa se poslije odmora sve samo nastavi. */
-    private static void utisaj(Context c) { nm(c).cancelAll(); Voznja.stani(c); }
+    /** Odmor je: skida sve što stoji, osim registracija, i prekida mjerenje kilometraže. Budilnik ostaje, pa se poslije odmora sve samo nastavi. */
+    private static void utisaj(Context c) {
+        for (StatusBarNotification s : nm(c).getActiveNotifications()) if (s.getId() != REGISTRACIJA) nm(c).cancel(s.getTag(), s.getId());
+        Voznja.stani(c);
+    }
 
     @Override public void onReceive(Context c, Intent i) {
         if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) Voznja.ugasen(c);
-        if (odmor(c)) { utisaj(c); zakazi(c); return; }
+        if (odmor(c)) {
+            utisaj(c);
+            if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) registracije(c);
+            zakazi(c); return;
+        }
         Voznja.kreni(c);
         if (PRESKOCI.equals(i.getAction())) { preskoci(c); return; }
         if (KASNIJE.equals(i.getAction())) {
@@ -668,7 +675,7 @@ public class Podsjetnik extends BroadcastReceiver {
 
     /** Poslije svake izmjene: obavještenje koje još stoji mora imati tačan broj. */
     static void osvjezi(Context c) {
-        if (odmor(c)) { utisaj(c); return; }
+        if (odmor(c)) utisaj(c);
         if (neradni(podaci(c), Calendar.getInstance())) nm(c).cancel(UPISI);
         for (StatusBarNotification s : nm(c).getActiveNotifications()) {
             if (s.getId() == REGISTRACIJA) {
