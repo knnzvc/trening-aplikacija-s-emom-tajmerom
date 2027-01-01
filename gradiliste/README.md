@@ -7,6 +7,7 @@ Android aplikacija za evidenciju sati radnika na gradilištu: baza radnika sa sa
 - `karta.js`, `karta/` – mjesta i putevi iz OpenStreetMap-a, za kilometre od mjesta do gradilišta bez interneta (licenca ODbL, vidi `karta/README.md`)
 - `info.js` – kartica puta: trasa, procenat završenosti, materijali i zahtjevi za ponudu; `recepti.js` su okvirne recepture za beton, `predmjer.js` čita predmjer iz Excela na telefonu i razvrstava stavke u materijale
 - `podaci.js` – podaci o ugovorenom poslu, nije u repozitoriju, dodaje ga `android/build.sh` ako je zadat `PODACI`
+- `listovi.js` – listovi građevinskog dnevnika: redni broj, potpis, ispravke; i potpis na PDF-u i Excelu
 - `xlsx.js` – pravljenje Excel fajla
 - `pdf.js` – PDF za telefon: isplata, poručeni obroci, zahtjevi za ponudu
 - `android/src/app/gradiliste/sati/` – omotač: `Main.java` prikazuje stranicu, `Podaci.java` čuva podatke, `Pozadina.java` svakih 15 minuta preuzima gorivo dok aplikacija nije otvorena
@@ -51,3 +52,9 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 - `Brava.java` – kopija se može zaključati lozinkom (PBKDF2 i AES-GCM, format je opisan u fajlu). Važi i za automatsku kopiju; stare kopije se i dalje čitaju. Podaci na telefonu nisu dodatno zaključani, njih već štiti sam telefon
 - Poslije 5 pogrešnih šifri čeka se minut, pa 5, 15 i 60 minuta; otisak prsta radi i tada
 - U spisku otvorenih aplikacija sadržaj se ne vidi
+
+## Potpisani listovi (9.3)
+
+Ime aplikacije na telefonu je „Стройка“. List dnevnika dobija redni broj kad se prvi put štampa i zadržava ga; dan koji je upisan naknadno dobija sljedeći slobodan broj. Kad nadzor potpiše, dan se zaključava sa sadržajem kakav je bio na papiru. Ispravka traži otisak i razlog, raniji sadržaj ostaje sačuvan, a novi list se ponovo potpisuje. Ako dan nije potpisan duže od 3 dana, stiže obavještenje (isto pravilo je u `kasneListovi` i `Podsjetnik.listovi`).
+
+Potpis vlasnika se ugrađuje pri pravljenju APK-a (`POTPIS`) i nije u repozitoriju; može se zamijeniti i iz aplikacije, slikom s papira. Serijski broj mašine čita se sa slike pločice istim čitačem kao fakture, na telefonu i bez interneta.

@@ -29,7 +29,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20, 20 * 60 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, LISTOVI = 23, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -336,6 +336,35 @@ public class Podsjetnik extends BroadcastReceiver {
         return l;
     }
 
+    /** Dani iz dnevnika koji duže od 3 dana čekaju štampu ili potpis nadzora, isto kao kasneListovi() u listovi.js. {naslov, tekst} ili null. */
+    static String[] listovi(String podaci, Calendar danas) {
+        List<String> l = new ArrayList<>();
+        try {
+            JSONObject s = new JSONObject(podaci), m = s.optJSONObject("mjeseci"), li = s.optJSONObject("listovi"), ob = s.optJSONObject("obrazac");
+            String od = s.optString("dnOd"), vodi = ob == null ? "" : ob.optString("od");
+            if (od.isEmpty() || m == null) return null;
+            for (Iterator<String> i = m.keys(); i.hasNext();) {
+                String k = i.next();
+                JSONObject x = m.optJSONObject(k);
+                if (x == null || !k.matches("\\d{4}-\\d\\d")) continue;
+                for (int d = 1; d <= 31; d++) {
+                    String n = "" + d, dan = k + (d < 10 ? "-0" : "-") + d;
+                    if (dan.compareTo(od) < 0 || dan.compareTo(vodi) < 0) continue;
+                    boolean ima = false;
+                    for (String p : new String[] { "dnevnik", "dnevnikSlike", "dnPolja" }) { JSONObject o = x.optJSONObject(p); ima |= o != null && o.has(n); }
+                    JSONObject dani = x.optJSONObject("dani"), tu = dani == null ? null : dani.optJSONObject(n), list = li == null ? null : li.optJSONObject(dan);
+                    if ((ima || (tu != null && tu.length() > 0)) && (list == null || list.optString("pot").isEmpty()) && -dana(dan, danas) > 3) l.add(dan);
+                }
+            }
+        } catch (JSONException e) { return null; }
+        if (l.isEmpty()) return null;
+        Collections.sort(l);
+        StringBuilder t = new StringBuilder();
+        for (int i = 0; i < l.size() && i < 4; i++) t.append(i == 0 ? "" : ", ").append(datum(l.get(i)));
+        int z = l.size(), a = z % 10;
+        return new String[] { "Dnevnik nije potpisan: " + z + (a == 1 && z % 100 != 11 ? " dan" : " dana"), t + (z > 4 ? " i još " + (z - 4) : "") + " Odštampaj listove i daj ih nadzoru na potpis." };
+    }
+
     /** Radni sati i kilometri koje danas treba upisati, isto kao trebaStanje() u masine.js, i servisi koji su blizu (servis() u masine.js), ali oni samo ponedjeljkom
         ili uz ono prvo. {naslov, tekst} ili null. */
     static String[] masine(String podaci, Calendar danas) {
@@ -436,6 +465,7 @@ public class Podsjetnik extends BroadcastReceiver {
             case "htz": return HTZ;
             case "kvar": return KVAR;
             case "stanja": case "servis": return MASINE;
+            case "listovi": return LISTOVI;
             case "fak": return FAKTURA;
             case "kopija": return KOPIJA;
             case "zadaci": return ZADACI;
@@ -499,7 +529,7 @@ public class Podsjetnik extends BroadcastReceiver {
                 PendingIntent.getBroadcast(c, 4, new Intent(c, Podsjetnik.class).setAction(ALARM).putExtra("termin", VECE), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             return;
         }
-        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); htz(c); kvarovi(c); masine(c); fakture(c); kopija(c); }
+        if (ALARM.equals(i.getAction()) && ukljucen(c) && i.getIntExtra("termin", 0) == DEVET) { registracije(c); htz(c); kvarovi(c); masine(c); listovi(c); fakture(c); kopija(c); }
         if (ukljucen(c) && trebaPoruka(podaci(c), Calendar.getInstance())) poruka(c);
         if (ukljucen(c)) najbolji(c);
         if (ALARM.equals(i.getAction()) && ukljucen(c)) {
@@ -531,6 +561,11 @@ public class Podsjetnik extends BroadcastReceiver {
 
     private static PendingIntent otvori(Context c, int kod, String sta) {
         return PendingIntent.getActivity(c, kod, new Intent(c, Main.class).putExtra(sta, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void listovi(Context c) {
+        String[] m = listovi(podaci(c), Calendar.getInstance());
+        if (m != null) nm(c).notify(LISTOVI, gradi(c, m[0], m[1]).setContentIntent(otvori(c, 23, "listovi")).build()); else nm(c).cancel(LISTOVI);
     }
 
     private static void masine(Context c) {

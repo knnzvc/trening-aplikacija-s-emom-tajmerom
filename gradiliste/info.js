@@ -225,7 +225,7 @@ function specifikacija() {
 }
 const imeFajla = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'dj').replace(/Đ/g, 'Dj').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
 let praviPdf = false;
-async function izdajPdf(d, ime) { if (praviPdf) return; praviPdf = true; toast('Pravim PDF…'); try { preuzmi(`${imeFajla(ime)}${fazaM ? '-' + imeFajla(fazaM) : ''}.pdf`, await PDF.build(d), PM); } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); } praviPdf = false; }
+async function izdajPdf(d, ime) { if (praviPdf) return false; let ok = true; praviPdf = true; toast('Pravim PDF…'); try { preuzmi(`${imeFajla(ime)}${fazaM ? '-' + imeFajla(fazaM) : ''}.pdf`, await PDF.build(d), PM); } catch (e) { toast('PDF nije napravljen. Pokušaj ponovo.'); ok = false; } praviPdf = false; return ok; }
 
 /* ---- Excel ---- */
 self.stigaoExcel = async (ime, b64) => {

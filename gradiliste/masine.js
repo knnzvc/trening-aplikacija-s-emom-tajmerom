@@ -3,7 +3,7 @@
    S.stanja: [{id, vozilo, dan:'2027-01-05', stanje: koliko piše na satu mašine (h) ili auta (km), tel: telefon čovjeka koji sipa, ako je otuda, ime: naziv s tog telefona dok se ne zna koje je to vozilo,
      rucno:true (ispravljeno ovdje, pa ga drugi telefon više ne mijenja), obrisano:true (obrisano ovdje, a stiglo s drugog telefona)}]
    S.stanjaKad: 'mjesec' (zadnji dan u mjesecu i do 5. narednog) ili '7' (svakih 7 dana).
-   vozilo ima i: servisNa (svakih koliko h ili km), servisi:[{dan, stanje, opis}], bezStanja:true (ne traže se sati), pitano: kad je zadnji put poslana poruka radniku, serija (serijski broj),
+   vozilo ima i: servisNa (svakih koliko h ili km), servisi:[{dan, stanje, opis}], bezStanja:true (ne traže se sati), pitano: kad je zadnji put poslana poruka radniku, serija (serijski broj), plocica (slika pločice),
      dijelovi:[{id, naziv, broj, slika}]. */
 const jeAuto = v => v.vrsta === 'auto', jedV = v => jeAuto(v) ? 'km' : 'h', uJed = (v, n) => `${kolicina(r2(n))}\u00a0${jedV(v)}`, staV = v => jeAuto(v) ? 'Kilometri' : 'Radni sati';
 const danaIzmedju = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5), pomakni = (d, n) => new Date(+new Date(d) + n * 864e5).toISOString().slice(0, 10);
@@ -20,7 +20,7 @@ function urediEvidenciju(x) {
   for (const v of x.vozila) {
     if ('servisi' in v) v.servisi = Array.isArray(v.servisi) ? v.servisi.filter(s => jeObjekat(s) && ISO.test(s.dan) && br(s.stanje)) : [];
     if ('dijelovi' in v) v.dijelovi = Array.isArray(v.dijelovi) ? v.dijelovi.filter(o => jeObjekat(o) && id(o.id) && typeof o.naziv === 'string' && T(o, 'broj') && sl(o.slika)) : [];
-    if (!(v.servisNa > 0 && Number.isFinite(v.servisNa))) delete v.servisNa; if (typeof v.serija !== 'string') delete v.serija;
+    if (!(v.servisNa > 0 && Number.isFinite(v.servisNa))) delete v.servisNa; if (typeof v.serija !== 'string') delete v.serija; if (!(typeof v.plocica === 'string' && /^\w+$/.test(v.plocica))) delete v.plocica;
   }
   for (const m of Object.values(x.mjeseci)) {
     for (const [k, ok] of [['dnevnikSlike', l => Array.isArray(l) && l.every(id)], ['vrijeme', o => jeObjekat(o) && typeof o.t === 'string'], ['posao', o => jeObjekat(o) && Object.values(o).every(id)]])
@@ -150,9 +150,19 @@ function formaServis(id, uradjen) {
     izmjena(() => { const x = vozilo(id), stari = uradjen || !s ? null : s.z; x.servisNa = na; x.servisi = (x.servisi || []).filter(y => y !== stari && y.dan !== dan).concat({ dan, stanje: n, opis: f.o.value.trim() }); if (!z || n > z.stanje && dan >= z.dan) S.stanja = (S.stanja || []).concat({ id: noviId(), vozilo: id, dan, stanje: n }); }); formaMasina(id);
   });
 }
-function formaSerija(id) {
+/* upisano: ono što je bilo u polju prije slikanja; procitaj: slika je upravo stigla, pa se s nje čita broj */
+function formaSerija(id, upisano, procitaj) {
   const v = vozilo(id);
-  otvori(`<form novalidate><h2>Serijski broj</h2><label>Broj s pločice na vozilu<input name="n" maxlength="40" autocomplete="off" autocapitalize="characters" value="${esc(v.serija || '')}" placeholder="npr. ZCT00123"></label><button class="pri">Sačuvaj</button><button type="button" data-a="masina" data-id="${id}">Nazad</button></form>`, f => { izmjena(() => { const x = vozilo(id), n = f.n.value.trim().toUpperCase(); if (n) x.serija = n; else delete x.serija; }); formaMasina(id); }); dlg.querySelector('input').focus();
+  otvori(`<form novalidate data-serija="${id}"><h2>Serijski broj</h2>${v.plocica ? `<img class="rac" src="racun/${v.plocica}.jpg" alt="Pločica">` : ''}<div id="procit" role="status"></div><label>Broj s pločice na vozilu<input name="n" maxlength="40" autocomplete="off" autocapitalize="characters" value="${esc(upisano ?? (v.serija || ''))}" placeholder="npr. ZCT00123"></label>${N && N.photo ? `<p class="m">${v.plocica ? 'Ako nije dobro pročitano, uslikaj ponovo, ravno i bez odsjaja.' : 'Uslikaj pločicu izbliza, ravno i bez odsjaja, pa se broj sam pročita.'}</p><div class="row"><button type="button" data-a="plocica" data-id="${id}">Iz galerije</button><button type="button" data-a="plocica" data-id="${id}" data-v="1">Uslikaj pločicu</button></div>` : ''}<button class="pri">Sačuvaj</button><button type="button" data-a="masina" data-id="${id}">Nazad</button></form>`, f => { izmjena(() => { const x = vozilo(id), n = f.n.value.trim().toUpperCase(); if (n) x.serija = n; else delete x.serija; }); formaMasina(id); });
+  if (procitaj) citajPlocicu(id); else if (!v.plocica) dlg.querySelector('input').focus();
+}
+async function citajPlocicu(id) {
+  const sl = vozilo(id).plocica, tu = () => dlg.open && vozilo(id).plocica === sl && dlg.querySelector(`form[data-serija="${id}"]`), kaze = h => { const f = tu(); if (f) f.querySelector('#procit').innerHTML = h; }; let l = [];
+  kaze('<p class="m">Čitam pločicu, sačekaj malo…</p>'); try { l = await Faktura.plocica(sl); } catch (e) { /* ispod */ }
+  const f = tu(); if (!f) return; if (!l.length) return kaze('<p class="bad">Broj nije pročitan. Upiši ga sa slike ili uslikaj pločicu ponovo.</p>');
+  const prije = f.n.value.trim(); if (!prije) f.n.value = l[0];
+  kaze(`<p><b>Uporedi broj sa slikom</b>, posebno 0 i O, 8 i B, 1 i I.</p>${l.length > 1 || prije ? `<div class="pred">${l.map(s => `<button type="button" class="who li num" data-sb="${s}">${s}</button>`).join('')}</div>` : ''}`);
+  f.querySelector('#procit').onclick = e => { const b = e.target.closest('[data-sb]'); if (b) f.n.value = b.dataset.sb; };
 }
 const porukaDio = (v, x) => `Zdravo! Treba mi dio za ${v.naziv}${v.serija ? `, serijski broj ${v.serija}` : ''}: ${x.naziv}${x.broj ? `, kataloški broj ${x.broj}` : ''}. Molim cijenu i rok isporuke. Hvala!`;
 function formaDio(id, dioId) {
@@ -173,7 +183,7 @@ self.otvoriStanja = () => cimMoze(() => { tab = 'vozila'; render(); scrollTo(0, 
 self.otvoriMasinu = id => cimMoze(() => { tab = 'vozila'; render(); scrollTo(0, 0); if (S.vozila.some(v => v.id === id)) formaMasina(id); });
 const MASINE_A = {
   masina(b) { formaMasina(b.dataset.id); }, stanja() { formaStanja(); }, novostanje(b) { formaStanja(b.dataset.id); }, jednostanje(b) { formaJednoStanje(b.dataset.id); },
-  servis(b) { formaServis(b.dataset.id); }, servisuradjen(b) { formaServis(b.dataset.id, true); }, serija(b) { formaSerija(b.dataset.id); }, dio(b) { formaDio(b.dataset.id, b.dataset.v); },
+  servis(b) { formaServis(b.dataset.id); }, servisuradjen(b) { formaServis(b.dataset.id, true); }, serija(b) { formaSerija(b.dataset.id); }, plocica(b) { const f = dlg.querySelector('[data-serija]'); uzmiSliku({ sta: 'pc', vozilo: b.dataset.id, n: f.n.value.trim() }, !!b.dataset.v); }, dio(b) { formaDio(b.dataset.id, b.dataset.v); },
   bezstanja(b) { const id = b.dataset.id, y = dlg.scrollTop; izmjena(() => { const v = vozilo(id); if (v.bezStanja) delete v.bezStanja; else v.bezStanja = true; }); formaMasina(id); dlg.scrollTop = y; },
   cat(b) { drugaApp().cat(b.dataset.v, vozilo(b.dataset.id).serija || ''); },
   pitajstanje(b) {

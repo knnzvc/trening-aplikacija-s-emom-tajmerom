@@ -156,6 +156,7 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("provjera", false)) js("self.otvoriProvjeru&&otvoriProvjeru()");
         else if (i.getBooleanExtra("praznik", false)) js("self.otvoriPraznik&&otvoriPraznik()");
         else if (i.getBooleanExtra("padavine", false)) js("self.otvoriPrognozu&&otvoriPrognozu()");
+        else if (i.getBooleanExtra("listovi", false)) js("self.otvoriListove&&otvoriListove()");
         else if (i.getBooleanExtra("masine", false)) js("self.otvoriStanja&&otvoriStanja()");
         else if (i.getBooleanExtra("plate", false)) js("self.otvoriPlate&&otvoriPlate()");
         else if (i.getBooleanExtra("naj", false)) js("self.otvoriNajbolje&&otvoriNajbolje()");

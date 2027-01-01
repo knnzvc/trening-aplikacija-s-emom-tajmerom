@@ -27,7 +27,7 @@ s,n=re.subn(r'android:versionCode="\d+" android:versionName="[^"]*"','android:ve
 s=s.replace('android:targetSdkVersion="34"','android:targetSdkVersion="36"').replace('android:allowBackup="true"','android:allowBackup="true" android:enableOnBackInvokedCallback="false"'); assert '"36"' in s and 'enableOnBack' in s
 open(q,'w',encoding='utf-8').write(s)
 for v in ('values',):
-    q=p+'/src/res/%s/v.xml'%v; s=open(q,encoding='utf-8').read(); assert 'Градилиште' in s; open(q,'w',encoding='utf-8').write(s.replace('Градилиште','Gradilište'))
+    q=p+'/src/res/%s/v.xml'%v; s=open(q,encoding='utf-8').read(); assert 'Стройка' in s; open(q,'w',encoding='utf-8').write(s.replace('Стройка','Gradilište'))
 PY
 cd "$P"
 aapt2 compile --dir src/res -o res.zip

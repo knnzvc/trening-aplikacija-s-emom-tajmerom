@@ -11,7 +11,7 @@ const XLSX = (() => {
     const parts = [], dir = []; let pos = 0;
     const rec = (len, f) => { const b = new Uint8Array(len); f(new DataView(b.buffer)); return b; };
     for (const [name, text] of files) {
-      const n = enc.encode(name), d = enc.encode(text), c = crc(d), at = pos;
+      const n = enc.encode(name), d = typeof text === 'string' ? enc.encode(text) : text, c = crc(d), at = pos;
       const common = (v, o) => { v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 8, 0x21, true); v.setUint32(o + 10, c, true); v.setUint32(o + 14, d.length, true); v.setUint32(o + 18, d.length, true); v.setUint16(o + 22, n.length, true); };
       const h = rec(30, v => { v.setUint32(0, 0x04034b50, true); common(v, 4); });
       parts.push(h, n, d); pos += 30 + n.length + d.length;
@@ -39,6 +39,7 @@ const XLSX = (() => {
   const redova = (t, sir) => String(t).split('\n').reduce((n, pas) => { let l = 1, w = 0; for (const r of pas.split(' ')) { if (w && w + 1 + r.length > sir) { l++; w = 0; } l += Math.max(0, Math.ceil(r.length / sir) - 1); w = r.length > sir ? r.length % sir : w ? w + 1 + r.length : r.length; } return n + l; }, 0);
   const visina = (r, cols) => 18 * Math.max(1, ...r.map((c, i) => c && c.s > 2 && typeof c.v === 'string' && !c.f ? redova(c.v, Math.max(3, Math.floor((cols[i] - 1) * (c.s < 6 ? 0.95 : 1.05)))) : 1));
   function build(listovi) {
+    const pot = self.potpisZaExcel ? self.potpisZaExcel() : null; // potpis ispod svake tabele (listovi.js)
     const cell = (c, r, i) => {
       if (!c) return '';
       const ref = col(i + 1) + (r + 1), a = `<c r="${ref}" s="${c.s || 0}"`;
@@ -50,14 +51,18 @@ const XLSX = (() => {
     const sheet = ({ rows, ...opt }) => {
       const m = /([A-Z]+)(\d+)/.exec(opt.freeze), xs = [...m[1]].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
       const pane = `${xs ? `xSplit="${xs}" ` : ''}ySplit="${m[2] - 1}" topLeftCell="${opt.freeze}" activePane="${xs ? 'bottomRight' : 'bottomLeft'}" state="frozen"`;
-      return `${X}<worksheet xmlns="${M}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ${pane}/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/><cols>${opt.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}"${visina(r, opt.cols) > 18 ? ` ht="${Math.min(409, visina(r, opt.cols))}" customHeight="1"` : ''}>${r.map((c, j) => cell(c, i, j)).join('')}</row>`).join('')}</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${opt.portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+      return `${X}<worksheet xmlns="${M}" xmlns:r="${R}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ${pane}/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/><cols>${opt.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}"${visina(r, opt.cols) > 18 ? ` ht="${Math.min(409, visina(r, opt.cols))}" customHeight="1"` : ''}>${r.map((c, j) => cell(c, i, j)).join('')}</row>`).join('')}</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${opt.portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="0"/>${pot ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
     };
+    /* Širok 4 cm, u prvoj koloni, jedan red ispod tabele */
+    const crtez = red => { const a = 1440000, b = Math.round(a * pot.h / pot.w), D = 'http://schemas.openxmlformats.org/drawingml/2006/'; return `${X}<xdr:wsDr xmlns:xdr="${D}spreadsheetDrawing" xmlns:a="${D}main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>60000</xdr:colOff><xdr:row>${red + 1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${a}" cy="${b}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Potpis"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${R}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${a}" cy="${b}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`; };
     return zip([
-      ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${listovi.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/></Types>`],
+      ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${pot ? '<Default Extension="png" ContentType="image/png"/>' : ''}<Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${listovi.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}${pot ? listovi.map((_, i) => `<Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('') : ''}<Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/></Types>`],
       ['_rels/.rels', `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
       ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${listovi.map((l, i) => `<sheet name="${esc(l.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
       ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}relationships">${listovi.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${listovi.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
-      ['xl/styles.xml', styles], ...listovi.map((l, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(l)])]);
+      ['xl/styles.xml', styles], ...listovi.map((l, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(l)]),
+      ...(pot ? [['xl/media/potpis.png', pot.b], ...listovi.flatMap((l, i) => [[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`, `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/drawing" Target="../drawings/drawing${i + 1}.xml"/></Relationships>`],
+        [`xl/drawings/_rels/drawing${i + 1}.xml.rels`, `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/image" Target="../media/potpis.png"/></Relationships>`], [`xl/drawings/drawing${i + 1}.xml`, crtez(l.rows.length)]])] : [])]);
   }
   return { build, col, ST };
 })();
