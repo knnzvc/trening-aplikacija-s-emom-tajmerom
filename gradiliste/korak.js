@@ -69,3 +69,16 @@ A.korak = () => {
 };
 A.koraci = b => { if (S.bezKoraka) delete S.bezKoraka; else S.bezKoraka = true; save(); b.setAttribute('aria-checked', !S.bezKoraka); crtajKorak(); };
 if (!dlg.open) crtajKorak();
+/* ---- Početni ekran bez skrolovanja: dugmad rastu kad ima praznog prostora, a umanjuju se kad ga nema, pa i kad su slova na telefonu uvećana. Uspravan je samo početni ekran. ---- */
+let uspravan = null;
+function uklopiPocetnu() {
+  const poc = tab === 'pocetna', h = document.documentElement, b = document.body; h.classList.remove('stane');
+  if (uspravan !== poc && N && N.portrait) { uspravan = poc; N.portrait(poc); }
+  b.classList.remove('zbijeno', 'kratko'); if (!poc) { b.style.removeProperty('--k'); return; }
+  const stane = (k, kl = []) => { b.style.setProperty('--k', k); b.classList.add(...kl); return b.scrollHeight <= innerHeight && [...document.querySelectorAll('.plo')].every(e => e.scrollHeight <= e.clientHeight + 1); };
+  const trazi = (od, do_, kl) => { for (let k = od; k >= do_; k -= 4) if (stane(k / 100, kl)) return true; return false; };
+  h.classList.toggle('stane', trazi(160, 100, []) || trazi(100, 72, ['kratko']) || trazi(68, 36, ['kratko']) || trazi(40, 0, ['kratko', 'zbijeno']));
+  if (h.classList.contains('stane')) scrollTo(0, 0); // ako ni tako ne stane, skrolovanje ostaje, da ništa ne bude nedostupno
+}
+addEventListener('resize', uklopiPocetnu); if (document.fonts) document.fonts.ready.then(uklopiPocetnu); addEventListener('load', uklopiPocetnu);
+uklopiPocetnu();

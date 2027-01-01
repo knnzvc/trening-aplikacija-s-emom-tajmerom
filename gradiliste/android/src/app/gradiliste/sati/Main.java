@@ -454,6 +454,12 @@ public class Main extends Activity {
         }
 
         /** Dok se pakuju koverte, ekran se ne zatamnjuje i ne gasi. */
+        /* Početni ekran je uvijek uspravan, ostali se okreću kako je podešeno na telefonu */
+        @JavascriptInterface public void portrait(final boolean da) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                setRequestedOrientation(da ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            } });
+        }
         @JavascriptInterface public void keepOn(final boolean da) {
             runOnUiThread(new Runnable() { @Override public void run() {
                 if (da) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

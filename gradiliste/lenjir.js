@@ -3,16 +3,17 @@
    S.bezLenjira: isključen. S.lenjir: ispravka razmjere (npr. 1.02) kad telefon javlja netačnu gustinu ekrana. Kompas ide preko senzora telefona (Native.compass), pa ne treba dozvola za lokaciju. ---- */
 const mmPx = () => ((N && N.mmPx ? N.mmPx() / devicePixelRatio : 0) || 6.299) * (S.lenjir || 1); // piksela stranice u milimetru; 6,299 je za ekran tačno po Androidovoj mjeri
 function crtajLenjir() {
+  document.documentElement.style.setProperty('--mm', `${mmPx()}px`); // milimetarski papir u pozadini
   const e = $('#lenjir'), da = tab === 'pocetna' && !S.bezLenjira; document.body.classList.toggle('len', da); e.hidden = !da; if (!da) { e.innerHTML = ''; return; }
-  const p = mmPx(), h = innerHeight, n = Math.floor((h - 2) / p), kl = `${p}|${h}`; if (e.dataset.k === kl && e.firstChild) return; e.dataset.k = kl; let mm = '', pet = '', cm = '', br = '';
-  for (let i = 0; i <= n; i++) { const y = (1 + i * p).toFixed(2); if (i % 10 === 0) { cm += `M0 ${y}h17`; if (i && h - y > 14) br += `<text x="6" y="${(+y + 13).toFixed(1)}">${i / 10}</text>`; } else if (i % 5 === 0) pet += `M0 ${y}h12`; else mm += `M0 ${y}h7`; }
-  e.innerHTML = `<svg width="26" height="${h}" aria-hidden="true"><path class="mm" d="${mm}"/><path class="pet" d="${pet}"/><path class="cm" d="${cm}"/>${br}</svg>`;
+  const p = mmPx(), h = innerHeight, n = Math.floor((h - 2) / p), kl = `${p}|${h}`; if (e.dataset.k === kl && e.firstChild) return; e.dataset.k = kl; let mm = '', pet = '', cm = '', crv = '', br = '';
+  for (let i = 0; i <= n; i++) { const y = (1 + i * p).toFixed(2); if (i % 10 === 0) { const c5 = i % 50 === 0; if (c5) crv += `M0 ${y}h20`; else cm += `M0 ${y}h17`; if (h - y > 14) br += `<text${c5 ? ' class="c5"' : ''} x="6" y="${(+y + 13).toFixed(1)}">${i / 10}</text>`; } else if (i % 5 === 0) pet += `M0 ${y}h12`; else mm += `M0 ${y}h7`; }
+  e.innerHTML = `<svg width="26" height="${h}" aria-hidden="true"><path class="mm" d="${mm}"/><path class="pet" d="${pet}"/><path class="cm" d="${cm}"/><path class="crv" d="${crv}"/>${br}</svg>`;
 }
 /* Ispravka: bankovna kartica je svuda ista, kraća strana je 53,98 mm */
 function formaLenjir() {
   otvori(`<div class="f"><div><h2>Tačnost lenjira</h2><p class="m">Prisloni kraću stranu bankovne kartice uz crte. Ako se ne poklapa, pomjeraj dok ne legne tačno.</p></div><div id="kart"><i></i><span>Kartica<br>54 mm</span></div><div class="row"><button data-lk="-1" aria-label="Kraće">−</button><button data-lk="1" aria-label="Duže">+</button></div><button data-lk="0">Vrati kako je bilo</button><button class="pri dno" data-a="zatvori">Gotovo</button></div>`);
   const crtaj = () => { $('#kart').style.height = `${(53.98 * mmPx()).toFixed(2)}px`; }; crtaj();
-  dlg.querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => { const v = +b.dataset.lk, x = Math.round(((S.lenjir || 1) + v * .0025) * 1e4) / 1e4; if (!v || x === 1) delete S.lenjir; else if (x > .7 && x < 1.4) S.lenjir = x; save(); crtaj(); }; });
+  dlg.querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => { const v = +b.dataset.lk, x = Math.round(((S.lenjir || 1) + v * .0025) * 1e4) / 1e4; if (!v || x === 1) delete S.lenjir; else if (x > .7 && x < 1.4) S.lenjir = x; save(); crtaj(); crtajLenjir(); }; });
 }
 const STRANE = ['sjever', 'sjeveroistok', 'istok', 'jugoistok', 'jug', 'jugozapad', 'zapad', 'sjeverozapad'], IGLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><g class="igla"><path class="sj" d="M12 3.5 15 12H9z"/><path class="ju" d="M12 20.5 15 12H9z"/></g></svg>';
 let kompasIma = null, kompasRadi = false, smjer = null, ugao = 0;

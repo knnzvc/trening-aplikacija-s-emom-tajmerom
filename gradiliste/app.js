@@ -600,7 +600,7 @@ function crtajEkran() {
   app.innerHTML = (novac && !vidi ? vNovacZakljucan : { pocetna: vPocetna, dan: vDan, todo: vZadaci, spisak: vSpisak, troskovi: () => vrstaTroska() + vTroskovi(), fakture: vFakture, mjesec: vMjesec, kes: vKes, dnevnik: vDnevnik, gorivo: vGorivo, vozila: vVozila, kvarovi: vKvarovi, info: vInfo, vise: vVise }[tab])() +
     (!['pocetna', 'vise'].includes(tab) || (!S.slika && !S.potpis && !self.AUTOR) ? '' : `<div class="sig">${S.slika ? `<img src="${esc(S.slika)}" alt="Potpis: ${esc(S.potpis)}">` : `<b>${esc(S.potpis)}</b>`}${self.AUTOR ? `<small class="autor">${esc(self.AUTOR)}</small>` : ''}</div>`);
   const gl = app.querySelector('.sir2,.pri:not(.dno)'); if (gl) gl.classList.add('glavno'); filterR(); // stalni odsjaj ima samo glavno dugme ekrana
-  if (self.crtajKorak) crtajKorak(); if (self.crtajLenjir) { crtajLenjir(); crtajKompas(); }
+  if (self.crtajKorak) crtajKorak(); if (self.crtajLenjir) { crtajLenjir(); crtajKompas(); } if (self.uklopiPocetnu) uklopiPocetnu();
   if (fokus) { const e = document.querySelector(`[data-f="${CSS.escape(fokus)}"]`); if (e) { e.focus({ preventScroll: true }); if (/^text/.test(e.type)) e.setSelectionRange(e.value.length, e.value.length); } }
 }
 
