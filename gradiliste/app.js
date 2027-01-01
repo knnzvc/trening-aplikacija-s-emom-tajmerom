@@ -979,9 +979,9 @@ function kes(k = mk()) {
   const plate = zb('isp'), plate2 = zb('isp2'), tr2 = r2(uDrugu(tr));
   return { o, plate, red, tr, uk: r2(plate + tr), plate2, tr2, uk2: r2(plate2 + tr2) };
 }
-/* Šta se u kartici Keš prikazuje: u tekućem mjesecu su plate za prošli dok se ne označe kao isplaćene, pa tek onda ovaj, a troškovi su iz trZaKes(); u drugim mjesecima su samo troškovi tog mjeseca */
+/* Šta se u kartici Keš prikazuje: u tekućem mjesecu su plate za ranije mjesece dok se ne označe kao isplaćene, a plate za tekući se ne računaju; troškovi su iz trZaKes(); u drugim mjesecima su samo troškovi tog mjeseca */
 function kesZa(k = mk()) {
-  const x = kes(k), cek = k === mk(T.y, T.m) ? neplaceni() : [], l = cek.length ? cek.map(m => ({ m, ...kes(m) })) : [{ m: '', ...x }], zb = p => l.reduce((s, y) => r2(s + y[p]), 0);
+  const x = kes(k), cek = k === mk(T.y, T.m) ? neplaceni() : [], l = k >= mk(T.y, T.m) ? cek.map(m => ({ m, ...kes(m) })) : [{ m: '', ...x }], zb = p => l.reduce((s, y) => r2(s + y[p]), 0);
   const t = k === mk(T.y, T.m) ? trZaKes(k) : { prije: 0, tr: x.tr, pokriveno: 0, uk: x.tr }, red = (n, a) => [n, a, r2(uDrugu(a))];
   const tr = [...(t.prije > 0 ? [red(raniji(t.prije), t.prije)] : []), red(t.prije > 0 ? 'Troškovi ovaj mjesec' : 'Troškovi', t.tr), ...(t.pokriveno ? [red('Plaćeno zaduženim', -t.pokriveno)] : [])];
   return { l, cek, x, o: l.flatMap(y => y.o), tr, uk: r2(zb('plate') + t.uk), uk2: r2(zb('plate2') + uDrugu(t.uk)) };
@@ -994,7 +994,7 @@ function vKes() {
   return `<div class="sec"><div class="kes num">${POMJ}<p>Ukupno keša za preuzeti</p><b>${KM(x.uk, x.uk2)} ${v1}</b>${dva ? `<b>${E(x.uk, x.uk2)} EUR</b>` : ''}</div>
     <table class="num"><thead><tr><td></td><th scope="col">${v1}</th>${dva ? '<th scope="col">EUR</th>' : ''}</tr></thead><tbody>
       ${x.l.map(y => red(y.m ? `Plate za ${zaMj(y.m)}` : JAVNA && y.red ? 'Plate i redovni troškovi' : 'Plate u kešu', y.plate, y.plate2)).join('')}${x.tr.map(y => red(...y)).join('')}${red('Ukupno', x.uk, x.uk2, 'jak')}</tbody></table>
-    ${x.cek.map(m => `<button data-a="placeno" data-v="${m}">Plate za ${zaMj(m)} su isplaćene</button>`).join('')}${x.cek.length ? `<p class="m num">Plate za ${zaMj(k)} do sada: ${KM(x.x.plate, x.x.plate2)} ${v1}. Ovdje se računaju kad ranije označiš kao isplaćene.</p>` : ''}${k >= PRATI_OD && k < mk(T.y, T.m) && x.o.some(r => radio(r.id, k)) ? pl ? `<p class="num">Plate su isplaćene ${dmy(pl)}</p><button data-a="nijeplaceno" data-v="${k}">Ipak nisu isplaćene</button>` : `<button data-a="placeno" data-v="${k}">Plate za ${zaMj(k)} su isplaćene</button>` : ''}
+    ${x.cek.map(m => `<button data-a="placeno" data-v="${m}">Plate za ${zaMj(m)} su isplaćene</button>`).join('')}${k >= mk(T.y, T.m) ? `<p class="m">${x.cek.length || k > mk(T.y, T.m) ? '' : 'Nema neisplaćenih plata. '}Plate za ${zaMj(k)} nisu u zbiru, ulaze tek kad mjesec prođe.</p>${k > mk(T.y, T.m) ? '' : `<button class="tekp num" data-a="tab" data-v="mjesec" data-g="novac" data-f="tekp"><span>Plate za ${zaMj(k)} do sada</span><b>${KM(x.x.plate, x.x.plate2)} ${v1}</b></button>`}` : ''}${k >= PRATI_OD && k < mk(T.y, T.m) && x.o.some(r => radio(r.id, k)) ? pl ? `<p class="num">Plate su isplaćene ${dmy(pl)}</p><button data-a="nijeplaceno" data-v="${k}">Ipak nisu isplaćene</button>` : `<button data-a="placeno" data-v="${k}">Plate za ${zaMj(k)} su isplaćene</button>` : ''}
     ${fali || bez ? `<p class="bad">Iznos za plate još nije potpun: ${[fali ? `na ${rijec(fali, 'mjestu', 'mjesta', 'mjesta')} nisu upisani sati` : '', bez ? `bez satnice ${radnika(bez)}` : ''].filter(Boolean).join(', ')}.</p>` : ''}
     ${minus ? `<p class="m">Na banku je više od zarade: ${radnika(minus)}. Njihov minus ne umanjuje keš za ostale.</p>` : ''}
     <p class="m">Plate su sa bonusima, poslije odbijanja banke i avansa, za svakog radnika zaokružene na veći cijeli broj.${dva ? ' Kurs: 1 EUR = 1,95583 KM.' : ''}</p><button class="pri" data-a="slikakes">Napravi sliku</button></div>`;
@@ -1003,11 +1003,11 @@ function vKes() {
 const kesMjeseci = () => Object.keys(S.mjeseci).filter(k => k <= mk(T.y, T.m) && (Object.keys(S.mjeseci[k].spisak).length || sviTroskovi(k))).sort();
 function formaKesMjeseci(god = String(T.y)) {
   const sve = kesMjeseci(), godine = [...new Set([...sve.map(k => k.slice(0, 4)), String(T.y)])].sort(), i = godine.indexOf(god), dva = dvije(), v1 = uEuru() ? 'KM' : esc(S.valuta);
-  const l = sve.filter(k => k.startsWith(god)).map(k => { const x = kes(k); return { k, a: uEuru() ? x.uk2 : x.uk, b: uEuru() ? x.uk : x.uk2 }; }).reverse(), zb = p => money(l.reduce((s, x) => r2(s + x[p]), 0));
+  const l = sve.filter(k => k.startsWith(god)).map(k => { const x = kes(k), tek = k === mk(T.y, T.m), u = tek ? x.tr : x.uk, u2 = tek ? x.tr2 : x.uk2; return { k, a: uEuru() ? u2 : u, b: uEuru() ? u : u2 }; }).reverse(), zb = p => money(l.reduce((s, x) => r2(s + x[p]), 0));
   const strel = (j, z, t) => `<button type="button" data-a="kesgodina" data-v="${godine[j] || ''}" aria-label="${t}"${godine[j] ? '' : ' disabled'}>${z}</button>`;
   otvori(`<div class="f mjk"><div class="god">${strel(i - 1, '‹', 'Ranija godina')}<h2 class="num">${god}.</h2>${strel(i + 1, '›', 'Kasnija godina')}</div>
     <div class="kes num"><p>Ukupno keša u ${god}.</p><b>${zb('a')} ${v1}</b>${dva ? `<b>${zb('b')} EUR</b>` : ''}</div>
-    ${l.length ? `<table class="num"><thead><tr><td></td><th scope="col">${v1}</th>${dva ? '<th scope="col">EUR</th>' : ''}</tr></thead><tbody>${l.map(x => `<tr><th scope="row">${MJ[x.k.slice(5) - 1]}${x.k === mk(T.y, T.m) ? '<small class="m"> do sada</small>' : ''}</th><td>${money(x.a)}</td>${dva ? `<td>${money(x.b)}</td>` : ''}</tr>`).join('')}</tbody></table><p class="m">Plate u kešu se računaju u mjesecu za koji su zarađene, a troškovi kad su nastali.</p>` : '<p>U ovoj godini još nema podataka.</p>'}<button class="pri dno" data-a="zatvori">Zatvori</button></div>`);
+    ${l.length ? `<table class="num"><thead><tr><td></td><th scope="col">${v1}</th>${dva ? '<th scope="col">EUR</th>' : ''}</tr></thead><tbody>${l.map(x => `<tr><th scope="row">${MJ[x.k.slice(5) - 1]}${x.k === mk(T.y, T.m) ? '<small class="m"> samo troškovi</small>' : ''}</th><td>${money(x.a)}</td>${dva ? `<td>${money(x.b)}</td>` : ''}</tr>`).join('')}</tbody></table><p class="m">Plate u kešu se računaju u mjesecu za koji su zarađene, a troškovi kad su nastali.</p>` : '<p>U ovoj godini još nema podataka.</p>'}<button class="pri dno" data-a="zatvori">Zatvori</button></div>`);
 }
 /* Slika kartice Keš za slanje drugima. Iznos iz početnog stanja je i ovdje u platama, pa red to i kaže. */
 async function slikaKes() {
