@@ -104,16 +104,60 @@ const PDF = (() => {
     return str.map((q, i) => { x = q.getContext('2d'); t(`Strana ${i + 1} od ${str.length}`, D, SH - 16, F(500, 11), '#51647a', true); return { ...slika(q, SH), W: SW }; });
   }
 
+  /* Građevinski dnevnik za štampu: A4, crno na bijelom, svaki dan počinje na licu novog lista i zauzima cijele listove. Margina za korice je na licu lijevo, a na naličju desno.
+     Strana se odmah pretvara u JPEG, da cijeli mjesec ne bude u memoriji. */
+  async function a4(d) {
+    const AW = 595, AH = 842, Z = 2.6, CRNA = '#000', SIVA = '#555', str = []; let x, c, y, L, D, list, br;
+    const t = (s, X, Y, f, boja = CRNA, gdje = 'left') => { x.font = f; x.fillStyle = boja; x.textAlign = gdje; x.fillText(s, X, Y); }, crta = (a, b, e, g, w = 0.6, b2 = '#000') => { x.strokeStyle = b2; x.lineWidth = w; x.beginPath(); x.moveTo(a, b); x.lineTo(e, g); x.stroke(); };
+    const okvir = (X, Y, w, h, pod) => { if (pod) { x.fillStyle = pod; x.fillRect(X, Y, w, h); } x.strokeStyle = '#000'; x.lineWidth = 0.7; x.strokeRect(X, Y, w, h); };
+    const stane = (s, f, w) => { x.font = f; if (x.measureText(s).width <= w) return s; while (s && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
+    const zavrsi = () => { if (c) { str.push({ ...slika(c, AH), W: AW }); str[str.length - 1].c = { width: c.width, height: c.height }; c.width = c.height = 0; c = null; } };
+    const dno = AH - 40;
+    const nova = () => {
+      zavrsi(); c = document.createElement('canvas'); x = c.getContext('2d'); c.width = Math.round(AW * Z); c.height = Math.round(AH * Z); x.scale(Z, Z); x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillRect(0, 0, AW, AH);
+      const lice = str.length % 2 === 0; L = lice ? 62 : 34; D = AW - (lice ? 34 : 62); br++; y = 34; if (!list) return;
+      t('GRAĐEVINSKI DNEVNIK', L, y + 8, F(700, br === 1 ? 15 : 11)); t(`List br. ${list.br}`, D, y + 3, F(700, 11), CRNA, 'right'); t(`${list.datum}, ${list.dan}`, D, y + 17, F(500, 10.5), CRNA, 'right'); y += 28; crta(L, y, D, y, 1.2); y += 8;
+      t(`List ${list.br}, strana ${br}`, (L + D) / 2, AH - 24, F(500, 8.5), SIVA, 'center');
+    };
+    const mjesta = h => { if (y + h > dno) { nova(); return true; } return false; };
+    const naslov = s => { mjesta(44); okvir(L, y, D - L, 17, '#ececec'); t(s, L + 6, y + 9, F(700, 10)); y += 17; };
+    const linije = (redovi, doKraja) => { // tekst na linijama; prazne linije do zadate visine
+      const f = F(500, 11); for (const r of redovi) { if (y + 19 > dno) nova(); t(r, L + 4, y + 11, f); y += 19; crta(L, y, D, y, 0.35, '#888'); } while (y + 19 <= doKraja) { y += 19; crta(L, y, D, y, 0.35, '#888'); } };
+    const tabela = (n, redovi) => { if (!redovi.length) return; naslov(n); for (const [s, k, jm] of redovi) { x.font = F(500, 10.5); const l = prelomi(x, s, D - L - 110), h = l.length * 14 + 5; if (mjesta(h)) naslov(n + ' (nastavak)'); l.forEach((q, i) => t(q, L + 6, y + 10 + i * 14, F(500, 10.5))); t(`${k} ${jm}`, D - 6, y + 10, F(700, 10.5), CRNA, 'right'); okvir(L, y, D - L, h); y += h; } y += 10; };
+    const potpisi = () => { // na dnu zadnje strane
+      const h = 104, w = (D - L) / 2, Y = dno - h; okvir(L, Y, D - L, h); crta(L + w, Y, L + w, Y + h);
+      [['Odgovorno lice za građenje', d.a4.o.odgovorno, d.a4.o.licenca], ['Nadzorni organ', d.a4.o.nadzor, d.a4.o.licencan]].forEach(([n, ime, lic], i) => { const X = L + i * w + 7, K = X + w - 14; t(n, X, Y + 11, F(700, 9.5)); t(ime ? stane(ime, F(500, 10), w - 14) : 'Ime: ______________________________', X, Y + 27, F(500, 10)); t(`Licenca br. ${lic ? stane(lic, F(500, 9), w - 75) : '_______________________'}`, X, Y + 42, F(500, 9)); t('Datum: ____________', X, Y + 62, F(500, 9)); t('M.P.', K - 22, Y + 62, F(500, 9), SIVA); crta(X, Y + 90, K, Y + 90, 0.6); t('potpis', (X + K) / 2, Y + 97, F(500, 8), SIVA, 'center'); });
+    };
+    if (d.a4.naslovna) {
+      list = null; br = 0; nova(); y = 130; t('GRAĐEVINSKI DNEVNIK', (L + D) / 2, y, F(700, 28), CRNA, 'center'); t(`za ${d.a4.mjesec}`, (L + D) / 2, y + 32, F(500, 15), CRNA, 'center'); y += 80;
+      for (const [n, v] of d.a4.polja) { x.font = F(600, 12); const l = v ? prelomi(x, v, D - L - 190) : [''], h = Math.max(30, l.length * 16 + 14); okvir(L, y, 180, h, '#ececec'); okvir(L + 180, y, D - L - 180, h); t(n, L + 7, y + h / 2, F(600, 10.5)); l.forEach((s, i) => t(s, L + 187, y + h / 2 + (i - (l.length - 1) / 2) * 16, F(600, 12))); y += h; } potpisi();
+      nova(); y = 60; t('Listovi u ovom dnevniku', L, y, F(700, 15)); y += 20; const w = (D - L) / 2, po = Math.ceil(d.a4.listovi.length / 2); d.a4.listovi.forEach((l, i) => { const X = L + (i >= po ? w : 0), Y = y + (i % po) * 22; okvir(X, Y, w, 22); t(`List ${l.br}`, X + 7, Y + 12, F(700, 10.5)); t(`${l.datum}, ${l.dan}`, X + 62, Y + 12, F(500, 10.5)); }); y += po * 22 + 30;
+      t(`Dnevnik je zaključen s ukupno ${d.a4.listovi.length} dnevnih listova.`, L, y, F(500, 11)); y += 24; t('Mjesto i datum: ______________________________', L, y, F(500, 11)); potpisi();
+    }
+    for (const q of d.a4.listovi) {
+      list = q; br = 0; const sl = await q.slike(); nova(); const o = d.a4.o, W2 = (D - L) / 2, red = (n, v, X, w) => { okvir(X, y, w, 30); t(n, X + 5, y + 8, F(500, 8), SIVA); t(v ? stane(v, F(600, 10.5), w - 10) : '', X + 5, y + 21, F(600, 10.5)); };
+      red('Objekat', o.objekat, L, D - L); y += 30; red('Investitor', o.investitor, L, W2); red('Izvođač', o.izvodjac, L + W2, W2); y += 30; red('Ugovor o građenju', o.ugovor, L, W2); red('Građevinska dozvola', o.dozvola, L + W2, W2); y += 30;
+      red('Vremenske prilike', q.vrijeme, L, W2); red('Radno vrijeme', 'od ________ do ________', L + W2, W2 * 0.6); red('Ljudi na poslu', String(q.ukupno), L + W2 * 1.6, W2 * 0.4); y += 40;
+      const n = Math.max(5, Math.min(12, Math.max(q.ljudi.length, q.masine.length))), kol = (ime, l, X) => { okvir(X, y, W2, 17, '#ececec'); t(ime, X + 6, y + 9, F(700, 10)); t('broj', X + W2 - 6, y + 9, F(500, 8.5), SIVA, 'right'); const p = l.length > n ? [...l.slice(0, n - 1), ['ostalo', l.slice(n - 1).reduce((s, r) => s + r[1], 0)]] : l; for (let i = 0; i < n; i++) { okvir(X, y + 17 + i * 15, W2, 15); if (p[i]) { t(stane(p[i][0], F(500, 10), W2 - 40), X + 6, y + 25 + i * 15, F(500, 10)); t(String(p[i][1]), X + W2 - 8, y + 25 + i * 15, F(600, 10), CRNA, 'right'); } } };
+      kol('Radna snaga', q.ljudi, L); kol('Mašine i vozila', q.masine, L + W2); y += 27 + n * 15;
+      naslov('Opis izvedenih radova'); x.font = F(500, 11); linije([...(q.neradni ? ['Neradni dan.'] : []), ...(q.opis ? prelomi(x, q.opis, D - L - 8) : [])], dno); nova();
+      tabela('Izvedene količine', q.kol); tabela('Primljen materijal', q.pri);
+      if (sl.length) { naslov('Fotografije'); y += 6; for (let i = 0; i < sl.length; i += 2) { const p = sl.slice(i, i + 2), sir = (D - L - 10) / 2, v = p.map(s => { const r = Math.min(sir / s.width, 165 / s.height); return [s.width * r, s.height * r]; }), h = Math.max(...v.map(r => r[1])); mjesta(h + 8); p.forEach((s, j) => x.drawImage(s, L + j * (sir + 10) + (sir - v[j][0]) / 2, y, v[j][0], v[j][1])); y += h + 8; } y += 4; }
+      if (y + 17 + 76 + 114 > dno) nova(); if (br % 2) { naslov('Napomene'); linije([], dno); nova(); } naslov('Nalozi i primjedbe nadzornog organa'); linije([], dno - 110); potpisi();
+    }
+    zavrsi(); return str;
+  }
+
   async function build(d) {
     const slova = JSON.stringify(d) + 'Ukupno Strana od 0123456789 …';
     await Promise.all([500, 600, 700].map(w => document.fonts.load(`${w} 17px Arimo`, slova))).catch(() => {});
     const PO_STRANI = d.poStrani || 22, dijelovi = []; for (let i = 0; d.redovi && i < d.redovi.length; i += PO_STRANI) dijelovi.push(d.redovi.slice(i, i + PO_STRANI));
-    const str = d.blokovi ? dopis(d) : d.stavke ? spisak(d) : dijelovi.map((p, i) => strana(d, p, i + 1, dijelovi.length));
+    const str = d.a4 ? await a4(d) : d.blokovi ? dopis(d) : d.stavke ? spisak(d) : dijelovi.map((p, i) => strana(d, p, i + 1, dijelovi.length));
     const enc = new TextEncoder(), out = [], poz = []; let n = 0;
     const pisi = b => { b = typeof b === 'string' ? enc.encode(b) : b; out.push(b); n += b.length; };
     const obj = (i, ...delovi) => { poz[i] = n; pisi(`${i} 0 obj\n`); delovi.forEach(pisi); pisi('\nendobj\n'); };
     pisi('%PDF-1.4\n%\u00e2\u00e3\n');
-    obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+    obj(1, d.a4 ? '<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</Duplex/DuplexFlipLongEdge/PrintScaling/None>>>>' : '<</Type/Catalog/Pages 2 0 R>>');
     obj(2, `<</Type/Pages/Count ${str.length}/Kids[${str.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
     str.forEach((s, i) => {
       const p = 3 + i * 3, cmd = `q ${s.W || W} 0 0 ${s.H} 0 0 cm /I Do Q`;

@@ -40,3 +40,8 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 - `dnevnik.js` – slike, vrijeme i ljudi po danu, PDF dnevnika za mjesec, urađene količine, prijem materijala i trošak po vrsti posla
 - `masine.js` – stanja radnih sati i kilometara, podsjetnik za servis, potrošnja goriva po satu ili na 100 km, poruka čovjeku koji radi na mašini da javi stanje, serijski broj i spisak dijelova. Šeme dijelova za CAT nisu u aplikaciji jer su zaštićene; dugme otvara zvanični Cat servis
 - Гориво 1.3 uz litre šalje i stanje mašine, ili samo stanje bez goriva. Starija verzija radi i dalje, samo bez stanja
+
+## Zaključen obračun i dnevnik za štampu (9.1)
+
+- `obracun.js` – kad se plate označe kao isplaćene, obračun mjeseca se zapamti i više se ne mijenja; kasnije izmjene se vide samo kao razlika. Preplata na banci mora se riješiti (smanjiti banku, prenijeti kao dug ili ne tražiti nazad) prije zaključavanja i isplate. Sati se zbog neradnog dana brišu tek poslije potvrde
+- Dnevnik za štampu (`a4` u `pdf.js`): A4, svaki dan poseban list s licem i naličjem, mjesto za primjedbe i ovjeru. Nije zvanični obrazac

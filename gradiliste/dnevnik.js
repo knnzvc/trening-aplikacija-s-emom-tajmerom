@@ -35,7 +35,7 @@ const vrijemeDana = (k, d) => { const v = (mj(k).vrijeme || {})[d]; if (v) retur
 const dnp = (k, d) => `<div class="dnp f" data-k="${k}" data-d="${d}">${dioDana(k, d)}</div>`;
 function dioDana(k, d) {
   const sl = (mj(k).dnevnikSlike || {})[d] || [], v = vrijemeDana(k, d), i = danK(k, d), q = (S.kolicine || []).filter(x => x.dan === i), p = (S.prijem || []).filter(x => x.dan === i), D = `data-k="${k}" data-d="${d}"`;
-  return `${sl.length ? `<div class="sls">${sl.map((s, n) => `<button type="button" class="sl" data-a="dnslika" ${D} data-id="${s}" aria-label="Slika ${n + 1}"><img src="racun/${s}.jpg" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+  return `${pitanjeNeradni(k, d)}${sl.length ? `<div class="sls">${sl.map((s, n) => `<button type="button" class="sl" data-a="dnslika" ${D} data-id="${s}" aria-label="Slika ${n + 1}"><img src="racun/${s}.jpg" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     ${N && N.photo ? `<div class="row"><button type="button" data-a="dnuslikaj" ${D} data-v="1">Uslikaj radove</button><button type="button" data-a="dnuslikaj" ${D}>Iz galerije</button></div>` : ''}
     <button type="button" class="who li" data-a="dnvrijeme" ${D}><span class="g"><small>Vrijeme</small>${v ? esc(v) : 'Upiši kakvo je bilo vrijeme'}</span></button>
     ${q.map(x => `<button type="button" class="who li num" data-a="kolicinaE" data-id="${x.id}"><span class="g"><small>Urađeno</small>${esc(x.opis)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}${p.map(x => `<button type="button" class="who li num" data-a="prijemE" data-id="${x.id}"><span class="g"><small>Primljeno${x.firma ? `, ${esc(x.firma)}` : ''}</small>${esc(x.sta)}</span><b>${kolJ(x.kol, x.jm)}</b></button>`).join('')}
@@ -121,6 +121,33 @@ async function dnevnikPdf(k, dani, ime) {
   await izdajPdf({ ...zaglavljePdf('Dnevnik radova'), blokovi }, ime);
 }
 
+/* ---- Dnevnik za štampu: A4, za svaki dan poseban list (lice i naličje), s mjestom za ovjeru. S.obrazac: podaci o objektu i licima.
+   Sastavljen je po Zakonu o uređenju prostora i građenju RS: dnevnik vodi izvođač (čl. 117. i 139), nadzorni organ ga potpisuje i u njega upisuje primjedbe (čl. 119).
+   Zakon ne opisuje izgled lista, a eventualni pravilnik nije nađen, pa ovo nije zvanični obrazac. ---- */
+const OBRAZAC = [['objekat', 'Objekat', 'npr. put, dionica od – do'], ['investitor', 'Investitor', ''], ['izvodjac', 'Izvođač', 'naziv firme i sjedište'], ['ugovor', 'Ugovor o građenju', 'broj i datum'], ['dozvola', 'Građevinska dozvola', 'broj, datum i organ'], ['odgovorno', 'Odgovorno lice za građenje', 'ime i prezime'], ['licenca', 'Broj licence odgovornog lica', ''], ['nadzor', 'Nadzorni organ', 'ime i prezime ili firma'], ['licencan', 'Broj licence nadzornog organa', '']];
+const obrazac = () => { if (jeObjekat(S.obrazac)) return S.obrazac; const nadji = r => { const x = osnovni().find(p => r.test(p[0])); return x ? x[1] : ''; }; return { objekat: naslovTrase(), investitor: nadji(/investitor|naručilac/i), izvodjac: nadji(/izvođač/i), ugovor: nadji(/ugovor/i), dozvola: nadji(/dozvol/i), nadzor: nadji(/nadzor/i) }; };
+function listDana(k, d, br) {
+  const m = mj(k), y = +k.slice(0, 4), q = k.slice(5) - 1, i = danK(k, d), ids = Object.keys(m.dani[d] || {}), broji = l => [...l.reduce((o, x) => o.set(x, (o.get(x) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'hr')), r = ids.map(id => raz(kodDana(id, d, k) ?? kod(radnik(id))));
+  return { br, datum: `${d}.${q + 1}.${y}.`, dan: DAN[new Date(y, q, d).getDay()], vrijeme: vrijemeDana(k, d), neradni: !!neradni(d, k), ukupno: ids.length, ljudi: broji(r.map(x => x.t || 'radnik')), masine: broji(r.filter(x => x.v).map(x => vozilo(x.v).naziv)), opis: (m.dnevnik || {})[d] || '',
+    kol: (S.kolicine || []).filter(x => x.dan === i).map(x => [x.opis, kolicina(x.kol), x.jm]), pri: (S.prijem || []).filter(x => x.dan === i).map(x => [[x.sta, x.firma, x.broj && `otpremnica ${x.broj}`].filter(Boolean).join(', '), kolicina(x.kol), x.jm]),
+    slike: async () => (await Promise.all(((m.dnevnikSlike || {})[d] || []).map(ucitajSliku))).filter(Boolean) };
+}
+const daniDnevnika = k => { const m = mj(k); return Array.from({ length: 31 }, (_, i) => i + 1).filter(d => (m.dnevnik || {})[d] || (m.dnevnikSlike || {})[d] || ljudiDan(d, k)); };
+function stampaj(k, d) {
+  const l = daniDnevnika(k), dani = d ? [d] : l, o = obrazac(), lista = x => l.indexOf(x) + 1 || l.length + 1;
+  return izdajPdf({ naslov: 'Građevinski dnevnik', a4: { mjesec: `${naziv(k).toLowerCase()}.`, naslovna: !d, polja: OBRAZAC.map(([id, n]) => [n, o[id] || '']), o: Object.fromEntries(OBRAZAC.map(([id]) => [id, o[id] || ''])), listovi: dani.map(x => listDana(k, x, lista(x))) } }, d ? `Građevinski dnevnik ${d}.${k.slice(5) - 1 + 1}.${k.slice(0, 4)}` : `Građevinski dnevnik ${naziv(k)}`);
+}
+function formaStampa() {
+  const k = mk(), n = daniDnevnika(k).length, danas = k === mk(T.y, T.m) && daniDnevnika(k).includes(T.d);
+  otvori(`<div class="f"><div><h2>Dnevnik za štampu</h2><p>A4, za svaki dan jedan list: naprijed podaci i radovi, pozadi količine, materijal, slike, primjedbe nadzora i mjesto za potpise i pečat.</p></div><button class="pri num" data-a="dnlist">${naziv(k)}., ${rijec(n + 1, 'list', 'lista', 'listova')} s naslovnim</button>${danas ? `<button data-a="dnlist" data-v="${T.d}">Samo današnji list</button>` : ''}<button data-a="dnobrazac">Podaci na obrascu</button><p class="m">U štampaču izaberi: dvostrano, okretanje po dužoj ivici, stvarna veličina. Po zakonu RS dnevnik vodi izvođač, a potpisuje ga nadzor. Ovo nije zvanični obrazac, pa prije upotrebe pitaj nadzornog organa da li mu odgovara.</p><button data-a="zatvori">Zatvori</button></div>`);
+}
+function formaObrazac() {
+  const o = obrazac();
+  otvori(`<form novalidate><div><h2>Podaci na obrascu</h2><p class="m">Štampaju se na svakom listu. Ako nešto ostaviš prazno, ostaje crta da se upiše rukom.</p></div>${OBRAZAC.map(([id, n, p]) => `<label>${n}<input name="${id}" maxlength="140" autocomplete="off" value="${esc(o[id] || '')}"${p ? ` placeholder="${p}"` : ''}></label>`).join('')}<div class="row"><button type="button" data-a="dnstampa">Nazad</button><button class="pri">Sačuvaj</button></div></form>`, f => {
+    izmjena(() => { S.obrazac = Object.fromEntries(OBRAZAC.map(([id]) => [id, f[id].value.trim().replace(/\s+/g, ' ')])); }); formaStampa();
+  });
+}
+
 /* ---- Ko je radio na kojem poslu, i koliko je koji posao koštao ---- */
 const poslovi = () => (S.poslovi || []).filter(p => !p.arhiva).sort(poImenu), posao = id => (S.poslovi || []).find(p => p.id === id) || { ime: 'Obrisan posao' };
 function zadnjiPosao(id, k, d) { const svi = Object.entries(S.mjeseci).filter(([x]) => x <= k).sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 2); for (const [x, m] of svi) { const l = Object.keys(m.posao || {}).map(Number).filter(n => (x < k || n <= d) && id in m.posao[n]).sort((a, b) => b - a); if (l.length) return m.posao[l[0]][id]; } return ''; }
@@ -157,6 +184,8 @@ const DNEVNIK_A = {
   dnobrisi(b) { const { k, d, id } = b.dataset; saVracanjem('Slika je obrisana iz dnevnika.', () => { const s = mjW(k).dnevnikSlike; s[d] = s[d].filter(x => x !== id); if (!s[d].length) delete s[d]; }); vratiSe(); },
   kolicinaE(b) { izDnevnika(b); formaKolicina(b.dataset.id ? S.kolicine.find(x => x.id === b.dataset.id) : { dan: b.dataset.v || danasIso() }); },
   prijemE(b) { izDnevnika(b); formaPrijem(b.dataset.id, b.dataset.v); }, prijemMj(b) { prijemK = b.dataset.v; render(); }, kosta() { formaPosao(); },
+  dnstampa() { sacuvajDanas(); if (dlg.open) zavrsi(); formaStampa(); }, dnobrazac() { formaObrazac(); }, dnlist(b) { const d = +b.dataset.v || 0; zatvori(); return stampaj(mk(), d); },
+  dnlistdan() { const d = +dlg.querySelector('.dne').dan.value; zavrsi(); zatvori(); return stampaj(mk(), d); },
   dnpdf() { sacuvajDanas(); const k = mk(), m = mj(k), l = Array.from({ length: dana() }, (_, i) => i + 1).filter(d => (m.dnevnik || {})[d] || (m.dnevnikSlike || {})[d]); return dnevnikPdf(k, l, `Dnevnik radova ${naziv(k)}`); },
   dnpdfdan() { const f = dlg.querySelector('.dne'), d = f ? +f.dan.value : cur.d; if (f) { zavrsi(); zatvori(); } else sacuvajDanas(); return dnevnikPdf(mk(), [d], `Dnevnik radova ${d}.${cur.m + 1}.${cur.y}`); },
   kolicinePdf() { const st = stavkeZbir(); izdajPdf({ ...zaglavljePdf('Urađene količine'), blokovi: [...uradjeno()].map(([k, n], i) => { const s = st.get(k), x = S.kolicine.find(y => sifraQ(y) === k); return { v: 'red', br: `${i + 1}.`, t: x.opis, s: [x.faza, s ? `predmjer ${kolicina(s.kol)} ${s.jm}, ${n > s.kol ? 'više za' : 'ostalo'} ${kolicina(Math.abs(s.kol - n))} ${s.jm}` : ''].filter(Boolean).join(', '), kol: kolicina(n), jm: x.jm }; }) }, 'Urađene količine'); },

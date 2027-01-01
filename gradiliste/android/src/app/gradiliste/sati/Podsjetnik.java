@@ -156,7 +156,7 @@ public class Podsjetnik extends BroadcastReceiver {
     static boolean zakljucan(JSONObject m, String k, Calendar c) {
         JSONObject s = m == null ? null : m.optJSONObject("spisak");
         if (s == null || s.length() == 0) return false;
-        if (m.optBoolean("zakljucano")) return true;
+        if (m.optBoolean("zakljucano") || (!m.optString("placeno").isEmpty() && m.has("obracun"))) return true;
         Calendar d = (Calendar) c.clone();
         d.clear();
         d.set(Integer.parseInt(k.substring(0, 4)), Integer.parseInt(k.substring(5)), 6);
