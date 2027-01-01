@@ -20,6 +20,7 @@ import org.json.*;
  * Od prvog do petog u 10:00, 14:00 i 17:00 potvrda sati za prošli mjesec, dok nisu potvrđeni svi radnici; poslije petog se mjesec sam zaključa.
  * Kad je mjesec zaključan: čestitka radniku s najviše sati i radniku s najvećom zaradom. Od 15. svaki dan u 9:00 plate za prošli mjesec, dok se ne označe kao isplaćene.
  * Praznici: gotova čestitka za grupu, Nova godina, Badnje veče i Srpska Nova godina u 16:00, Božić, Bogojavljenje i Vaskrs u 8:00.
+ * Velike padavine na Tjentištu: čim ih prognoza najavi, od 7 do 21 h (Vrijeme.java).
  * 20:00 svaki dan broj današnjih poziva od 7 do 17 h, ako je pristup dozvoljen.
  * 10:00 dnevnik radova, ako za danas još nije upisan. TO DO: na puni sat od 8:00 do 17:00 dok ima nezavršenih zadataka.
  * 9:00 registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok se ne upiše novi datum.
@@ -28,7 +29,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20, 20 * 60 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -387,6 +388,7 @@ public class Podsjetnik extends BroadcastReceiver {
             case "naj": return NAJBOLJI;
             case "provjera": return POTVRDA;
             case "plate": return PLATE;
+            case "vrijeme": return PADAVINE;
             case "praznik": return PRAZNIK;
             case "gorivo": return GORIVO;
             case "sipanje": return SIPANJE;
@@ -463,6 +465,7 @@ public class Podsjetnik extends BroadcastReceiver {
             int t = i.getIntExtra("termin", 0);
             if (t == 0 || t == CETIRI) praznik(c);
             if (t == DEVET) plate(c);
+            if (t == 0) Vrijeme.javi(c); // stiglo noću
             if (t == DVADESET) pozivi(c);
             if (t == DESET || t == CETRNAEST || t == SEDAMNAEST) potvrda(c);
         }
@@ -565,6 +568,10 @@ public class Podsjetnik extends BroadcastReceiver {
 
     private static void kopija(Context c) {
         if (AutoKopija.kasni(c)) nm(c).notify(KOPIJA, gradi(c, "Kopija na Google Drive ne uspijeva", "Izmjene već tri dana nisu sačuvane. Dodirni i pogledaj šta treba.").setContentIntent(otvori(c, 7, "kopija")).build());
+    }
+
+    static void padavine(Context c, String tekst) {
+        nm(c).notify(PADAVINE, gradi(c, "Tjentište: najavljene velike padavine", tekst).setContentIntent(otvori(c, 21, "padavine")).build());
     }
 
     private static void pozivi(Context c) {

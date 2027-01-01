@@ -13,7 +13,7 @@ import org.json.*;
  */
 public class AutoKopija extends JobService {
     static final String DRIVE = "com.google.android.apps.docs.storage", IME = "Gradiliste-automatska-kopija.zip";
-    static final int POSAO = 1, USKORO = 2, SAT = 18;
+    static final int POSAO = 1, USKORO = 3, SAT = 18;
     static final long DAN = 86400000L;
     private static final Object BRAVA = new Object();
 

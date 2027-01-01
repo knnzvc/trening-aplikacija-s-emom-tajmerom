@@ -339,6 +339,22 @@ const ikona = d => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${d}<
   rec: '<path d="M9.5 3.5h5M10.5 3.5V9L5 18.5a1.4 1.4 0 0 0 1.2 2h11.6a1.4 1.4 0 0 0 1.2-2L13.5 9V3.5M7.8 14.5h8.4"/>'
 };
 /* Početni ekran: iznosi se ovdje nikad ne pišu */
+/* Prognoza padavina za Tjentište sa Yr-a (Vrijeme.java preuzima). Starija od jednog dana se ne prikazuje. */
+const prognoza = () => { try { const p = JSON.parse(N.weather()); return { kad: p.kad, dani: Date.now() - p.kad < 864e5 ? p.dani.filter(d => praviDan(d.dan) && d.dan >= danasIso()) : [] }; } catch (e) { return { kad: 0, dani: [] }; } };
+const jako = d => d.kisa >= 50 || d.snijeg >= 30 ? 2 : d.kisa >= 20 || d.snijeg >= 10 ? 1 : 0; // isto je u Vrijeme.nivo
+const kadPada = s => { const t = danas(), u = new Date(t.y, t.m, t.d + 1), x = new Date(s + 'T12:00'); return s === danasIso() ? 'Danas' : s === iso(u.getFullYear(), u.getMonth(), u.getDate()) ? 'Sutra' : `${DAN[x.getDay()][0].toUpperCase() + DAN[x.getDay()].slice(1)} ${x.getDate()}.${x.getMonth() + 1}.`; };
+const kolikoPada = d => [d.kisa >= 5 || d.snijeg < 1 ? `kiša oko ${d.kisa} mm` : '', d.snijeg >= 1 ? `snijeg oko ${d.snijeg} cm` : ''].filter(Boolean).join(', ');
+const padavine = () => prognoza().dani.filter(jako);
+function redPadavina() { // natpis koji kruži; drugi primjerak teksta ide odmah iza prvog, pa nema praznine
+  const l = padavine(); if (!l.length) return ''; const t = `Tjentište, najavljene velike padavine. ${l.map(d => `${kadPada(d.dan)}: ${kolikoPada(d)}`).join(' · ')}`;
+  return `<button class="kruz num" data-a="prognoza" data-f="pprog" aria-label="${esc(t)}"><span aria-hidden="true" style="animation-duration:${Math.round(t.length / 6)}s"><i>${esc(t)}</i><i>${esc(t)}</i></span></button>`;
+}
+function stigloVrijeme() { if (tab === 'pocetna' && !dlg.open) render(); else osvjeziZvonce(); }
+self.otvoriPrognozu = () => cimMoze(() => formaPrognoza());
+function formaPrognoza() {
+  const p = prognoza();
+  otvori(`<div class="f"><h2>Padavine na Tjentištu</h2>${p.dani.length ? `<div>${p.dani.map(d => `<div class="li prog num${jako(d) ? ' jako' : ''}"><span>${kadPada(d.dan)}</span><b>${d.kisa < 1 && d.snijeg < 1 ? 'bez padavina' : kolikoPada(d)}</b></div>`).join('')}</div><p class="m num">Velika količina: od 20 mm kiše ili 10 cm snijega za dan. Prognoza sa Yr-a (MET Norway), preuzeta ${kadJe(p.kad)}.</p>` : '<p>Prognoza još nije stigla. Uključi internet, pa ponovo otvori aplikaciju.</p>'}<button class="pri" data-a="zatvori" autofocus>Zatvori</button></div>`);
+}
 /* Pozivi od 7 do 17 h, na vrhu početnog ekrana (Pozivi.java); za vrijeme odmora se ne prikazuju */
 function redPoziva() {
   if (!N || !N.calls || naOdmoru()) return ''; let p; try { p = JSON.parse(N.calls()); } catch (e) { return ''; }
@@ -350,7 +366,7 @@ function vPocetna() {
   const sp = spisak(), d = mj().dani[T.d] || {}, tu = sp.filter(x => x.id in d), bez = tu.filter(x => d[x.id] == null && x.fiksno == null).length, kv = S.kvarovi.filter(q => !q.popravljeno).length, z = otvoreni().length, pct = ukupnoPct();
   const p = (v, g, kl, znak, ime, opis) => `<button class="plo ${kl}" data-a="tab" data-v="${v}" data-g="${g}" data-f="p${v}"><span class="kr">${znak}</span><span class="g"><b>${ime}</b><small>${opis}</small></span></button>`;
   /* Najčešće je najniže i desno, da se dohvati palcem desne ruke: Šihterica na dnu, a TO DO iznad nje */
-  return `${naOdmoru() ? `<button class="kmt odm num" data-a="odmor" data-f="podmor">Kolektivni odmor do ${dmy(S.odmor.do)}</button>` : ''}${redPoziva()}<div class="ploce">${p('info', '', '', ikona(IK.info), esc(PUT()), pct ? `${kolicina(Math.round(pct * 10) / 10)}\u00a0% završeno` : 'Trasa, materijali i radovi')}${p('gorivo', 'masine', '', ikona(IK.vozila), 'Mašine i gorivo', kv ? `U kvaru: ${kv}` : 'Vozila, gorivo i kvarovi')}
+  return `${naOdmoru() ? `<button class="kmt odm num" data-a="odmor" data-f="podmor">Kolektivni odmor do ${dmy(S.odmor.do)}</button>` : ''}${redPadavina()}${redPoziva()}<div class="ploce">${p('info', '', '', ikona(IK.info), esc(PUT()), pct ? `${kolicina(Math.round(pct * 10) / 10)}\u00a0% završeno` : 'Trasa, materijali i radovi')}${p('gorivo', 'masine', '', ikona(IK.vozila), 'Mašine i gorivo', kv ? `U kvaru: ${kv}` : 'Vozila, gorivo i kvarovi')}
     ${p('kes', 'novac', '', ikona(IK.kes), 'Novac', otvoreneFakture().length ? `Neplaćene fakture: ${otvoreneFakture().length}` : 'Keš, troškovi i mjesečni pregled')}${p('todo', '', 'ztd', ikona(IK.todo), 'TO DO', z ? `Nezavršeno: ${z}` : 'Nema otvorenih zadataka')}
     ${p('dan', 'sihterica', 'sir2', CEKIC, 'Šihterica', !sp.length ? 'Radnici, sati i dnevnik' : !tu.length ? neradni(T.d) ? 'Danas je neradni dan' : 'Označi ko je danas na poslu' : `Danas na poslu: <b class="nap">${tu.length}</b> od ${sp.length}${nudiSate() && bez ? `<br>Još bez sati: ${radnika(bez)}` : ''}`)}</div>${redKm()}`;
 }
@@ -1056,10 +1072,10 @@ function formaOdmor() {
   });
 }
 function podsjetnici(st) {
-  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> fakture koje čekaju plaćanje: svaka 3 dana<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> kvar koji traje duže od 3 dana: ponovo pošalji poruku na Viber, pa opet svaka 3 dana dok se ne popravi<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima da pošalju sate<br><b>1–5. u mjesecu, u 10:00, 14:00 i 17:00</b> potvrdi sate za prošli mjesec, dok ne potvrdiš svakog radnika. Poslije 5. sati se sami zaključaju<br><b>Kad su sati zaključani</b> čestitka radniku s najviše sati i radniku s najvećom zaradom<br><b>Od 15. u mjesecu, 9:00</b> plate za prošli mjesec, svaki dan dok ih ne označiš kao isplaćene<br><b>Praznici</b> gotova čestitka za grupu: Nova godina (31.12. u 16:00), Badnje veče (6.1. u 16:00), Božić (7.1. u 8:00), Srpska Nova godina (13.1. u 16:00), Bogojavljenje (19.1.) i Vaskrs u 8:00<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>20:00</b> koliko si poziva imao od 7 do 17 h<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
+  return `<div class="sec"><h2>Podsjetnici</h2><p><b>8:00</b> upiši ko je na poslu<br><b>8:15</b> broj doručaka: dodirni, upiši koliko je posnih i u restoranu, pa otvori Viber<br><b>8:30</b> još jednom, ako doručci dotad nisu javljeni<br><b>9:00</b> fakture koje čekaju plaćanje: svaka 3 dana<br><b>9:00</b> registracija auta: 30, 25, 15 i 7 dana prije isteka, zatim svaki dan dok je ne produžiš<br><b>9:00</b> kvar koji traje duže od 3 dana: ponovo pošalji poruku na Viber, pa opet svaka 3 dana dok se ne popravi<br><b>9:00</b> HTZ oprema: poruči novu, 10 dana prije nego što prođe godina od zaduženja, za radnike iz spiska<br><b>10:00</b> dnevnik: upiši šta se radi<br><b>15:00</b> broj večera za one koji spavaju na gradilištu, i u 15:30 ako dotad nije javljen<br><b>17:20</b> upiši sate, ako nekome fale<br><b>Zadnji dan u mjesecu, 12:00</b> poruka radnicima da pošalju sate<br><b>1–5. u mjesecu, u 10:00, 14:00 i 17:00</b> potvrdi sate za prošli mjesec, dok ne potvrdiš svakog radnika. Poslije 5. sati se sami zaključaju<br><b>Kad su sati zaključani</b> čestitka radniku s najviše sati i radniku s najvećom zaradom<br><b>Od 15. u mjesecu, 9:00</b> plate za prošli mjesec, svaki dan dok ih ne označiš kao isplaćene<br><b>Praznici</b> gotova čestitka za grupu: Nova godina (31.12. u 16:00), Badnje veče (6.1. u 16:00), Božić (7.1. u 8:00), Srpska Nova godina (13.1. u 16:00), Bogojavljenje (19.1.) i Vaskrs u 8:00<br><b>Svaki puni sat, 8:00–17:00</b> TO DO, dok ima nezavršenih zadataka<br><b>20:00</b> koliko si poziva imao od 7 do 17 h<br><b>Padavine</b> čim prognoza za Tjentište najavi 20 mm kiše ili 10 cm snijega za dan, do tri dana unaprijed<br><b>Gorivo</b> čim neko nasuje više nego što je predviđeno</p><p>Šta treba uraditi, vidiš i na zvoncetu gore desno. Tamo obavještenje možeš obrisati, a pogledano samo nestane poslije 4 sata.</p>
     ${st === 'zabranjeno' ? '<p class="bad">Android ne dozvoljava obavještenja za ovu aplikaciju.</p><button class="pri" data-a="dozvoli">Dozvoli obavještenja</button>' : ''}
     <button class="who" role="checkbox" aria-checked="${st !== 'ne'}" data-a="podsjetnik" data-f="podsjetnik"><span class="box"></span><span class="g">Šalji podsjetnike svaki dan</span></button>
-    ${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
+    ${N.weather ? '<button data-a="prognoza">Prognoza za Tjentište</button>' : ''}${st === 'da' ? '<button data-a="proba">Pošalji probno obavještenje</button>' : ''}</div>`;
 }
 /* ---- Gorivo s drugog telefona. Čovjek koji sipa upisuje u aplikaciju Гориво (folder gorivo/), a ovdje upisi stižu sami, preko besplatne baze (Veza.java);
    može i bez nje, kao fajl s Vibera. U svakom slanju je sve s tog telefona od dana „od“ (prvi dan prošlog mjeseca), pa se po id-u i potpisu (dan i litre) vidi
@@ -1323,6 +1339,7 @@ function obavjestenja() {
   }
   const pk = prosliMj(t), M1 = MJ[pk.slice(5) - 1].toLowerCase();
   if (pk >= PRATI_OD && t.d <= 5 && min >= 600 && !zakljucan(pk) && zaProvjeru(pk).length) { const n = nepotvrdjeni(pk).length; nova(n ? `provjera:${pk}:${dat}:${min < 840 ? 10 : min < 1020 ? 14 : 17}` : `zakljucaj:${pk}`, n ? `Potvrdi sate za ${M1}: ${radnika(n)}` : `Zaključaj sate za ${M1}`, n ? 'Pošalji poruku onima koji nisu odgovorili. Poslije 5. dana sati se sami zaključaju.' : 'Svi radnici su potvrdili sate. Dodirni i zaključaj ih otiskom prsta.', self.otvoriProvjeru); }
+  const pad = padavine(); if (pad.length) nova(`vrijeme:${pad.map(d => d.dan + '-' + jako(d)).join('+')}`, 'Tjentište: najavljene velike padavine', pad.map(d => `${kadPada(d.dan)}: ${kolikoPada(d)}`).join('<br>'), formaPrognoza);
   const pl = neplaceni().filter(k => k < pk || t.d >= 15); if (pl.length && min >= 540) nova(`plate:${pl.join('+')}:${dat}`, `Isplati plate za ${pl.map(zaMj).join(', ')}`, 'Kad ih isplatiš, označi to u kartici Keš.', self.otvoriPlate);
   const nm = najMjesec(t, min), naj = nm ? najbolji(nm) : [];
   if (naj.some(x => !(mj(nm).najbolji || {})[x.id])) nova(`naj:${nm}:${naj.map(x => x.id).join('+')}`, 'Pošalji čestitku radnicima mjeseca', [['sati', 'Najviše sati'], ['zar', 'Najveća zarada']].map(([p, n]) => [n, naj.filter(x => x[p]).map(x => esc(x.ime)).join(', ')]).filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`).join('<br>'), self.otvoriNajbolje);
@@ -2563,6 +2580,7 @@ const A = {
   htz(b) { formaHtz(b.dataset.id, !!b.dataset.novo); },
   obavijest(b) { const o = obavjestenja().find(x => x.k === b.dataset.k); zatvori(); if (o) o.idi(); else render(); },
   neradi() { N.setDayOff(); zatvori(); render(); toast('U redu. Podsjetnici opet stižu sutra.'); },
+  prognoza() { formaPrognoza(); },
   pozivi() { N.allowCalls(); },
   listapoziva() { N.openCalls(); },
   odmor() { formaOdmor(); },

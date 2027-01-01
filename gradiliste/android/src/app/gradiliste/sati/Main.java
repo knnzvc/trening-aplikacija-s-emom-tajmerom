@@ -79,6 +79,7 @@ public class Main extends Activity {
         web.loadUrl(BASE);
         Podsjetnik.zakazi(this);
         AutoKopija.zakazi(this);
+        Vrijeme.zakazi(this);
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) izObavjestenja(getIntent());
         if (state == null && Podsjetnik.ukljucen(this)) traziDozvolu();
     }
@@ -122,7 +123,11 @@ public class Main extends Activity {
         } }).start();
     }
     @Override protected void onResume() { super.onResume(); js("self.osvjezi&&osvjezi()"); }
-    @Override protected void onStart() { super.onStart(); Voznja.kreni(this); autoKopija(false); }
+    @Override protected void onStart() { super.onStart(); Voznja.kreni(this); autoKopija(false); prognoza(); }
+    private void prognoza() {
+        if (!Vrijeme.staro(this)) return;
+        new Thread(new Runnable() { @Override public void run() { if (Vrijeme.preuzmi(getApplicationContext())) js("self.stigloVrijeme&&stigloVrijeme()"); } }).start();
+    }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); izObavjestenja(i); }
     private void izObavjestenja(Intent i) {
         if (Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) { // više slika = strane iste fakture
@@ -146,6 +151,7 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("poruka", false)) js("self.otvoriPoruku&&otvoriPoruku()");
         else if (i.getBooleanExtra("provjera", false)) js("self.otvoriProvjeru&&otvoriProvjeru()");
         else if (i.getBooleanExtra("praznik", false)) js("self.otvoriPraznik&&otvoriPraznik()");
+        else if (i.getBooleanExtra("padavine", false)) js("self.otvoriPrognozu&&otvoriPrognozu()");
         else if (i.getBooleanExtra("plate", false)) js("self.otvoriPlate&&otvoriPlate()");
         else if (i.getBooleanExtra("naj", false)) js("self.otvoriNajbolje&&otvoriNajbolje()");
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
@@ -333,6 +339,9 @@ public class Main extends Activity {
             if (checkSelfPermission("android.permission.READ_CONTACTS") == PackageManager.PERMISSION_GRANTED) citajImenik();
             else runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { "android.permission.READ_CONTACTS" }, IMENIK); } });
         }
+
+        /** Prognoza padavina: {kad, dani}. */
+        @JavascriptInterface public String weather() { return Vrijeme.stanje(Main.this); }
 
         /** Broj današnjih poziva u radno vrijeme; brojevi i imena se ne čitaju. */
         @JavascriptInterface public String calls() { return Pozivi.danas(Main.this); }
