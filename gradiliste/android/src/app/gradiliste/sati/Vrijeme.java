@@ -39,6 +39,49 @@ public class Vrijeme extends JobService {
         return r;
     }
 
+    /** Dodaje vrijeme po satima u {"2027-01-05": {"13": [temperatura, mm, snijega]}}: za današnji dan i unaprijed vrijedi novija prognoza, a prošli sati ostaju kako su zadnji put najavljeni.
+        Čuva se zadnjih 8 dana. */
+    static void poSatima(String odgovor, JSONObject sati, Calendar sad) throws JSONException {
+        JSONArray t = new JSONObject(odgovor).getJSONObject("properties").getJSONArray("timeseries");
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        Calendar kraj = (Calendar) sad.clone(), od = (Calendar) sad.clone();
+        kraj.add(Calendar.DAY_OF_MONTH, 1); od.add(Calendar.DAY_OF_MONTH, -8);
+        for (int i = 0; i < t.length(); i++) {
+            JSONObject x = t.getJSONObject(i).getJSONObject("data"), p = x.optJSONObject("next_1_hours"), a = x.optJSONObject("instant");
+            a = a == null ? null : a.optJSONObject("details");
+            if (p == null || a == null || !a.has("air_temperature")) continue;
+            Calendar k = (Calendar) sad.clone();
+            try { k.setTime(f.parse(t.getJSONObject(i).getString("time"))); } catch (java.text.ParseException e) { throw new JSONException("vrijeme"); }
+            if (iso(k).compareTo(iso(kraj)) > 0) break;
+            String znak = p.getJSONObject("summary").optString("symbol_code");
+            double mm = p.getJSONObject("details").optDouble("precipitation_amount", 0);
+            if (!sati.has(iso(k))) sati.put(iso(k), new JSONObject());
+            sati.getJSONObject(iso(k)).put(String.valueOf(k.get(Calendar.HOUR_OF_DAY)), new JSONArray().put(a.getDouble("air_temperature")).put(mm).put(znak.contains("snow") ? mm : znak.contains("sleet") ? mm / 2 : 0));
+        }
+        for (Iterator<String> k = sati.keys(); k.hasNext(); ) if (k.next().compareTo(iso(od)) < 0) k.remove();
+    }
+
+    /** Za dnevnik radova: [{dan, min, max: °C od 7 do 18 h, kisa: mm, snijeg: cm za cijeli dan}]. Dan za koji nema bar 4 sata iz radnog vremena se preskače. */
+    static JSONArray bilo(JSONObject sati) throws JSONException {
+        JSONArray r = new JSONArray();
+        for (Iterator<String> i = sati.keys(); i.hasNext(); ) {
+            String dan = i.next();
+            JSONObject d = sati.getJSONObject(dan);
+            double min = 99, max = -99, kisa = 0, snijeg = 0;
+            int n = 0;
+            for (Iterator<String> j = d.keys(); j.hasNext(); ) {
+                String h = j.next();
+                JSONArray x = d.getJSONArray(h);
+                kisa += x.getDouble(1) - x.getDouble(2); snijeg += x.getDouble(2);
+                if (Integer.parseInt(h) < 7 || Integer.parseInt(h) > 18) continue;
+                n++; min = Math.min(min, x.getDouble(0)); max = Math.max(max, x.getDouble(0));
+            }
+            if (n >= 4) r.put(new JSONObject().put("dan", dan).put("min", Math.round(min)).put("max", Math.round(max)).put("kisa", Math.round(kisa)).put("snijeg", Math.round(snijeg)));
+        }
+        return r;
+    }
+
     /** Isto pravilo kao jako() u app.js: 1 velika količina, 2 vrlo velika. */
     static int nivo(JSONObject d) {
         long k = d.optLong("kisa"), s = d.optLong("snijeg");
@@ -76,8 +119,8 @@ public class Vrijeme extends JobService {
     /* ---- Android ---- */
 
     private static SharedPreferences pref(Context c) { return c.getSharedPreferences("vrijeme", MODE_PRIVATE); }
-    /** {kad, dani}; kad = 0 dok prognoza još nije stigla. */
-    static String stanje(Context c) { return "{\"kad\":" + pref(c).getLong("kad", 0) + ",\"dani\":" + pref(c).getString("dani", "[]") + "}"; }
+    /** {kad, dani, bilo}; kad = 0 dok prognoza još nije stigla. */
+    static String stanje(Context c) { return "{\"kad\":" + pref(c).getLong("kad", 0) + ",\"dani\":" + pref(c).getString("dani", "[]") + ",\"bilo\":" + pref(c).getString("bilo", "[]") + "}"; }
     static boolean staro(Context c) { long p = System.currentTimeMillis() - pref(c).getLong("kad", 0); return p < 0 || p > 3600000L; }
 
     static void zakazi(Context c) {
@@ -93,9 +136,10 @@ public class Vrijeme extends JobService {
             h.setRequestProperty("User-Agent", "GradilisteApp/1.0"); // servis traži naziv aplikacije
             if (h.getResponseCode() != 200) return false;
             JSONArray d;
-            try (InputStream in = h.getInputStream()) { d = dani(Kopija.tekst(in, 1000000), Calendar.getInstance()); }
+            JSONObject s = new JSONObject(pref(c).getString("sati", "{}"));
+            try (InputStream in = h.getInputStream()) { String t = Kopija.tekst(in, 1000000); d = dani(t, Calendar.getInstance()); poSatima(t, s, Calendar.getInstance()); }
             if (d.length() == 0) return false;
-            pref(c).edit().putString("dani", d.toString()).putLong("kad", System.currentTimeMillis()).commit();
+            pref(c).edit().putString("dani", d.toString()).putString("sati", s.toString()).putString("bilo", bilo(s).toString()).putLong("kad", System.currentTimeMillis()).commit();
             return true;
         } catch (IOException | JSONException | RuntimeException e) { return false; } // ostaje stara do sljedećeg puta
     }

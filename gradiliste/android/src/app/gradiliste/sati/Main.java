@@ -152,6 +152,7 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("provjera", false)) js("self.otvoriProvjeru&&otvoriProvjeru()");
         else if (i.getBooleanExtra("praznik", false)) js("self.otvoriPraznik&&otvoriPraznik()");
         else if (i.getBooleanExtra("padavine", false)) js("self.otvoriPrognozu&&otvoriPrognozu()");
+        else if (i.getBooleanExtra("masine", false)) js("self.otvoriStanja&&otvoriStanja()");
         else if (i.getBooleanExtra("plate", false)) js("self.otvoriPlate&&otvoriPlate()");
         else if (i.getBooleanExtra("naj", false)) js("self.otvoriNajbolje&&otvoriNajbolje()");
         else if (i.getBooleanExtra("kopija", false)) js("self.otvoriKopiju&&otvoriKopiju()");
@@ -454,6 +455,13 @@ public class Main extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("pravila", t)); } });
         }
         /** Stranica na kojoj korisnik pravi svoju bazu, u pretraživaču telefona. */
+        @JavascriptInterface public void cat(final String sta, final String serija) { // zvanični CAT katalog; serijski broj se kopira, da se tamo samo zalijepi
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (!serija.isEmpty()) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("serijski broj", serija)); js("toast('Serijski broj je kopiran.')"); }
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("dio".equals(sta) ? "https://parts.cat.com/" : "https://www.cat.com/sis2go"))); } catch (RuntimeException e) { js("toast('Na telefonu nema pretraživača za internet.')"); }
+            } });
+        }
+
         @JavascriptInterface public void firebase() {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://console.firebase.google.com/"))); } catch (RuntimeException e) { js("toast('Na telefonu nema pretraživača za internet.')"); }
         }

@@ -68,7 +68,7 @@ const PDF = (() => {
   }
 
   /* Dopis s tabelama (zahtjev za ponudu, specifikacija): list u omjeru A4, pa se i štampa i čita na telefonu.
-     d.blokovi: {v: 'p' tekst, 'h' i 'h2' naslov, 'red' stavka {br, t, s, kol, jm}, 'uk' zbir {t, kol}, 'tab' {glave, redovi, uk}} */
+     d.blokovi: {v: 'p' tekst, 'h' i 'h2' naslov, 'red' stavka {br, t, s, kol, jm}, 'uk' zbir {t, kol}, 'tab' {glave, redovi, uk}, 'sl' {slike: [učitane slike]}} */
   function dopis(d) {
     const SW = 420, SH = 594, L = 24, D = SW - 24, DNO = SH - 34, m = document.createElement('canvas').getContext('2d'), str = [];
     let x, y, c;
@@ -89,6 +89,12 @@ const PDF = (() => {
         m.font = F(500, 12); const l = prelomi(m, b.t, D - L - 126); m.font = F(500, 11); const s = b.s ? prelomi(m, b.s, D - L - 126) : [], r = [...l.map(q => [q, 0]), ...s.map(q => [q, 1])];
         mjesta(Math.min(r.length, 12) * 15 + 12); y += 5; t(b.br, L, y + 7, F(700, 12)); t(b.kol + ' ' + b.jm, D, y + 7, F(700, 12.5), '#1b1d1f', true);
         for (const [q, mali] of r) { if (y + 15 > DNO) nova(); t(q, L + 26, y + 7, F(500, mali ? 11 : 12), mali ? '#51647a' : '#1b1d1f'); y += 15; } y += 5; x.fillStyle = '#cfdbe7'; x.fillRect(L, y, D - L, 1);
+      } else if (b.v === 'sl') { // slike po dvije u redu, jedna sama je veća; cijela slika se uvijek vidi
+        y += 6;
+        for (let i = 0; i < b.slike.length; i += 2) {
+          const p = b.slike.slice(i, i + 2), sir = p.length > 1 ? (D - L - 10) / 2 : 260, v = p.map(s => { const q = Math.min(sir / s.width, 230 / s.height); return [s.width * q, s.height * q]; }), h = Math.max(...v.map(r => r[1])); mjesta(h + 10);
+          p.forEach((s, j) => x.drawImage(s, L + j * (sir + 10) + (p.length > 1 ? (sir - v[j][0]) / 2 : 0), y, v[j][0], v[j][1])); y += h + 10;
+        } y += 6;
       } else if (b.v === 'uk') { mjesta(26); t(b.t, L + 26, y + 13, F(700, 13)); t(b.kol, D, y + 13, F(700, 13), '#1b1d1f', true); y += 30; }
       else {
         const k = b.glave.length, o = b.sir || 60, kol = i => (i ? L + o + (D - L - o - 6) * i / (k - 1) : L + 6), red = (r, f, boja, pod) => { if (pod) { x.fillStyle = pod; x.fillRect(L, y, D - L, 19); } r.forEach((s, i) => t(String(s), kol(i), y + 10, f, boja, i > 0)); y += 19; }, glava = () => red(b.glave, F(600, 11.5), '#fff', '#3e6c9f');

@@ -34,3 +34,9 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 - Brojač poziva od 7 do 17 h (`Pozivi.java`) čita samo vrstu poziva, bez brojeva i imena.
 - Fakture: slika ili PDF (i podijeljen iz PDF čitača ili Vibera); strane PDF-a postaju slike (`Main.faktura`). Imena onih koji plaćaju daje `PLATIOCI` pri pravljenju APK-a. Pravilo „svaka 3 dana“ je u `cekaFaktura()` (`app.js`) i `Podsjetnik.fakture()`.
 - Kilometraža: `Voznja.java` (servis), `Kilometri.java` (račun, bez Androida) i `Auto.java` (Bluetooth veza s autom). Pamti se samo zbir po danima i zadnja tačka. Dan u kojem lokacija duže nije radila računa se iz putanje.
+
+## Dnevnik, mašine, količine i materijal (9.0)
+
+- `dnevnik.js` – slike, vrijeme i ljudi po danu, PDF dnevnika za mjesec, urađene količine, prijem materijala i trošak po vrsti posla
+- `masine.js` – stanja radnih sati i kilometara, podsjetnik za servis, potrošnja goriva po satu ili na 100 km, poruka čovjeku koji radi na mašini da javi stanje, serijski broj i spisak dijelova. Šeme dijelova za CAT nisu u aplikaciji jer su zaštićene; dugme otvara zvanični Cat servis
+- Гориво 1.3 uz litre šalje i stanje mašine, ili samo stanje bez goriva. Starija verzija radi i dalje, samo bez stanja
