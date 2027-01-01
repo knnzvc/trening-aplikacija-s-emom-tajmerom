@@ -16,7 +16,7 @@ function urediEvidenciju(x) {
   const cist = (k, ok) => { if (k in x) x[k] = Array.isArray(x[k]) ? x[k].filter(o => jeObjekat(o) && id(o.id) && ok(o)) : []; };
   cist('stanja', o => typeof o.vozilo === 'string' && ISO.test(o.dan) && br(o.stanje) && T(o, 'tel', 'ime')); cist('poslovi', o => typeof o.ime === 'string' && o.ime.trim());
   cist('kolicine', o => ISO.test(o.dan) && typeof o.opis === 'string' && br(o.kol) && typeof o.jm === 'string'); cist('prijem', o => ISO.test(o.dan) && typeof o.sta === 'string' && br(o.kol) && typeof o.jm === 'string' && T(o, 'firma', 'broj') && sl(o.slika));
-  urediBeton(x); if (x.stanjaKad !== '7') delete x.stanjaKad; if (x.slikaZa && !(jeObjekat(x.slikaZa) && id(x.slikaZa.id))) delete x.slikaZa;
+  urediBeton(x); urediCisternu(x); urediBanku(x); urediKoverte(x); if (x.stanjaKad !== '7') delete x.stanjaKad; if (x.slikaZa && !(jeObjekat(x.slikaZa) && id(x.slikaZa.id))) delete x.slikaZa;
   for (const v of x.vozila) {
     if ('servisi' in v) v.servisi = Array.isArray(v.servisi) ? v.servisi.filter(s => jeObjekat(s) && ISO.test(s.dan) && br(s.stanje)) : [];
     if ('dijelovi' in v) v.dijelovi = Array.isArray(v.dijelovi) ? v.dijelovi.filter(o => jeObjekat(o) && id(o.id) && typeof o.naziv === 'string' && T(o, 'broj') && sl(o.slika)) : [];

@@ -47,6 +47,7 @@ public class Main extends Activity {
         otvorena = this;
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); // u spisku otvorenih aplikacija se ne vidi sadržaj
         new File(getCacheDir(), "zakljucana").delete();
+        kompas = new Kompas(this) { @Override void smjer(String stepeni) { js("self.sjever&&sjever(" + stepeni + ")"); } };
         web = new WebView(this);
         if (tamno()) web.setBackgroundColor(TAMNA);
         WebSettings s = web.getSettings();
@@ -125,8 +126,10 @@ public class Main extends Activity {
         } }).start();
     }
     /* Na starijim telefonima se isto postiže zabranom slikanja samo dok aplikacija nije naprijed */
-    @Override protected void onPause() { if (Build.VERSION.SDK_INT < 33) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (Build.VERSION.SDK_INT < 33) getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); js("self.osvjezi&&osvjezi()"); }
+    private Kompas kompas;
+    private boolean kompasTreba;
+    @Override protected void onPause() { kompas.stani(); if (Build.VERSION.SDK_INT < 33) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (kompasTreba) kompas.kreni(); if (Build.VERSION.SDK_INT < 33) getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); js("self.osvjezi&&osvjezi()"); }
     @Override protected void onStart() { super.onStart(); Voznja.kreni(this); autoKopija(false); prognoza(); }
     private void prognoza() {
         if (!Vrijeme.staro(this)) return;
@@ -157,6 +160,8 @@ public class Main extends Activity {
         else if (i.getBooleanExtra("praznik", false)) js("self.otvoriPraznik&&otvoriPraznik()");
         else if (i.getBooleanExtra("padavine", false)) js("self.otvoriPrognozu&&otvoriPrognozu()");
         else if (i.getBooleanExtra("listovi", false)) js("self.otvoriListove&&otvoriListove()");
+        else if (i.getBooleanExtra("cisterna", false)) js("self.otvoriCisternu&&otvoriCisternu()");
+        else if (i.getBooleanExtra("mjerenje", false)) js("self.otvoriMjerenje&&otvoriMjerenje()");
         else if (i.getBooleanExtra("masine", false)) js("self.otvoriStanja&&otvoriStanja()");
         else if (i.getBooleanExtra("plate", false)) js("self.otvoriPlate&&otvoriPlate()");
         else if (i.getBooleanExtra("naj", false)) js("self.otvoriNajbolje&&otvoriNajbolje()");
@@ -423,6 +428,36 @@ public class Main extends Activity {
             for (String p : "viber".equals(kome) ? new String[] { Podsjetnik.VIBER } : new String[] { "com.whatsapp", "com.whatsapp.w4b" })
                 for (String t : new String[] { type, "*/*" }) try { startActivity(new Intent(i).setType(t).setPackage(p)); return true; } catch (RuntimeException e) { /* nema je ili ne prima taj tip */ }
             return false;
+        }
+
+        /** Koliko tačaka ekrana ima u milimetru, po visini. */
+        @JavascriptInterface public float mmPx() { return getResources().getDisplayMetrics().ydpi / 25.4f; }
+
+        /** Kompas na početnom ekranu; false ako telefon nema senzor. */
+        @JavascriptInterface public boolean compass(final boolean da) {
+            if (da && !kompas.ima()) return false;
+            runOnUiThread(new Runnable() { @Override public void run() { kompasTreba = da; if (da) kompas.kreni(); else kompas.stani(); } });
+            return true;
+        }
+
+        /** Slika u Galeriju, album Gradilište; na Androidu 9 i starijem false, pa se čuva kao i ostali fajlovi. */
+        @JavascriptInterface public boolean savePicture(String ime, String b64) {
+            if (Build.VERSION.SDK_INT < 29) return false;
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("_display_name", ime); v.put("mime_type", "image/png"); v.put("relative_path", "Pictures/Gradilište");
+            try {
+                Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) return false;
+                try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(Base64.decode(b64, Base64.DEFAULT)); }
+                return true;
+            } catch (IOException | RuntimeException e) { return false; }
+        }
+
+        /** Dok se pakuju koverte, ekran se ne zatamnjuje i ne gasi. */
+        @JavascriptInterface public void keepOn(final boolean da) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (da) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } });
         }
 
         /** Čestitka radniku mjeseca: slika i tekst u Viber ili WhatsApp; kome ide, bira korisnik. Viber uz sliku često ne uzme tekst, zato je i kopiran. */

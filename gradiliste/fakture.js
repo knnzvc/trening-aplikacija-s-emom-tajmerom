@@ -65,6 +65,11 @@ const Faktura = (() => {
     const sl = new Image(); sl.src = new URL(`racun/${id}.jpg`, document.baseURI).href; await sl.decode(); const w = await citac();
     try { let t = ''; for (const [c, nacin] of zaCitanje(sl)) { await w.setParameters({ tessedit_pageseg_mode: nacin }); t += (await w.recognize(c)).data.text + '\n\n'; } return serije(t); } finally { w.terminate(); }
   });
+  /* Spisak za banku: jasan štampan tekst, uvećan i onakav kakav jeste; poređenjem dva čitanja se nađe sumnjiv broj */
+  const spisak = id => red = red.catch(() => {}).then(async () => {
+    const sl = new Image(); sl.src = new URL(`racun/${id}.jpg`, document.baseURI).href; await sl.decode(); const w = await citac(), q = Math.min(2, 3200 / Math.max(sl.width, sl.height)), r = [];
+    try { await w.setParameters({ tessedit_pageseg_mode: '6' }); for (const z of [q, q * .6]) { const c = document.createElement('canvas'); c.width = Math.round(sl.width * z); c.height = Math.round(sl.height * z); c.getContext('2d').drawImage(sl, 0, 0, c.width, c.height); r.push(Spisak.procitaj((await w.recognize(c)).data.text)); } return Spisak.spoji(...r); } finally { w.terminate(); }
+  });
   let red = Promise.resolve();
   const skripta = () => self.Tesseract ? Promise.resolve() : new Promise((ok, ne) => { const s = document.createElement('script'); s.src = 'ocr/tesseract.min.js'; s.onload = ok; s.onerror = () => { s.remove(); ne(new Error('nema čitača')); }; document.head.append(s); });
   const citac = async (jezik = ['bos']) => { await skripta(); const put = new URL('ocr', document.baseURI).href; return Tesseract.createWorker(jezik, 1, { workerPath: `${put}/worker.min.js`, corePath: put, langPath: put, workerBlobURL: false, cacheMethod: 'none', gzip: false }); };
@@ -73,6 +78,6 @@ const Faktura = (() => {
     const w = await citac(['bos', 'srp']);
     try { let t = ''; for (const s of slike.filter((_, i) => !i || i >= slike.length - 2)) t += (await w.recognize(new URL(`racun/${s}.jpg`, document.baseURI).href)).data.text + '\n'; return procitaj(t, poznate, moja); } finally { w.terminate(); }
   });
-  return { procitaj, citaj, serije, plocica };
+  return { procitaj, citaj, serije, plocica, spisak };
 })();
 if (typeof module !== 'undefined') module.exports = Faktura;

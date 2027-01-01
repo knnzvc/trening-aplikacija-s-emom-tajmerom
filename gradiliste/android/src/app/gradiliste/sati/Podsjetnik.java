@@ -29,7 +29,7 @@ import org.json.*;
  */
 public class Podsjetnik extends BroadcastReceiver {
     static final int[] MINUTE = { 8 * 60, 8 * 60 + 15, 8 * 60 + 30, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 15 * 60 + 30, 16 * 60, 17 * 60, 17 * 60 + 20, 20 * 60, 8 * 60 };
-    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, LISTOVI = 23, BETON = 24, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, OSAM = 15, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
+    static final int NISTA = 0, UPISI = 1, OBROCI = 2, SATI = 3, REGISTRACIJA = 4, KOPIJA = 5, DNEVNIK = 6, ZADACI = 7, VECERE = 8, PORUKA = 9, GORIVO = 10, HTZ = 11, KVAR = 12, SIPANJE = 14, NAJBOLJI = 15, POTVRDA = 16, PLATE = 17, PRAZNIK = 18, FAKTURA = 19, POZIVI = 20, PADAVINE = 21, MASINE = 22, LISTOVI = 23, BETON = 24, CISTERNA = 25, MJERENJE = 26, PODNE = 6, DVADESET = 14, CETRNAEST = 8, SEDAMNAEST = 12, CETIRI = 11, OSAM = 15, DEVET = 3, DESET = 4, TRI = 9, TRI_I_PO = 10, VECE = 13;
     static final String ALARM = "app.gradiliste.sati.ALARM", PRESKOCI = "app.gradiliste.sati.PRESKOCI", KASNIJE = "app.gradiliste.sati.KASNIJE", KANAL = "podsjetnici", VIBER = "com.viber.voip";
 
     /* ---- Računanje, bez Androida ---- */
@@ -498,6 +498,7 @@ public class Podsjetnik extends BroadcastReceiver {
             case SIPANJE: return "sipanje";
             case GORIVO: return "gorivo";
             case BETON: return "beton";
+            case CISTERNA: case MJERENJE: return "cis";
             case LISTOVI: return "listovi";
             case HTZ: return "htz";
             case PADAVINE: return "vrijeme";
@@ -531,6 +532,8 @@ public class Podsjetnik extends BroadcastReceiver {
             case "gorivo": return GORIVO;
             case "sipanje": return SIPANJE;
             case "beton": return BETON;
+            case "cis": return CISTERNA;
+            case "cismj": return MJERENJE;
             case "reg": return REGISTRACIJA;
             case "htz": return HTZ;
             case "kvar": return KVAR;
@@ -620,7 +623,7 @@ public class Podsjetnik extends BroadcastReceiver {
             if (o == UPISI) upisi(c, termin); else if (o == OBROCI && !iskljuceno(c, OBROCI)) obroci(c, n[0], false); else if (o == SATI) sati(c);
             if (termin == DESET && !imaDnevnik(podaci(c), Calendar.getInstance())) dnevnik(c);
             if (termin == TRI || termin == TRI_I_PO) vecere(c, false);
-            if (puniSat(termin)) zadaci(c, false);
+            if (puniSat(termin)) { zadaci(c, false); cisterna(c, termin); }
         }
         zakazi(c); // i poslije paljenja telefona, nove verzije ili promjene sata
     }
@@ -746,6 +749,36 @@ public class Podsjetnik extends BroadcastReceiver {
         } catch (JSONException e) { /* evidencija se ne može pročitati */ }
     }
 
+    /* ---- Gorivo u cisterni: procjenu pravi planCisterne() u cisterna.js, a ovdje se samo gleda šta je do sada nastupilo ---- */
+    /** {prag u litrima, zadnji upis} ili null dok ima dovoljno, ili je označeno da je gorivo poručeno. */
+    static String[] cisterna(String podaci, Calendar sad) {
+        try {
+            JSONObject p = new JSONObject(podaci).optJSONObject("cisPlan");
+            String dan = mjesec(sad) + String.format(Locale.US, "-%02d", sad.get(Calendar.DAY_OF_MONTH)), t = dan + String.format(Locale.US, "T%02d:%02d", sad.get(Calendar.HOUR_OF_DAY), sad.get(Calendar.MINUTE));
+            if (p == null || dan.compareTo(p.optString("cuti")) < 0) return null;
+            for (String prag : new String[] { "3000", "4000", "5000" }) if (!p.optString(prag).isEmpty() && p.optString(prag).compareTo(t) <= 0) return new String[] { prag, p.optString("b") };
+        } catch (JSONException e) { /* nema podataka */ }
+        return null;
+    }
+    static boolean mjeri(String podaci, Calendar sad) {
+        try {
+            JSONObject p = new JSONObject(podaci).optJSONObject("cisPlan");
+            return p != null && !p.optString("mj").isEmpty() && p.optString("mj").compareTo(mjesec(sad) + String.format(Locale.US, "-%02d", sad.get(Calendar.DAY_OF_MONTH))) <= 0;
+        } catch (JSONException e) { return false; }
+    }
+    /** Na 5.000 i 4.000 l jednom, a od 3.000 l svaka dva sata u radnom vremenu. */
+    private static void cisterna(Context c, int termin) {
+        if (iskljuceno(c, CISTERNA)) return;
+        if (termin == DEVET && mjeri(podaci(c), Calendar.getInstance()))
+            nm(c).notify(MJERENJE, gradi(c, "Izmjeri gorivo u cisterni", "Prošla su 3 dana. Dodirni i upiši koliko ima litara.").setContentIntent(otvori(c, 26, "mjerenje")).build());
+        String[] x = cisterna(podaci(c), Calendar.getInstance());
+        if (x == null) return;
+        boolean kraj = x[0].equals("3000");
+        String k = x[1] + ":" + x[0];
+        if (kraj ? termin != OSAM && termin != DESET && termin != PODNE && termin != CETRNAEST && termin != CETIRI : k.equals(pref(c).getString("cisterna", ""))) return;
+        pref(c).edit().putString("cisterna", k).apply();
+        nm(c).notify(CISTERNA, gradi(c, kraj ? "Poruči gorivo: u cisterni je oko 3.000 l ili manje" : "Gorivo u cisterni: manje od " + x[0].charAt(0) + ".000 l", "Po procjeni potrošnje. Dodirni da javiš direktoru i poručiš gorivo.").setContentIntent(otvori(c, 25, "cisterna")).build());
+    }
     private static void dnevnik(Context c) {
         if (iskljuceno(c, DNEVNIK)) return;
         nm(c).notify(DNEVNIK, gradi(c, "Upiši u dnevnik šta se radi", "Dodirni i opiši današnje radove.").setContentIntent(otvori(c, 8, "dnevnik")).build());
@@ -899,6 +932,12 @@ public class Podsjetnik extends BroadcastReceiver {
                 e.apply();
                 continue;
             }
+            if (s.getId() == CISTERNA) {
+                String[] x = cisterna(podaci(c), Calendar.getInstance());
+                if (x == null || !(x[1] + ":" + x[0]).equals(pref(c).getString("cisterna", ""))) nm(c).cancel(CISTERNA);
+                continue;
+            }
+            if (s.getId() == MJERENJE) { if (!mjeri(podaci(c), Calendar.getInstance())) nm(c).cancel(MJERENJE); continue; }
             if (s.getId() == VECERE) { vecere(c, true); continue; }
             if (s.getId() == ZADACI) { zadaci(c, true); continue; }
             if (s.getId() == GORIVO || s.getId() == SIPANJE) continue;

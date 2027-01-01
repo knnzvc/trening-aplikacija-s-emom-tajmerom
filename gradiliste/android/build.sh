@@ -5,6 +5,7 @@
 # PODACI = podaci.js s trasom, predmjerom i armaturom za karticu puta; može i bez njega (ugovoreni posao, ne ide u repozitorij)
 # OSTALI = početni spisak ostalih koji sipaju gorivo, imena odvojena sa |; može i bez njega (imena ne idu u repozitorij)
 # RUTA = početna putanja za kilometražu, npr. {"dom":50,"krug":5,"ture":2,"jednom":[{"ime":"Skladište","km":20}]}; može i bez nje
+# NABAVKA = direktor|ko dovozi gorivo, imena iz imenika; može i bez njih
 # PLATIOCI = imena iz imenika kojima se fakture šalju na plaćanje, odvojena sa |; može i bez njih
 # REGISTRATOR = ime iz imenika kome se šalje poruka kad ističe registracija; može i bez njega
 # POTPIS = putanja do PNG-a s potpisom za PDF, Excel i pozdrav; može i bez njega
@@ -13,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}" "${SIFRA:?}"
 B=build; rm -rf "$B"; mkdir -p "$B"/{cls,assets/fonts,npm}
-cp ../ikona.svg ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js ../fakture.js ../karta.js ../predmjer.js ../recepti.js ../info.js ../masine.js ../dnevnik.js ../listovi.js ../crtezi.js ../knjiga.js ../beton.js ../korak.js ../obracun.js "$B/assets/"; cp -r ../marke ../karta "$B/assets/"; rm "$B/assets/karta/README.md"
+cp ../ikona.svg ../index.html ../app.js ../xlsx.js ../pdf.js ../znakovi.js ../fakture.js ../karta.js ../predmjer.js ../recepti.js ../info.js ../masine.js ../dnevnik.js ../listovi.js ../crtezi.js ../knjiga.js ../beton.js ../korak.js ../cisterna.js ../banka.js ../koverte.js ../lenjir.js ../obracun.js "$B/assets/"; cp -r ../marke ../karta "$B/assets/"; rm "$B/assets/karta/README.md"
 [[ $SIFRA =~ ^[0-9]+$ ]]; echo "self.SIFRA='$SIFRA';" > "$B/assets/sifra.js"
 if [ -n "${PODACI:-}" ]; then cp "$PODACI" "$B/assets/podaci.js"; else echo "self.PODACI=null;" > "$B/assets/podaci.js"; fi
 printf '%s' "${OSTALI:-}" | python3 -c 'import json,sys; l=[x.strip() for x in sys.stdin.read().split("|") if x.strip()]; print("self.OSTALI=" + json.dumps(l or None) + ";")' >> "$B/assets/sifra.js"
@@ -21,6 +22,7 @@ printf '%s' "${REGISTRATOR:-}" | python3 -c 'import json,sys; print("self.REGIST
 printf '%s' "${FIRMA:-}" | python3 -c 'import json,sys; print("self.FIRMA=" + json.dumps(sys.stdin.read().strip()) + ";")' >> "$B/assets/sifra.js"
 printf '%s' "${RUTA:-null}" | python3 -c 'import json,sys; print("self.RUTA=" + json.dumps(json.load(sys.stdin)) + ";")' >> "$B/assets/sifra.js"
 printf '%s' "${PLATIOCI:-}" | python3 -c 'import json,sys; print("self.PLATIOCI=" + json.dumps([x.strip() for x in sys.stdin.read().split("|") if x.strip()]) + ";")' >> "$B/assets/sifra.js"
+printf '%s' "${NABAVKA:-}" | python3 -c 'import json,sys; print("self.NABAVKA=" + json.dumps([x.strip() for x in sys.stdin.read().split("|") if x.strip()]) + ";")' >> "$B/assets/sifra.js"
 [ -z "${POTPIS:-}" ] || echo "self.POTPIS='data:image/png;base64,$(base64 -w0 "$POTPIS")';" >> "$B/assets/sifra.js"
 printf '%s' "${AUTOR:-}" | python3 -c 'import json,sys; print("self.AUTOR=" + json.dumps(sys.stdin.read()) + ";")' >> "$B/assets/sifra.js"
 font(){ # paket, naziv, debljine, verzija, pisma
