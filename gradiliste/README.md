@@ -63,7 +63,7 @@ Gradilište upisuje novo samo, a pita jedino ono što ne može znati (`razvrstaj
 
 ## Potpisani listovi (9.3)
 
-Ime aplikacije na telefonu je „Стройка“. List dnevnika dobija redni broj kad se prvi put štampa i zadržava ga; dan koji je upisan naknadno dobija sljedeći slobodan broj. Kad nadzor potpiše, dan se zaključava sa sadržajem kakav je bio na papiru. Ispravka traži otisak i razlog, raniji sadržaj ostaje sačuvan, a novi list se ponovo potpisuje. Ako dan nije potpisan duže od 3 dana, stiže obavještenje (isto pravilo je u `kasneListovi` i `Podsjetnik.listovi`).
+Ime aplikacije na telefonu je „GRADILO“. List dnevnika dobija redni broj kad se prvi put štampa i zadržava ga; dan koji je upisan naknadno dobija sljedeći slobodan broj. Kad nadzor potpiše, dan se zaključava sa sadržajem kakav je bio na papiru. Ispravka traži otisak i razlog, raniji sadržaj ostaje sačuvan, a novi list se ponovo potpisuje. Ako dan nije potpisan duže od 3 dana, stiže obavještenje (isto pravilo je u `kasneListovi` i `Podsjetnik.listovi`).
 
 Potpis vlasnika se ugrađuje pri pravljenju APK-a (`POTPIS`) i nije u repozitoriju; može se zamijeniti i iz aplikacije, slikom s papira. Serijski broj mašine čita se sa slike pločice istim čitačem kao fakture, na telefonu i bez interneta.
 

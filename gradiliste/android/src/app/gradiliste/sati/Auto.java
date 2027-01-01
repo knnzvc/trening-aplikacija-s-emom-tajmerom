@@ -50,7 +50,7 @@ public class Auto extends BroadcastReceiver {
             if (Voznja.lokacija(c)) return;
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("auto", "Uključi lokaciju u autu", NotificationManager.IMPORTANCE_HIGH));
-            nm.notify(ID, new Notification.Builder(c, "auto").setSmallIcon(R.drawable.znak).setColor(0xff1a3e62).setContentTitle("U autu si. Uključi lokaciju").setContentText("Dodirni i uključi je, da se izmjeri pređeni put.").setAutoCancel(true)
+            nm.notify(ID, new Notification.Builder(c, "auto").setSmallIcon(R.drawable.znak).setColor(0xff10202e).setContentTitle("U autu si. Uključi lokaciju").setContentText("Dodirni i uključi je, da se izmjeri pređeni put.").setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, ID, new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)).build());
         } catch (RuntimeException e) { /* bez dozvole za Bluetooth */ }
     }

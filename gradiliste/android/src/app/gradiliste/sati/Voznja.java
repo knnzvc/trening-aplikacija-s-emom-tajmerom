@@ -73,7 +73,7 @@ public class Voznja extends Service implements LocationListener {
         try {
             NotificationManager nm = getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel(KANAL, "Mjerenje kilometraže", NotificationManager.IMPORTANCE_LOW));
-            startForeground(ID, new Notification.Builder(this, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff1a3e62).setContentTitle("Mjeri kilometražu").setContentText("Isključuje se u aplikaciji, na „Moja kilometraža“.").setOngoing(true)
+            startForeground(ID, new Notification.Builder(this, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff10202e).setContentTitle("Mjeri kilometražu").setContentText("Isključuje se u aplikaciji, na „Moja kilometraža“.").setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, ID, new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)).build());
             if (!ukljuceno(this) || !dozvola(this) || Podsjetnik.odmor(this)) { stopSelf(); return START_NOT_STICKY; }
             if (radi == null) { radi = this; lm = getSystemService(LocationManager.class); trazi(true); h.post(otkucaj); }

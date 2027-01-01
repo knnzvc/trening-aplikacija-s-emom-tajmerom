@@ -295,7 +295,7 @@ function zbir(id, k = mk()) {
 function pozdrav() {
   const t = S.pozdrav.trim(), staro = $('#pozdrav'); if (staro) staro.remove(); if (!t) return;
   const e = document.createElement('div'); e.id = 'pozdrav'; e.setAttribute('aria-hidden', 'true'); 
-  e.innerHTML = `<div class="sr"><div class="zn"><img src="ikona.svg" alt=""></div><b>${t.split(/\s+/).map((r, i) => `<span><i style="animation-delay:${Math.round(450 + Math.min(i, 6) * 80)}ms">${esc(r)}</i></span>`).join(' ')}</b><hr></div><p>est. 2026 by ${potpisImg() ? `<img src="${potpisImg()}" alt="">` : '<em>Knežević</em>'}</p>`;
+  e.innerHTML = `<div class="sr"><div class="zn"><img src="ikona.svg" alt=""></div><strong>GRADILO</strong><b>${t.split(/\s+/).map((r, i) => `<span><i style="animation-delay:${Math.round(450 + Math.min(i, 6) * 80)}ms">${esc(r)}</i></span>`).join(' ')}</b><hr><span class="slog">Tvoje gradilište. Pod kontrolom.</span></div><p>est. 2026 by ${potpisImg() ? `<img src="${potpisImg()}" alt="">` : '<em>Knežević</em>'}</p>`;
   e.onanimationend = x => { if (x.target === e) e.remove(); }; document.body.append(e);
 }
 let tt;
@@ -403,7 +403,7 @@ function vFakture() {
   const o = otvoreneFakture().sort((a, b) => a.dan < b.dan ? -1 : 1), p = (S.fakture || []).filter(f => f.placeno && f.placeno.slice(0, 7) === mk()).sort((a, b) => a.placeno < b.placeno ? 1 : -1), pl = platioci(), V = esc(S.valuta), dug = dugovi().filter(x => x.n);
   const red = f => `<div class="li"><button class="who num" data-a="faktura" data-id="${f.id}" data-f="fk${f.id}"><span class="g"><b>${esc(f.firma)}</b><small>${[f.broj ? `br. ${esc(f.broj)}` : '', f.datum && !f.provjeri ? `od ${dmy(f.datum)}` : `upisana ${dmy(f.dan)}`, !f.placeno && f.rok && !f.provjeri ? `<span${f.rok < danasIso() ? ' class="bad"' : ''}>rok ${dmy(f.rok)}</span>` : '', !f.placeno && uplaceno(f) ? `uplaćeno ${iznos(uplaceno(f))} ${V}` : '', f.provjeri ? '<span class="bad">provjeri pročitano</span>' : '', f.placeno ? `plaćena ${dmy(f.placeno)}${f.javljeno ? ', javljeno firmi' : ''}` : poslata(f) ? `poslana: ${pl.filter((_, i) => (f.poslano || {})[i]).map(x => esc(x.ime)).join(', ')}` : '<span class="bad">još nije poslana</span>'].filter(Boolean).join('<br>')}</small></span>${f.iznos ? `<b>${iznos(f.placeno ? f.iznos : ostaloDuga(f))} ${V}</b>` : ''}</button>
     <div class="row kv">${f.placeno ? (f.javljeno ? '' : `<button data-a="fakfirmi" data-id="${f.id}">Javi firmi</button>`) : `<button class="vb" data-a="faktura" data-id="${f.id}">${VB}${poslata(f) ? 'Podsjeti ili pošalji' : 'Pošalji na plaćanje'}</button><button data-a="fakplacena" data-id="${f.id}" aria-label="Plaćena je: ${esc(nazivFakture(f))}">Plaćena je</button>`}</div></div>`;
-  return `${vrstaTroska()}<div class="sec">${objasni('fak', '<h2>Fakture saradnika</h2>', `Uslikaj fakturu, izaberi sliku ili PDF. ${N && N.pdfPages ? 'Kad ti faktura stigne na Viber ili mail, ili je otvoriš u PDF čitaču, dodirni „Podijeli“ i izaberi Стройка. ' : ''}Tada se sama upiše, a iznos, broj i rok se pročitaju s nje. Podsjetnik stiže svaki dan dok je ne pošalješ, a poslije toga svaka 3 dana dok ne označiš da je plaćena.`, !(S.fakture || []).length)}${(S.fakture || []).length ? `<dl class="uk num"><dt><b>Ukupan dug</b></dt><dd><b>${iznos(r2(dug.reduce((z, x) => z + x.dug, 0)))} ${V}</b></dd></dl>${dug.some(x => x.bez) ? `<p class="bad">Bez upisanog iznosa: ${dug.reduce((z, x) => z + x.bez, 0)}</p>` : ''}` : ''}<button class="pri" data-a="novafaktura">Dodaj fakturu</button>${(S.fakture || []).length ? '<button data-a="dugovi">Dug po firmama</button>' : ''}<button data-a="platioci">Kome šaljem na plaćanje</button></div>
+  return `${vrstaTroska()}<div class="sec">${objasni('fak', '<h2>Fakture saradnika</h2>', `Uslikaj fakturu, izaberi sliku ili PDF. ${N && N.pdfPages ? 'Kad ti faktura stigne na Viber ili mail, ili je otvoriš u PDF čitaču, dodirni „Podijeli“ i izaberi GRADILO. ' : ''}Tada se sama upiše, a iznos, broj i rok se pročitaju s nje. Podsjetnik stiže svaki dan dok je ne pošalješ, a poslije toga svaka 3 dana dok ne označiš da je plaćena.`, !(S.fakture || []).length)}${(S.fakture || []).length ? `<dl class="uk num"><dt><b>Ukupan dug</b></dt><dd><b>${iznos(r2(dug.reduce((z, x) => z + x.dug, 0)))} ${V}</b></dd></dl>${dug.some(x => x.bez) ? `<p class="bad">Bez upisanog iznosa: ${dug.reduce((z, x) => z + x.bez, 0)}</p>` : ''}` : ''}<button class="pri" data-a="novafaktura">Dodaj fakturu</button>${(S.fakture || []).length ? '<button data-a="dugovi">Dug po firmama</button>' : ''}<button data-a="platioci">Kome šaljem na plaćanje</button></div>
     ${o.length ? `<h2>Neplaćene (${o.length})</h2><div class="gr">${o.map(red).join('')}</div>` : '<p class="m">Nema neplaćenih faktura.</p>'}${p.length ? `<h2>Plaćene u ${MJ_U[cur.m]} (${p.length})</h2><div class="gr">${p.map(red).join('')}</div>` : ''}`;
 }
 const MJ_U = ['januaru', 'februaru', 'martu', 'aprilu', 'maju', 'junu', 'julu', 'avgustu', 'septembru', 'oktobru', 'novembru', 'decembru'];
@@ -591,7 +591,7 @@ function crtajEkran() {
   const novac = grupa === 'novac'; if (uNovcu && !novac) vidi = false; uNovcu = novac; // Mjesec je i u Šihterici: tamo je otvoren, a iznosi su sakriveni
   document.body.className = tab === 'pocetna' ? 'poc' : '';
   $('#top').className = poDanu ? 'zuto' : '';
-  $('#top').innerHTML = `<div class="w">${tab === 'pocetna' ? `<button class="zup" data-a="tab" data-v="vise" data-f="pvise" aria-label="Podešavanja">${ZUPC}</button><div class="t"><h1>Стройка</h1><span>${DANAS()}${T.y}.</span></div>` : tab === 'info' ? `${infoPod ? '<button data-a="infoNazad" data-f="p-" aria-label="Nazad">‹</button>' : '<i></i>'}<div class="t"><h1>${esc(infoNaslov()[0])}</h1><span>${esc(infoNaslov()[1])}</span></div>` : tab === 'vise' ? '<i></i><h1 class="t">Podešavanja</h1>' : tab === 'todo' ? `<i></i><div class="t"><h1>TO DO</h1><span>${DAN[new Date(T.y, T.m, T.d).getDay()]}, ${T.d}.${T.m + 1}.${T.y}.</span></div>` : `<button data-a="pomak" data-v="-1" data-f="p-" aria-label="${poDanu ? 'Prethodni dan' : 'Prethodni mjesec'}">‹</button>
+  $('#top').innerHTML = `<div class="w">${tab === 'pocetna' ? `<button class="zup" data-a="tab" data-v="vise" data-f="pvise" aria-label="Podešavanja">${ZUPC}</button><div class="t"><h1 class="logo"><img src="ikona.svg" alt="">GRADILO</h1><span>${DANAS()}${T.y}.</span></div>` : tab === 'info' ? `${infoPod ? '<button data-a="infoNazad" data-f="p-" aria-label="Nazad">‹</button>' : '<i></i>'}<div class="t"><h1>${esc(infoNaslov()[0])}</h1><span>${esc(infoNaslov()[1])}</span></div>` : tab === 'vise' ? '<i></i><h1 class="t">Podešavanja</h1>' : tab === 'todo' ? `<i></i><div class="t"><h1>TO DO</h1><span>${DAN[new Date(T.y, T.m, T.d).getDay()]}, ${T.d}.${T.m + 1}.${T.y}.</span></div>` : `<button data-a="pomak" data-v="-1" data-f="p-" aria-label="${poDanu ? 'Prethodni dan' : 'Prethodni mjesec'}">‹</button>
     <div class="t">${poDanu ? `<h1>${cur.d}. ${MJ[cur.m].toLowerCase()} ${cur.y}.</h1><span>${isT() ? 'danas, ' : ''}${DAN[dt.getDay()]}</span>` : `<h1>${naziv(mk())}.</h1><span>${{ spisak: traze ? 'ko traži posao' : 'spisak radnika', mjesec: 'pregled mjeseca', troskovi: 'troškovi', fakture: 'žiralno, fakture saradnika', kes: 'keš za preuzimanje', dnevnik: 'dnevnik radova', gorivo: 'gorivo', kvarovi: 'kvarovi', vozila: 'vozila i mašine' }[tab]}</span>`}</div>
     <button data-a="pomak" data-v="1" data-f="p+" aria-label="${poDanu ? 'Sljedeći dan' : 'Sljedeći mjesec'}">›</button>`}${zvonce()}</div>`;
   if (poDanu) doba = kojeDoba();
@@ -1063,15 +1063,15 @@ async function slikaKes() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   await Promise.all(['600', '800'].map(d => document.fonts.load(`${d} 40px Montserrat`, 'Plaćš')));
   const t = (s, X, y, vel, boja, deb = 600, kraj = 'left', sir = W) => { g.fillStyle = boja; g.textAlign = kraj; do g.font = `${deb} ${vel}px ${F}`; while (g.measureText(s).width > sir && (vel -= 2) > 16); g.fillText(s, X, y); };
-  g.fillStyle = '#e0ebf5'; g.fillRect(0, 0, W, H); g.fillStyle = '#1a3e62'; g.fillRect(0, 0, W, 450);
-  t(`Keš, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 100, 48, '#fff', 800); t('Ukupno keša za preuzeti', 60, 200, 36, '#c3d9ec');
-  t(`${KM(x.uk, x.uk2)} ${v1}`, 60, 305, 92, '#fff', 800, 'left', W - 120); if (dva) t(`${E(x.uk, x.uk2)} EUR`, 60, 390, 56, '#c3d9ec', 800, 'left', W - 120);
-  t(v1, dva ? 770 : 1020, 520, 32, '#51647a', 600, 'right'); if (dva) t('EUR', 1020, 520, 32, '#51647a', 600, 'right');
+  g.fillStyle = '#e7ebef'; g.fillRect(0, 0, W, H); g.fillStyle = '#10202e'; g.fillRect(0, 0, W, 450);
+  t(`Keš, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 100, 48, '#fff', 800); t('Ukupno keša za preuzeti', 60, 200, 36, '#ccd5dd');
+  t(`${KM(x.uk, x.uk2)} ${v1}`, 60, 305, 92, '#fff', 800, 'left', W - 120); if (dva) t(`${E(x.uk, x.uk2)} EUR`, 60, 390, 56, '#ccd5dd', 800, 'left', W - 120);
+  t(v1, dva ? 770 : 1020, 520, 32, '#56646f', 600, 'right'); if (dva) t('EUR', 1020, 520, 32, '#56646f', 600, 'right');
   [...x.l.map(y => [`${y.red ? 'Plate i redovni troškovi' : 'Plate u kešu'}${y.m ? `, ${zaMj(y.m)}` : ''}`, y.plate, y.plate2]), ...x.tr, ['Ukupno', x.uk, x.uk2]].forEach(([n, a, b], i, svi) => {
-    const y = 545 + i * 105, jak = i === svi.length - 1; g.fillStyle = jak ? '#3e6c9f' : '#fff'; g.fillRect(40, y, W - 80, 95); const boja = jak ? '#fff' : '#14293f', d = jak ? 800 : 600;
+    const y = 545 + i * 105, jak = i === svi.length - 1; g.fillStyle = jak ? '#33485c' : '#fff'; g.fillRect(40, y, W - 80, 95); const boja = jak ? '#fff' : '#10202e', d = jak ? 800 : 600;
     t(n, 60, y + 61, 38, boja, d, 'left', dva ? 460 : 640); t(KM(a, b), dva ? 770 : 1020, y + 61, 38, boja, d, 'right', 235); if (dva) t(E(a, b), 1020, y + 61, 38, boja, d, 'right', 225);
   });
-  t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905 + vise, 28, '#51647a'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965 + vise, 30, '#a3200d');
+  t(`Stanje na dan ${T.d}.${T.m + 1}.${T.y}.`, 60, 905 + vise, 28, '#56646f'); if (fali) t('Iznos za plate još nije potpun, nekim radnicima fale podaci.', 60, 965 + vise, 30, '#a3200d');
   preuzmi(`Kes-${mk()}.png`, Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), z => z.charCodeAt(0)), PNG);
 }
 /* ---- Kolektivni godišnji odmor. S.odmor: {od, do}, oba dana uračunata. Dok traje, i na telefonu (Podsjetnik.odmor u Javi) i na zvoncetu stižu samo obavještenja o registraciji vozila. ---- */
@@ -1360,7 +1360,7 @@ function vSipac() {
     <p class="num">${p.veza.radi && t ? radi ? `<b class="dobro">Povezano ✓</b> Upisi stižu sami. ${zadnje}` : zadnje : p.veza.radi ? '' : 'Čeka se da čovjek koji sipa zalijepi pozivnicu u aplikaciju Гориво.'}${vezaKod === 0 ? ' Sada nema interneta, pa će novo stići čim ga bude.' : ''}</p>${zaKasnije()}
     <button class="vb" data-a="pozivnica">${VB}Pošalji pozivnicu na Viber</button><button data-a="prekinivezu">Prekini vezu</button></div>`;
   return `<div class="sec"><h2>Gorivo s drugog telefona</h2><p>Čovjek koji sipa upisuje litre u aplikaciju Гориво na svom telefonu, a ovdje se upisuju same.</p>${N.vezaUzmi ? '<button class="pri" data-a="vezatel">Poveži telefone</button>' : ''}
-    <details${N.vezaUzmi && !p.spisak && !t ? '' : ' open'}><summary>Bez povezivanja, preko Vibera</summary><div class="f"><p class="m">Pošalji mu spisak imena, a on će tebi poslati fajl s gorivom. Dodirni taj fajl u Viberu i izaberi Стройка.</p>
+    <details${N.vezaUzmi && !p.spisak && !t ? '' : ' open'}><summary>Bez povezivanja, preko Vibera</summary><div class="f"><p class="m">Pošalji mu spisak imena, a on će tebi poslati fajl s gorivom. Dodirni taj fajl u Viberu i izaberi GRADILO.</p>
     ${p.spisak ? `<p class="num">Spisak imena si mu zadnji put slao ${dmy(p.spisak)}${novih ? ` Od tada: ${rijec(novih, 'novo ime', 'nova imena', 'novih imena')}, pošalji mu ga ponovo.` : ''}</p>` : ''}${zaKasnije()}
     <button class="vb" data-a="saljispisak">${VB}Pošalji mu spisak imena</button><button data-a="ucitajgorivo">Učitaj fajl s gorivom</button></div></details></div>`;
 }
@@ -1500,7 +1500,7 @@ function izImenika(ime, imenik) {
 }
 self.imenik = svi => {
   vani = 0; if (trazimBroj) { const f = trazimBroj; trazimBroj = null; return f(svi); } if (trazimReg) return nadjenReg(svi); if (dlg.open) return;
-  if (!svi) return otvori('<div class="f"><h2>Imenik nije dozvoljen</h2><p>Da bih našao brojeve, dozvoli pristup kontaktima: postavke telefona, Aplikacije, Стройка, Dozvole, Kontakti. Broj možeš upisati i sam, na „Izmijeni“ kod radnika.</p><button class="pri" data-a="zatvori">U redu</button></div>');
+  if (!svi) return otvori('<div class="f"><h2>Imenik nije dozvoljen</h2><p>Da bih našao brojeve, dozvoli pristup kontaktima: postavke telefona, Aplikacije, GRADILO, Dozvole, Kontakti. Broj možeš upisati i sam, na „Izmijeni“ kod radnika.</p><button class="pri" data-a="zatvori">U redu</button></div>');
   const im = svi.map(k => ({ ...k, r: rijeci(k.ime) })), l = S.radnici.filter(r => !r.arhiva).sort(poImenu).map(r => ({ r, n: izImenika(r.ime, im) }));
   const red = ({ r, n }) => {
     const t = n.filter(x => x.tacno), sam = r.tel || (t.length === 1 ? t[0].broj : ''), op = r.tel && !n.some(x => x.broj === r.tel) ? [{ ime: 'Sadašnji broj', broj: r.tel }, ...n] : n;
@@ -1570,16 +1570,16 @@ const najTekst = x => `${x.ime}, čestitke! ${MJ[cur.m]} ${cur.y}: ${x.sati ? `n
 function slikaNajboljeg(x) {
   const W = 1080, prvi = (new Date(cur.y, cur.m, 1).getDay() + 6) % 7, red = Math.ceil((prvi + dana()) / 7), T0 = 640, H = T0 + red * 112 + 150, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const t = (s, X, y, vel, boja, deb = 600, kraj = 'left', sir = W - 120) => { g.fillStyle = boja; g.textAlign = kraj; do g.font = `${deb} ${vel}px Montserrat, Arimo, sans-serif`; while (g.measureText(s).width > sir && (vel -= 2) > 16); g.fillText(s, X, y); };
-  g.fillStyle = '#e0ebf5'; g.fillRect(0, 0, W, H); g.fillStyle = '#1a3e62'; g.fillRect(0, 0, W, 520);
-  t(`Radnik mjeseca, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 95, 40, '#c3d9ec'); t(x.ime, 60, 190, 76, '#fff', 800); t(velikoSlovo(najZa(x)), 60, 260, 38, '#c3d9ec');
+  g.fillStyle = '#e7ebef'; g.fillRect(0, 0, W, H); g.fillStyle = '#10202e'; g.fillRect(0, 0, W, 520);
+  t(`Radnik mjeseca, ${MJ[cur.m].toLowerCase()} ${cur.y}.`, 60, 95, 40, '#ccd5dd'); t(x.ime, 60, 190, 76, '#fff', 800); t(velikoSlovo(najZa(x)), 60, 260, 38, '#ccd5dd');
   const sati = `${fmt(x.z.sati)} h`, na = rijec(x.z.dan, 'dan', 'dana', 'dana') + ' na poslu';
   if (x.zar) { t(`${money(x.z.zar)} ${S.valuta}`, 60, 390, 96, '#fff', 800); t(x.z.sati ? `${sati}, ${na}` : na, 60, 465, 44, '#fff'); } else { t(sati, 60, 390, 110, '#fff', 800); t(na, 60, 465, 44, '#fff'); }
-  const s = (W - 80) / 7; ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'].forEach((d, i) => t(d, 40 + s * (i + .5), 600, 30, '#51647a', 600, 'center'));
+  const s = (W - 80) / 7; ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'].forEach((d, i) => t(d, 40 + s * (i + .5), 600, 30, '#56646f', 600, 'center'));
   for (let d = 1; d <= dana(); d++) {
-    const i = prvi + d - 1, X = 40 + (i % 7) * s + 5, y = T0 + Math.floor(i / 7) * 112, dan = mj().dani[d] || {}, tu = x.id in dan; g.fillStyle = tu ? '#3e6c9f' : '#fff'; g.fillRect(X, y, s - 10, 102);
-    t(`${d}.`, X + 10, y + 32, 24, tu ? '#dbe8f4' : '#51647a'); if (tu) t(dan[x.id] == null ? '✓' : `${fmt(dan[x.id])} h`, X + s / 2 - 5, y + 80, 40, '#fff', 800, 'center', s - 24);
+    const i = prvi + d - 1, X = 40 + (i % 7) * s + 5, y = T0 + Math.floor(i / 7) * 112, dan = mj().dani[d] || {}, tu = x.id in dan; g.fillStyle = tu ? '#33485c' : '#fff'; g.fillRect(X, y, s - 10, 102);
+    t(`${d}.`, X + 10, y + 32, 24, tu ? '#e7ebef' : '#56646f'); if (tu) t(dan[x.id] == null ? '✓' : `${fmt(dan[x.id])} h`, X + s / 2 - 5, y + 80, 40, '#fff', 800, 'center', s - 24);
   }
-  t(`${x.z.kor ? `U zbiru je i korekcija ${predznak(x.z.kor)} h. ` : ''}Čestitamo i hvala na trudu!`, W / 2, H - 60, 38, '#1a3e62', 800, 'center'); return c.toDataURL('image/png');
+  t(`${x.z.kor ? `U zbiru je i korekcija ${predznak(x.z.kor)} h. ` : ''}Čestitamo i hvala na trudu!`, W / 2, H - 60, 38, '#10202e', 800, 'center'); return c.toDataURL('image/png');
 }
 async function formaNajbolji() {
   const y = dlg.open && dlg.querySelector('.naj') ? dlg.scrollTop : 0;
