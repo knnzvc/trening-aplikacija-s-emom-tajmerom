@@ -7,3 +7,4 @@ gorivo/android/build/
 *.p12
 .env
 moje.js
+metar/android/build/
