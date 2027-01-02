@@ -99,8 +99,8 @@ public class Main extends Activity {
     /** Pozivi iz app.js; stižu na pozadinskoj niti. */
     class Bridge {
         /** Mjerenje uživo, bez kartice. */
-        @JavascriptInterface public void uzivo() {
-            runOnUiThread(new Runnable() { @Override public void run() { startActivity(new Intent(Main.this, Uzivo.class)); } });
+        @JavascriptInterface public void uzivo(final boolean daljina) {
+            runOnUiThread(new Runnable() { @Override public void run() { startActivity(new Intent(Main.this, Uzivo.class).putExtra("daljina", daljina)); } });
         }
         /** Slika s ucrtanim mjerama, JPEG u base64; kome ide, bira čovjek. */
         @JavascriptInterface public void podijeli(String slika) {

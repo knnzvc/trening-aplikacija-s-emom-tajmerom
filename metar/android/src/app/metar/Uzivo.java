@@ -29,7 +29,12 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
     static class Duz { float ax, ay, bx, by, metara; boolean vidi, ziva; }
     /** Gotova mjera. Oba kraja vise o istom sidru, pa se dužina više ne mijenja ni kad ARCore popravlja svoju sliku prostora. */
     static class Mjera { Anchor sidro; float[] a = new float[3], b; float metara; }
-    static class Scena { List<Duz> duzi = new ArrayList<>(); boolean pogodak, miran, ceka, postavljeno, zapoceto; int gotovih; float zadnja = -1; String poruka = ""; }
+    /** Izmjerena daljina: meta je zapisana prema sidru na mjestu s kojeg je gađana. */
+    static class Meta { Anchor sidro; float[] p; float metara; }
+    /** Pravac dodira: odakle i kuda, prema sidru na tom mjestu. */
+    static class Zraka { Anchor sidro; float[] smjer; float greska; }
+    static class Znak { float x, y; String tekst; }
+    static class Scena { List<Duz> duzi = new ArrayList<>(); List<Znak> znakovi = new ArrayList<>(); String broj; boolean daljina; boolean pogodak, miran, ceka, postavljeno, zapoceto; int gotovih; float zadnja = -1; String poruka = ""; }
 
     private GLSurfaceView gl;
     private Crtez crtez;
@@ -41,7 +46,18 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
     private int tekstura, program, sirina = 1, visina = 1;
     private boolean noviProzor;
     private final FloatBuffer ndc = spremi(-1, -1, 1, -1, -1, 1, 1, 1), uv = spremi(0, 0, 0, 0, 0, 0, 0, 0);
+    private volatile boolean rezimDaljina;
+    private Button rDuzina, rDaljina;
+    /** Dodir koji čeka obradu: x i y na ekranu i greška prsta u pikselima. */
+    private volatile float[] dodir;
+
     /* Samo GL nit */
+    private static final int KADROVA = 9;
+    private final List<Meta> mete = new ArrayList<>();
+    private Zraka prva, gadjana;
+    private final List<Float> daljine = new ArrayList<>();
+    private int kadar;
+    private String napomena = "";
     private final List<Mjera> mjere = new ArrayList<>();
     private Anchor pocetak;
     private final Smirivac smirivac = new Smirivac();
@@ -56,7 +72,7 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
     private volatile boolean hocuTacku, bezZive;
     /** Uvećanje slike oko nišana. ARCore prati prostor samo glavnom kamerom, pa je ovo digitalni zum: pomaže da se kraj tačno pogodi. */
     private volatile float zum = 1;
-    static final float NAJVECI_ZUM = 6;
+    static final float NAJVECI_ZUM = 8;
     private final Button[] zumovi = new Button[3];
 
     static FloatBuffer spremi(float... v) { FloatBuffer b = ByteBuffer.allocateDirect(v.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); b.put(v).position(0); return b; }
@@ -90,8 +106,21 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
         final ScaleGestureDetector prsti = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector d) { zumiraj(zum * d.getScaleFactor()); return true; }
         });
-        crtez.setOnTouchListener(new View.OnTouchListener() { @Override public boolean onTouch(View v, MotionEvent e) { prsti.onTouchEvent(e); return true; } });
+        final GestureDetector kratko = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onSingleTapUp(MotionEvent e) { if (rezimDaljina) dodir = new float[] { e.getX(), e.getY(), dp(5) }; return true; }
+        });
+        crtez.setOnTouchListener(new View.OnTouchListener() { @Override public boolean onTouch(View v, MotionEvent e) { prsti.onTouchEvent(e); if (!prsti.isInProgress()) kratko.onTouchEvent(e); return true; } });
         zumiraj(1);
+        LinearLayout rezim = new LinearLayout(this);
+        rDuzina = dugme("Dužina", false); rDaljina = dugme("Daljina", false);
+        for (final Button b : new Button[] { rDuzina, rDaljina }) {
+            b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { rezim(b == rDaljina); } });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(112), dp(48));
+            lp.setMargins(dp(4), 0, dp(4), 0);
+            rezim.addView(b, lp);
+        }
+        rezim.setPadding(0, dp(12), 0, 0);
+        slika.addView(rezim, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         poruka = tekst(17, CRNA);
         poruka.setMinLines(2);
@@ -102,10 +131,15 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
         ponisti = dugme("Poništi", false);
         posalji = dugme("Pošalji sliku", false);
         Button nazad = dugme("Nazad", false);
-        oznaci.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { hocuTacku = true; } });
+        oznaci.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (rezimDaljina) dodir = new float[] { sirina / 2f, visina / 2f, 5 }; else hocuTacku = true; } });
         ponisti.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             gl.queueEvent(new Runnable() { @Override public void run() { 
                 cekaOd = 0; prikazano = -1;
+                if (rezimDaljina) {
+                    napomena = "";
+                    if (gadjana != null || prva != null) odustani(); else if (!mete.isEmpty()) mete.remove(mete.size() - 1).sidro.detach();
+                    return;
+                }
                 if (pocetak != null) { pocetak.detach(); pocetak = null; }
                 else if (!mjere.isEmpty()) { Mjera m = mjere.remove(mjere.size() - 1); pocetak = m.sidro; } // ostaje prvi kraj, drugi se bira ponovo
              } });
@@ -134,16 +168,24 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
         sve.addView(slika, new LinearLayout.LayoutParams(-1, 0, 1));
         sve.addView(dolje, new LinearLayout.LayoutParams(-1, -2));
         setContentView(sve);
+        rezim(state == null ? getIntent().getBooleanExtra("daljina", false) : state.getBoolean("daljina"));
         prikazi(new Scena());
     }
 
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("daljina", rezimDaljina); }
+    private void rezim(boolean daljina) {
+        rezimDaljina = daljina; dodir = null; hocuTacku = false;
+        izabrano(rDuzina, !daljina); izabrano(rDaljina, daljina);
+    }
+    private static void izabrano(Button b, boolean da) {
+        ((android.graphics.drawable.GradientDrawable) ((android.graphics.drawable.RippleDrawable) b.getBackground()).getDrawable(0)).setColor(da ? CRNA : ZUTA);
+        b.setTextColor(da ? BIJELA : CRNA);
+        b.setSelected(da);
+    }
     private void zumiraj(float z) {
         zum = Math.max(1, Math.min(NAJVECI_ZUM, z));
         for (int i = 0; i < 3; i++) {
-            boolean ovaj = Math.abs(zum - (1 << i)) < .05f;
-            ((android.graphics.drawable.GradientDrawable) ((android.graphics.drawable.RippleDrawable) zumovi[i].getBackground()).getDrawable(0)).setColor(ovaj ? CRNA : ZUTA);
-            zumovi[i].setTextColor(ovaj ? BIJELA : CRNA);
-            zumovi[i].setSelected(ovaj);
+            izabrano(zumovi[i], Math.abs(zum - (1 << i)) < .05f);
         }
     }
     private TextView tekst(int sp, int boja) { TextView t = new TextView(this); t.setTextSize(sp); t.setTextColor(boja); return t; }
@@ -165,10 +207,10 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void prikazi(Scena s) {
-        broj.setText(s.zadnja < 0 ? "–" : "oko " + pise(s.zadnja));
+        broj.setText(s.broj != null ? s.broj : s.zadnja < 0 ? "–" : "oko " + pise(s.zadnja));
         if (!s.poruka.contentEquals(poruka.getText())) poruka.setText(s.poruka);
         if (s.postavljeno) oznaci.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        String t = s.ceka ? "Drži mirno…" : s.zapoceto ? "Označi kraj" : "Označi početak";
+        String t = s.ceka ? "Drži mirno…" : s.daljina ? "Izmjeri do nišana" : s.zapoceto ? "Označi kraj" : "Označi početak";
         if (!t.contentEquals(oznaci.getText())) oznaci.setText(t);
         ukljuci(oznaci, s.pogodak && !s.ceka); ukljuci(ponisti, s.zapoceto || s.gotovih > 0); ukljuci(posalji, s.gotovih > 0);
         crtez.scena = s;
@@ -200,7 +242,7 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
         catch (UnavailableException | RuntimeException e) { kraj("Mjerenje uživo se ne može pokrenuti. Ažuriraj „Google Play usluge za AR“ i probaj opet."); return; }
         try { sesija.resume(); } catch (CameraNotAvailableException | RuntimeException e) { kraj("Kamera je zauzeta. Zatvori druge aplikacije koje je koriste."); return; }
         noviProzor = true;
-        gl.queueEvent(new Runnable() { @Override public void run() { smirivac.ponovo(); povrsina = null; cekaOd = 0; } });
+        gl.queueEvent(new Runnable() { @Override public void run() { smirivac.ponovo(); povrsina = null; cekaOd = 0; odustani(); } });
         gl.onResume();
     }
     private void kraj(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); finish(); }
@@ -255,8 +297,9 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
             if (f.getTimestamp() == 0) return; // kamera se tek pali
             zumKadra = zum; // ista vrijednost za sliku i linije
             pozadina(f);
-            izmjeri(s, f, scena);
-            for (Duz d : scena.duzi) if (d.vidi && !(d.ziva && bezZive)) nacrtaj(d); // u istom kadru kad i slika, da linije ne plivaju po njoj
+            if (rezimDaljina) daljinomjer(s, f, scena); else izmjeri(s, f, scena);
+            for (Duz d : scena.duzi) if (d.vidi && !(d.ziva && bezZive)) nacrtaj(d);
+            for (Znak z : scena.znakovi) krst(z.x, z.y); // u istom kadru kad i slika, da linije ne plivaju po njoj
         } catch (CameraNotAvailableException e) { scena.poruka = "Kamera nije dostupna. Vrati se nazad i probaj opet."; }
         catch (RuntimeException e) { pozadina(null); return; } // ovaj kadar se preskače, a ostaje zadnja slika
         runOnUiThread(new Runnable() { @Override public void run() { if (!isFinishing()) prikazi(scena); } });
@@ -295,6 +338,21 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
         }
         GLES20.glDisable(GLES20.GL_BLEND);
     }
+    /** Izmjerena meta: krst s prazninom u sredini, da se vidi šta je gađano. */
+    private void krst(float x, float y) {
+        GLES20.glUseProgram(linije);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        for (int i = 0; i < 2; i++) {
+            int b = i == 0 ? CRNA : ZUTA;
+            GLES20.glUniform4f(GLES20.glGetUniformLocation(linije, "b"), (b >> 16 & 255) / 255f, (b >> 8 & 255) / 255f, (b & 255) / 255f, 1);
+            for (int j = -1; j < 2; j += 2) {
+                potez(x + j * dp(5), y, x + j * dp(15), y, dp(i == 0 ? 6 : 3) / 2f);
+                potez(x, y + j * dp(5), x, y + j * dp(15), dp(i == 0 ? 6 : 3) / 2f);
+            }
+        }
+        GLES20.glDisable(GLES20.GL_BLEND);
+    }
     private void potez(float ax, float ay, float bx, float by, float h) {
         float[] q = cetverougao(ax, ay, bx, by, h + .5f, sirina, visina);
         int p = GLES20.glGetAttribLocation(linije, "p"), t = GLES20.glGetAttribLocation(linije, "t");
@@ -311,6 +369,104 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
         for (int i = 0; i < 8; i += 2) { q[i] = q[i] / w * 2 - 1; q[i + 1] = 1 - q[i + 1] / v * 2; }
         return q;
     }
+
+    /* --- Daljinomjer --- */
+    private void odustani() {
+        if (prva != null) prva.sidro.detach();
+        if (gadjana != null) gadjana.sidro.detach();
+        prva = gadjana = null;
+        daljine.clear();
+    }
+    private void daljinomjer(Session ses, Frame f, Scena s) {
+        Camera k = f.getCamera();
+        boolean radi = k.getTrackingState() == TrackingState.TRACKING;
+        float[] v = new float[16], p = new float[16], pv = new float[16], d = dodir;
+        dodir = null;
+        s.daljina = true;
+        if (radi) {
+            k.getViewMatrix(v, 0);
+            k.getProjectionMatrix(p, 0, .05f, 1000f);
+            Matrix.multiplyMM(pv, 0, p, 0, v, 0);
+            uvecaj(pv, zumKadra);
+            if (d != null && gadjana == null) {
+                Pose mjesto = k.getDisplayOrientedPose();
+                gadjana = new Zraka();
+                gadjana.sidro = ses.createAnchor(mjesto);
+                gadjana.smjer = Daljina.pravac(p, zumKadra, d[0] / sirina * 2 - 1, 1 - d[1] / visina * 2);
+                gadjana.greska = (float) Math.hypot(Daljina.PRACENJE, d[2] / (p[0] * sirina / 2 * zumKadra)); // zum smanjuje grešku prsta
+                daljine.clear(); kadar = 0; napomena = "";
+            }
+            if (gadjana != null && f.getTimestamp() != zadnjiKadar) {
+                // Ruka se za to vrijeme malo pomjeri, pa se svaki put gađa isto mjesto u prostoru, a ne ista tačka ekrana
+                float do_ = daljine.isEmpty() ? 4 : daljine.get(daljine.size() - 1);
+                Duz e = new Duz();
+                float[] cilj = gadjana.sidro.getPose().transformPoint(puta(gadjana.smjer, do_)), o = gadjana.sidro.getPose().getTranslation();
+                if (naEkran(pv, cilj, cilj, e, sirina, visina)) {
+                    HitResult h = prviPogodak(f, sirina / 2f + (e.ax - sirina / 2f) / zumKadra, visina / 2f + (e.ay - visina / 2f) / zumKadra);
+                    if (h != null) daljine.add(Smirivac.razmak(o, h.getHitPose().getTranslation()));
+                }
+                if (++kadar >= KADROVA) { zavrsi(); s.postavljeno = true; }
+            }
+            zadnjiKadar = f.getTimestamp();
+        } else if (gadjana != null) { gadjana.sidro.detach(); gadjana = null; }
+
+        for (Meta m : mete) {
+            s.broj = "oko " + Daljina.pise(m.metara);
+            float[] q = m.sidro.getPose().transformPoint(m.p);
+            Duz e = new Duz();
+            if (!radi || !naEkran(pv, q, q, e, sirina, visina)) continue;
+            Znak z = new Znak();
+            z.x = e.ax; z.y = e.ay; z.tekst = Daljina.pise(m.metara);
+            s.znakovi.add(z);
+        }
+        if (s.broj == null || prva != null) s.broj = "–";
+        s.pogodak = s.miran = radi;
+        s.ceka = gadjana != null;
+        s.zapoceto = prva != null;
+        s.gotovih = mete.size();
+        if (!radi) { s.poruka = razlog(k.getTrackingFailureReason()); return; }
+        if (prva != null) {
+            Pose o = prva.sidro.getPose();
+            // Sa strane se prvi pravac vidi kao crta: isto mjesto je negdje na njoj
+            dodaj(s, pv, o.transformPoint(puta(prva.smjer, 3)), o.transformPoint(puta(prva.smjer, 500)), 0, true, true);
+            float korak = Smirivac.razmak(o.getTranslation(), k.getPose().getTranslation());
+            s.poruka = (napomena.isEmpty() ? "Daleko je. Zakorači u stranu pa dodirni isto mjesto, ono je na crvenoj crti." : napomena) + " Pomak: " + pise(korak);
+        } else s.poruka = s.ceka ? "Mjerim…" : !napomena.isEmpty() ? napomena : "Zumiraj i dodirni mjesto do kojeg mjeriš.";
+    }
+    private static float[] puta(float[] a, float t) { return new float[] { a[0] * t, a[1] * t, a[2] * t }; }
+
+    private void zavrsi() {
+        Zraka z = gadjana;
+        gadjana = null;
+        Daljina r = Daljina.izbliza(daljine, KADROVA);
+        daljine.clear();
+        if (!r.valja) {
+            if (prva == null) { prva = z; napomena = ""; return; }
+            Pose a = prva.sidro.getPose(), b = z.sidro.getPose();
+            r = Daljina.izDva(a.getTranslation(), a.rotateVector(prva.smjer), prva.greska, b.getTranslation(), b.rotateVector(z.smjer), z.greska);
+            if (!r.valja || r.drugoMjesto(prva.greska, z.greska)) {
+                napomena = r.valja ? "Drugi dodir nije na istom mjestu. Zumiraj i dodirni ponovo." : "Premali pomak za ovu daljinu. Zakorači još u stranu pa dodirni isto mjesto.";
+                z.sidro.detach();
+                return;
+            }
+        }
+        if (prva != null) { prva.sidro.detach(); prva = null; }
+        Meta m = new Meta();
+        m.sidro = z.sidro; m.p = puta(z.smjer, r.metara); m.metara = r.metara;
+        mete.add(m);
+        napomena = "Od telefona do oznake. Moguća greška: " + Daljina.pise(r.greska) + ".";
+    }
+    private HitResult prviPogodak(Frame f, float x, float y) {
+        HitResult dubina = null, ravan = null;
+        for (HitResult h : f.hitTest(x, y)) {
+            Trackable t = h.getTrackable();
+            if (t.getTrackingState() != TrackingState.TRACKING) continue;
+            if (t instanceof Plane) { if (ravan == null && ((Plane) t).isPoseInPolygon(h.getHitPose())) ravan = h; }
+            else if (dubina == null && dubinska(t)) dubina = h;
+        }
+        return ravan == null || dubina != null && dubina.getDistance() < ravan.getDistance() - tolerancija(ravan) ? dubina : ravan;
+    }
+    private static boolean dubinska(Trackable t) { return t instanceof DepthPoint || t instanceof Point && ((Point) t).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL; }
 
     private void izmjeri(Session ses, Frame f, Scena s) {
         Camera k = f.getCamera();
@@ -387,7 +543,7 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
                 // Ravan na kojoj se već mjeri važi i malo preko svoje nazubljene ivice
                 if (ista == null && t.equals(povrsina) && ((Plane) t).isPoseInExtents(h.getHitPose())) ista = h;
                 if (ravan == null && ((Plane) t).isPoseInPolygon(h.getHitPose())) ravan = h;
-            } else if (dubina == null && (t instanceof DepthPoint || t instanceof Point && ((Point) t).getOrientationMode() == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL)) dubina = h;
+            } else if (dubina == null && dubinska(t)) dubina = h;
         }
         if (ista != null && (ravan == null || ravan.getDistance() > ista.getDistance() - tolerancija(ista))) ravan = ista;
         // Dubina je nemirnija od ravni, pa važi samo kad je jasno ispred nje: predmet koji stoji na podlozi
@@ -462,6 +618,7 @@ public class Uzivo extends Activity implements GLSurfaceView.Renderer {
 
         void crtaj(Canvas c, Scena s, boolean nisan) {
             for (Duz d : s.duzi) if (d.vidi && !d.ziva) natpis(c, pise(d.metara), (d.ax + d.bx) / 2, (d.ay + d.by) / 2 - dp(24));
+            for (Znak z : s.znakovi) natpis(c, z.tekst, z.x, z.y - dp(42));
             if (!nisan) return;
             float x = getWidth() / 2f, y = getHeight() / 2f;
             int boja = !s.pogodak ? 0xffb9bec0 : s.miran ? ZUTA : BIJELA;

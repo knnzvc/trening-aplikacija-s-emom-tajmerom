@@ -142,7 +142,7 @@ $('nazad').onclick = () => { dio = 'ref'; tacka = rucka = null; osvjezi(); };
 $('brisi').onclick = () => { obrisana = linije.splice(izb, 1)[0]; izb = linije.length - 1; rucka = null; osvjezi(); };
 $('vrati').onclick = () => { linije.push(obrisana); obrisana = null; izb = linije.length - 1; osvjezi(); };
 $('kako').onclick = () => dlg.showModal(); $('zatvori').onclick = () => dlg.close();
-if (N?.uzivo) { $('uzivo').hidden = $('o-uzivo').hidden = false; $('uzivo').onclick = () => N.uzivo(); }
+if (N?.uzivo) { $('uzivo').hidden = $('o-uzivo').hidden = false; $('u-duz').onclick = () => N.uzivo(false); $('u-dalj').onclick = () => N.uzivo(true); }
 $('posalji').onclick = () => {
   const c = document.createElement('canvas'); c.width = sl.w; c.height = sl.h; const x = c.getContext('2d'); x.drawImage(sl.c, 0, 0);
   oznake(x, p => p, Math.max(sl.w, sl.h) / 800, true); N.podijeli(c.toDataURL('image/jpeg', .88).split(',')[1]);
