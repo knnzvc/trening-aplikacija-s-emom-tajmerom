@@ -151,6 +151,24 @@ public class Podsjetnik extends BroadcastReceiver {
         return r;
     }
 
+    /** Koliko ljudi na fiksnoj plati tog dana jede, a nisu u šihterici (spavaju: samo oni koji spavaju na gradilištu). Isto pravilo kao jedu() u app.js. */
+    static int fiksniJedu(String podaci, Calendar dan, boolean spavaju) {
+        int n = 0;
+        try {
+            JSONObject s = new JSONObject(podaci), m = s.getJSONObject("mjeseci").optJSONObject(mjesec(dan)), o = m == null ? null : m.optJSONObject("obrokF"), f = m == null ? null : m.optJSONObject("fiksno");
+            String broj = String.valueOf(dan.get(Calendar.DAY_OF_MONTH));
+            if (o != null) o = o.optJSONObject(broj);
+            if (o == null || f == null) return 0;
+            JSONObject d = m.getJSONObject("dani").optJSONObject(broj);
+            JSONArray l = s.getJSONArray("radnici");
+            for (int i = 0; i < l.length(); i++) {
+                String id = l.getJSONObject(i).getString("id");
+                if (o.has(id) && f.has(id) && (d == null || !d.has(id)) && (!spavaju || l.getJSONObject(i).optBoolean("spava"))) n++;
+            }
+        } catch (JSONException e) { /* nema podataka */ }
+        return n;
+    }
+
     /** {koliko prisutnih tog dana spava na gradilištu, za koliko su ljudi večere javljene (-1 nisu)}. */
     static int[] vecere(String podaci, Calendar dan) {
         int[] r = { 0, -1 };
@@ -163,6 +181,7 @@ public class Podsjetnik extends BroadcastReceiver {
             if (o != null && o.optBoolean("javljeno")) r[1] = o.optInt("ljudi", -1);
             JSONArray l = s.optJSONArray("radnici");
             for (int i = 0; d != null && l != null && i < l.length(); i++) if (l.getJSONObject(i).optBoolean("spava") && d.has(l.getJSONObject(i).getString("id"))) r[0]++;
+            r[0] += fiksniJedu(podaci, dan, true);
         } catch (JSONException e) { /* nema podataka */ }
         return r;
     }
@@ -558,7 +577,8 @@ public class Podsjetnik extends BroadcastReceiver {
     private static String podaci(Context c) {
         try { return Podaci.citaj(c); } catch (IOException e) { return ""; }
     }
-    static int[] danas(Context c) { return prisutni(podaci(c), Calendar.getInstance()); }
+    /** Kao prisutni(), a kad je iko označen na poslu, prvi broj su svi koji danas jedu. */
+    static int[] danas(Context c) { int[] r = prisutni(podaci(c), Calendar.getInstance()); if (r[0] > 0) r[0] += fiksniJedu(podaci(c), Calendar.getInstance(), false); return r; }
 
     private static int poslano(Context c) {
         SharedPreferences p = pref(c);

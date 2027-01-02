@@ -101,7 +101,7 @@ canvas{width:100%;height:180px;background:#fff;border:1px solid var(--mut);borde
 #toast{position:fixed;z-index:5;inset:auto 12px 78px;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;min-height:52px}
 #toast.gore{inset:80px 12px auto}#toast span{flex:1}#toast button{background:none;text-decoration:underline}
 /* Staklo: mrlje plave svjetlosti ispod, providne ploče s odsjajem iznad. Zamućenje imaju samo dijelovi koji stoje ili ih je malo, zbog brzine na slabijim telefonima. */
-.plo .kr{color:#8ccce8}.ztd .kr{color:#fff}.sir2 .kr{color:#ffc62f}
+.plo .kr{color:#8ccce8}.sir2 .kr{color:#ffc62f}
 :root{--stk:#fff;--rub:#ffffff80;--sj:0 2px 8px #171e251f}
 :root.tamno{--stk:#222b33;--rub:#ffffff14;--sj:0 2px 8px #0003}
 html{background:var(--bg)}body{background:none}
@@ -132,7 +132,12 @@ body.poc{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}.
 .plo:active{transform:scale(.98);background:linear-gradient(155deg,#ffffff5c,#ffffff29)}.poc :focus-visible{outline-color:#fff}.plo .g{overflow-wrap:anywhere;width:100%;margin-top:auto}.plo b{display:block;font-size:20px;line-height:1.2}.plo small{display:block;margin-top:4px;font-size:15px;line-height:1.3;color:#eef1f4}
 .plo .kr{flex:none;width:70px;height:70px;border-radius:20px;margin-top:auto;display:grid;place-items:center;background:#ffffff2e;border:1px solid #ffffff59;box-shadow:inset 0 1px #ffffff80}.plo .kr svg{width:48px;height:48px;margin:0}.kr .cek{fill:#ffc62f}
 .sir2{grid-column:1/-1}.sir2 b{font-size:26px}.sir2 .kr{width:78px;height:78px;border-radius:22px}.sir2 .kr svg{width:54px;height:54px}
-.ztd{background:linear-gradient(155deg,#ffffff33,#ffffff08 50%),#1f6b4ce0;border-color:#48c78e}header .zup{background:none;height:46px;display:grid;place-items:center}.zup svg{width:29px;height:29px;fill:currentColor;fill-rule:evenodd}
+/* TO DO: boja ruba kaže stanje. Zeleno svjetlo kruži kad je sve završeno, žuto miruje (današnji zadaci), crveno pulsira (zadaci od juče ili ranije) */
+.ztd{border:0;--rz:#48c78e}.ztd.ima{--rz:#ffc62f}.ztd.kasni{--rz:#ff7777}.rubz{position:absolute;inset:0;border-radius:16px;overflow:hidden;pointer-events:none;border:3px solid var(--rz)}
+.kasni .rubz{box-shadow:inset 0 0 18px var(--rz);animation:pulsz 1.5s ease-in-out infinite}@keyframes pulsz{50%{opacity:.25}}
+.cisto .rubz{border:0;padding:3px;background:#48c78e4d;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}.cisto .rubz::before{content:"";position:absolute;left:50%;top:50%;width:150vw;height:150vw;margin:-75vw;background:conic-gradient(transparent 0 55%,#48c78e 88%,#c9ffe3 97%,transparent);animation:krugz 4s linear infinite}@keyframes krugz{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.rubz,.rubz::before{animation:none!important}.cisto .rubz{background:#48c78e}}
+header .zup{background:none;height:46px;display:grid;place-items:center}.zup svg{width:29px;height:29px;fill:currentColor;fill-rule:evenodd}
 button.dno{background:linear-gradient(var(--soft),var(--soft)),var(--dlg)}.sec>button:not(.pri,.vb,.who),.sec .row>button:not(.pri,.vb),.htz,.kv>button:not(.vb){box-shadow:inset 0 1px var(--rub),inset 0 0 0 1px var(--okv)}
 button.wa{background:#0e7f72}
 .paz{display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:8px 14px;border-radius:16px;background:linear-gradient(155deg,#ffffff26,#ffffff08 60%),#5a4426e6;border:1px solid #ffb45b;color:#fff;box-shadow:inset 0 1px #ffffff66}.paz .bp2{flex:none;min-width:30px;height:30px;padding:0 6px;border-radius:15px;background:#ffb45b;color:#171e25;display:grid;place-items:center;font-size:17px}.paz .g{flex:1;min-width:0}.paz .g b{display:block;font-size:16px;line-height:1.25}.paz small{display:block;font-size:14px;color:#fff3e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

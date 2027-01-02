@@ -10,7 +10,7 @@ function korakEkrana() {
     if (dat > danasIso() || zakljucan(k) || (isT() && naOdmoru())) return null;
     const sp = spisak(), d = m.dani[cur.d] || {}, tu = sp.filter(r => r.id in d), fali = tu.filter(r => d[r.id] == null && r.fiksno == null);
     if (!sp.length) return { id: 'spisak', t: 'Upiši spisak radnika', idi: () => A.tab({ dataset: { v: 'spisak' } }) };
-    if (!tu.length) return !isT() || neradni(cur.d) ? null : $('main [data-a=ekipa]') ? { id: 'ekipa', t: 'Označi ko je na poslu', sel: '[data-a=ekipa]' } : { id: 'tu', t: 'Označi ko je na poslu', sel: '.rd:not(.po) .who' };
+    if (!tu.length) return !isT() || neradni(cur.d) ? null : $('main [data-a=ekipa]') ? { id: 'ekipa', t: 'Označi ko je na poslu', sel: '[data-a=ekipa]' } : { id: 'tu', t: 'Označi ko je na poslu', sel: '.rd:not(.po,.ob) .who' };
     if (nudiSate() && fali.length) return fali.length === tu.length && tu.length > 1 ? { id: 'svima', t: `Upiši sate: ${radnika(fali.length)}`, sel: '[data-a=unossvima]', otvori: true, sam: true } : { id: `h${fali[0].id}`, t: `Upiši sate: ${esc(fali[0].ime)}`, sel: `[data-a=unos][data-id="${fali[0].id}"]`, otvori: true, sam: true };
     if (!isT()) return null;
     const min = minuta(), nije = vr => { const o = obrok(cur.d, k, vr); return o.ljudi && !(o.svjez && o.z.javljeno); };

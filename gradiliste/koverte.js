@@ -48,7 +48,8 @@ async function kovSlika(r, k) {
   st.forEach(([a, b], i) => { const y = 560 + i * 110; g.fillStyle = '#fff'; g.fillRect(40, y, W - 80, 98); t(a, 70, y + 63, 38, '#171e25', 600, 'left', 500); t(b, W - 70, y + 63, 40, '#171e25', 800, 'right', 400); });
   return c.toDataURL('image/png').split(',')[1];
 }
-function urediKoverte(x) { for (const m of Object.values(x.mjeseci)) if (m.koverte && !(jeObjekat(m.koverte) && Object.values(m.koverte).every(Number.isFinite))) delete m.koverte; }
+function urediKoverte(x) { for (const m of Object.values(x.mjeseci)) if ('obrokF' in m && !(jeObjekat(m.obrokF) && Object.values(m.obrokF).every(jeObjekat))) delete m.obrokF;
+  for (const m of Object.values(x.mjeseci)) if (m.koverte && !(jeObjekat(m.koverte) && Object.values(m.koverte).every(Number.isFinite))) delete m.koverte; }
 const kovSad = () => kov && kovRed(kov.k)[kov.i];
 const KOVERTE_A = {
   koverte() { formaKoverte(kovMjesec()); }, kovidi(b) { formaKoverte(kov.k, +b.dataset.v); },
