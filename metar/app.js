@@ -24,14 +24,15 @@ function postavi(c, primjer) {
   q = null; okreni = false; linije = []; tacka = null; izb = -1; rucka = null; obrisana = null; dio = 'ref'; $('poruka').textContent = '';
   uklopi();
 }
-function ucitaj(url, poslije) {
+async function ucitaj(url, poslije) {
+  let ziza = 0; try { ziza = Racun.ziza(await (await fetch(url)).arrayBuffer()); } catch (e) { /* bez podataka o objektivu */ }
   const i = new Image();
   i.onload = () => {
     const k = Math.min(1, NAJ / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
     const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
     if (sl.primjer) post.v = zapamceno; // primjer je uvijek s karticom
-    postavi(c, false); osvjezi(); if (poslije) poslije();
+    postavi(c, false); sl.ziza = ziza; osvjezi(); if (poslije) poslije();
   };
   i.onerror = () => { $('poruka').textContent = 'Ova slika se ne može otvoriti. Probaj drugu, u formatu JPG ili PNG.'; if (poslije) poslije(); };
   i.src = url;
@@ -126,7 +127,7 @@ function osvjezi() {
     const l = linije[izb];
     $('broj').hidden = $('brisi').hidden = !l;
     if (l) { const s = document.createElement('small'); s.textContent = '± ' + pisiGresku(l.gr); $('broj').textContent = pise(l.mm).replace(' ', '\u00a0') + ' '; if (isFinite(l.mm)) $('broj').append(s); }
-    $('savjet').textContent = tacka ? 'Sad dodirni drugi kraj.' : !linije.length ? 'Dodirni jedan kraj predmeta, pa drugi.' : l && !isFinite(l.mm) ? 'Ova tačka je predaleko iza kartice i ne može se izmjeriti.' : l && l.gr > l.mm * .05 ? 'Procjena je gruba. Veći list ili slika izbliza dala bi tačniju mjeru.' : 'Povuci krajeve da popraviš, ili dodirni dvije nove tačke.';
+    $('savjet').textContent = tacka ? 'Sad dodirni drugi kraj.' : !linije.length ? 'Dodirni jedan kraj predmeta, pa drugi.' : l && !isFinite(l.mm) ? 'Ova tačka je predaleko iza kartice i ne može se izmjeriti.' : l && sl.ziza && sl.ziza < 20 ? 'Slikano ultraširokom kamerom. Ona krivi ivice slike, pa drži predmet bliže sredini.' : l && l.gr > l.mm * .05 ? 'Procjena je gruba. Veći list ili slika izbliza dala bi tačniju mjeru.' : 'Povuci krajeve da popraviš, ili dodirni dvije nove tačke.';
     $('mjere').hidden = linije.length < 2;
     $('mjere').replaceChildren(...linije.map((l, i) => { const b = document.createElement('button'); b.textContent = pise(l.mm); b.setAttribute('aria-pressed', i === izb); b.onclick = () => { izb = i; tacka = rucka = null; osvjezi(); }; return b; }));
     $('vrati').hidden = !obrisana; $('posalji').hidden = !N || !linije.length;

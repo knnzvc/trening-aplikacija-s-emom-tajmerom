@@ -26,9 +26,9 @@ const Racun = (() => {
   const pravougaonik = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
   const ispupcen = q => { const z = q.map((a, i) => { const b = q[(i + 1) % 4], c = q[(i + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); }); return z.every(v => v > 1) || z.every(v => v < -1); };
 
-  /** Da li je duža strana prva (0-1) ili druga (1-2). Kosa slika vara dužine u pikselima, pa se poredi sa kamerom telefona: žiža oko 0,75 duže strane slike. */
+  /** Da li je duža strana prva (0-1) ili druga (1-2). Kosa slika vara dužine u pikselima, pa se poredi sa kamerom telefona: žiža iz podataka slike, a bez njih kao glavna kamera, oko 0,75 duže strane. */
   function duzaJePrva(q, w, h, sl) {
-    const f = .75 * Math.max(sl.w, sl.h);
+    const f = (sl.ziza ? sl.ziza / 34.6 : .75) * Math.max(sl.w, sl.h); // 34,6 mm je duža strana slike 4:3 s dijagonalom filma 35 mm
     const greska = (a, b) => {
       const H = homografija(pravougaonik(a, b), q); if (!H) return 9;
       const k = i => Math.hypot((H[i] - sl.w / 2 * H[i + 6]) / f, (H[i + 3] - sl.h / 2 * H[i + 6]) / f, H[i + 6]);
@@ -43,7 +43,7 @@ const Racun = (() => {
     return H && { H, u, r, prva, znak: Math.sign(tezina(H, sredina(u))) };
   }
   function duzina(R, a, b) { return tezina(R.H, a) * R.znak > 1e-4 && tezina(R.H, b) * R.znak > 1e-4 ? razmak(primijeni(R.H, a), primijeni(R.H, b)) : NaN; }
-  /** Procjena greške (oko 95 %): koliko se dužina mijenja kad svaka tačka promaši za malo, i pola procenta za krivinu objektiva. */
+  /** Procjena greške (oko 95 %): koliko se dužina mijenja kad svaka tačka promaši za malo, i krivina objektiva: pola procenta, a kod ultraširokog dva. */
   function greska(R, a, b, sl) {
     const s = Math.max(sl.w, sl.h) / 1500, L = duzina(R, a, b), t = [...R.u, a, b]; let z = 0;
     for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
@@ -51,7 +51,7 @@ const Racun = (() => {
       const H = homografija(n.slice(0, 4), R.r); if (!H) return NaN;
       z += (razmak(primijeni(H, n[4]), primijeni(H, n[5])) - L) ** 2;
     }
-    return Math.hypot(2 * Math.sqrt(z), .005 * L);
+    return Math.hypot(2 * Math.sqrt(z), (sl.ziza && sl.ziza < 20 ? .02 : .005) * L);
   }
 
   /* --- Traženje kartice oko dodirnute tačke --- */
@@ -151,6 +151,20 @@ const Racun = (() => {
     const fino = prave.map((p, i) => presjek(prave[(i + 3) % 4], p)), dobro = fino.every((p, i) => p && razmak(p, grubo[i]) < Math.max(10 * k, .12 * razmak(grubo[0], grubo[2])));
     return dobro && ispupcen(fino) ? fino : grubo;
   }
-  return { homografija, primijeni, razmak, sredina, poredaj, ravan, duzina, greska, nadji };
+  /** Žiža preračunata na film 35 mm iz EXIF podataka JPEG-a (ArrayBuffer), ili 0. Ultraširoka kamera ima oko 13, glavna oko 26, zum 50 i više. */
+  function ziza(buf) {
+    try {
+      const d = new DataView(buf); if (d.getUint16(0) !== 0xFFD8) return 0;
+      for (let i = 2; i + 4 < d.byteLength && d.getUint8(i) === 0xFF; i += 2 + d.getUint16(i + 2)) {
+        if (d.getUint16(i) !== 0xFFE1 || d.getUint32(i + 4) !== 0x45786966) continue;
+        const t = i + 10, le = d.getUint16(t) === 0x4949;
+        const trazi = (ifd, oznaka) => { for (let n = d.getUint16(ifd, le), k = 0; k < n; k++) { const e = ifd + 2 + k * 12; if (d.getUint16(e, le) === oznaka) return e; } return 0; };
+        const p = trazi(t + d.getUint32(t + 4, le), 0x8769), e = p && trazi(t + d.getUint32(p + 8, le), 0xA405), f = e ? d.getUint16(e + 8, le) : 0;
+        return f >= 8 && f <= 600 ? f : 0;
+      }
+    } catch (e) { /* krnji podaci: kao da ih nema */ }
+    return 0;
+  }
+  return { ziza, homografija, primijeni, razmak, sredina, poredaj, ravan, duzina, greska, nadji };
 })();
 if (typeof module !== 'undefined') module.exports = Racun;

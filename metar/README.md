@@ -9,7 +9,7 @@ Mala Android aplikacija koja mjeri dužinu predmeta kamerom, na dva načina.
 - `racun.js` – račun bez ekrana: iz četiri ugla dobija se ravan podloge (homografija), pa ukošena slika ne kvari mjeru; procjena greške i traženje kartice
 - `app.js`, `index.html` – ekran, dodiri, crtanje i primjer
 - `fonts.css` – font s interneta za otvaranje u pregledniku; u APK ide font iz paketa
-- `android/` – omotač, kamera i slanje slike (`Main.java`, `Slika.java`) i mjerenje uživo (`Uzivo.java`); jedina dozvola je kamera
+- `android/` – omotač, kamera i slanje slike (`Main.java`, `Slika.java`) i mjerenje uživo (`Uzivo.java`, smirivanje nišana u `Smirivac.java`); jedina dozvola je kamera
 - `android/build.sh` – pravi potpisan APK (na vrhu piše šta treba). Nova verzija mora biti potpisana istim ključem i imati veći `versionCode`.
 
 Sa slike se mjeri samo ono što leži u istoj ravni s karticom.
