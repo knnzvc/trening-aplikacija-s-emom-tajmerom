@@ -1,0 +1,7 @@
+<resources>
+  <string name="app_name">Pozadine</string>
+  <string name="opis">Mijenja pozadinu slikama iz foldera u tvojoj galeriji</string>
+  <string name="sljedeca">Sljedeća pozadina</string>
+  <color name="bg">#0f6b5c</color><color name="podloga">#eef2f1</color><bool name="svijetla">true</bool>
+  <style name="T" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar"><item name="android:windowBackground">@color/podloga</item><item name="android:statusBarColor">@color/podloga</item><item name="android:navigationBarColor">@color/podloga</item><item name="android:windowLightStatusBar">@bool/svijetla</item><item name="android:windowLightNavigationBar">@bool/svijetla</item></style>
+</resources>
