@@ -310,10 +310,10 @@ function zbir(id, k = mk()) {
 
 /* Pozdrav pri otvaranju, 2,4 s: iscrta se šljem, riječi izrone jedna po jedna, pa se sve podigne kao zavjesa (vidi index.html). Ne smeta dodirima. */
 function pozdrav() {
-  const t = S.pozdrav.trim(), staro = $('#pozdrav'); if (staro) staro.remove(); if (!t) return;
+  const t = S.pozdrav.trim(), staro = $('#pozdrav'); if (staro) staro.remove(); document.documentElement.classList.remove('otvara'); if (!t) return;
   const e = document.createElement('div'); e.id = 'pozdrav'; e.setAttribute('aria-hidden', 'true'); 
   e.innerHTML = `<div class="sr"><div class="zn"><img src="ikona.svg" alt=""></div><strong>GRADILO</strong><b>${t.split(/\s+/).map((r, i) => `<span><i style="animation-delay:${Math.round(450 + Math.min(i, 6) * 80)}ms">${esc(r)}</i></span>`).join(' ')}</b><hr><span class="slog">Tvoje gradilište. Pod kontrolom.</span></div><p>est. 2026 by ${potpisImg() ? `<img src="${potpisImg()}" alt="">` : '<em>Knežević</em>'}</p>`;
-  e.onanimationend = x => { if (x.target === e) e.remove(); }; document.body.append(e);
+  e.onanimationend = x => { if (x.target === e) { e.remove(); document.documentElement.classList.remove('otvara'); } }; document.body.append(e); document.documentElement.classList.add('otvara');
 }
 let tt;
 function toast(txt, undo) {
@@ -2834,6 +2834,7 @@ if (N && N.pozadina) { // Pozadina.java: aplikacija nije otvorena, pa se samo up
   if (tab === 'troskovi') formaTrosak(nacrt.t);
   /* Slike koje više ničemu ne pripadaju Android briše tek poslije 30 dana */
   if (N && N.cleanPhotos && !losi) N.cleanPhotos([...Object.values(S.mjeseci).flatMap(m => m.troskovi || []), nacrt ? nacrt.t : {}].map(t => t.slika).concat([...(S.fakture || []), S.fakNacrt || {}].flatMap(f => f.slike || []), slikeEvidencije()).filter(Boolean).join(','));
-  zapamtiProsle(); pratiGorivo(); pratiVezu(); pratiBeton();
+  /* Teži poslovi čekaju da prođe pozdrav */
+  const poslije = () => { zapamtiProsle(); pratiGorivo(); pratiVezu(); pratiBeton(); }; if ($('#pozdrav')) setTimeout(poslije, 2600); else poslije();
   if (losi) toast('Sačuvani podaci se ne mogu pročitati. Učitaj rezervnu kopiju u kartici sa zupčanikom.');
 }

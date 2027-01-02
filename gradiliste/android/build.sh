@@ -23,9 +23,8 @@ printf '%s' "${FIRMA:-}" | python3 -c 'import json,sys; print("self.FIRMA=" + js
 printf '%s' "${RUTA:-null}" | python3 -c 'import json,sys; print("self.RUTA=" + json.dumps(json.load(sys.stdin)) + ";")' >> "$B/assets/sifra.js"
 printf '%s' "${PLATIOCI:-}" | python3 -c 'import json,sys; print("self.PLATIOCI=" + json.dumps([x.strip() for x in sys.stdin.read().split("|") if x.strip()]) + ";")' >> "$B/assets/sifra.js"
 printf '%s' "${NABAVKA:-}" | python3 -c 'import json,sys; print("self.NABAVKA=" + json.dumps([x.strip() for x in sys.stdin.read().split("|") if x.strip()]) + ";")' >> "$B/assets/sifra.js"
-# IZOHIPSE = slika terena iz projekta za pozadinu početnog ekrana; bez nje je pozadina jednobojna (podaci iz projekta ne idu u repozitorij)
-if [ -n "${IZOHIPSE:-}" ]; then cp "$IZOHIPSE" "$B/assets/izohipse.svg" # i bijelo-siva za svijetlu temu
-  sed 's/#8ccce8/#5b6b78/;s/stroke="#5fb4dc"/stroke="#8d9dab"/;s/stroke="#ffc62f"/stroke="#6f7f8c"/;s/fill="#a7d6ec"/fill="#4a5967"/;s/stroke="#171e25"/stroke="#f4f6f9"/' "$IZOHIPSE" > "$B/assets/izohipse-s.svg"; fi
+# IZOHIPSE = folder sa slikama terena (izo.webp i izo-s.webp) iz projekta za pozadinu početnog ekrana; bez nje je pozadina jednobojna (podaci iz projekta ne idu u repozitorij)
+if [ -n "${IZOHIPSE:-}" ]; then cp "$IZOHIPSE/izo.webp" "$B/assets/izohipse.webp"; cp "$IZOHIPSE/izo-s.webp" "$B/assets/izohipse-s.webp"; fi # i bijelo-siva za svijetlu temu
 [ -z "${POTPIS:-}" ] || echo "self.POTPIS='data:image/png;base64,$(base64 -w0 "$POTPIS")';" >> "$B/assets/sifra.js"
 printf '%s' "${AUTOR:-}" | python3 -c 'import json,sys; print("self.AUTOR=" + json.dumps(sys.stdin.read()) + ";")' >> "$B/assets/sifra.js"
 font(){ # paket, naziv, debljine, verzija, pisma
