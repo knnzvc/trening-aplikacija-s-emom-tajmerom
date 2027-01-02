@@ -117,7 +117,7 @@ const CIME = { kartica: 'karticu', a4: 'list', drugo: 'predmet poznate veličine
 function osvjezi() {
   racunaj();
   const ref = dio === 'ref', m = mjera();
-  $('p-ref').hidden = !ref; $('p-mj').hidden = ref; $('nova').hidden = ref && !!q && !sl.primjer;
+  $('p-ref').hidden = !ref; $('p-mj').hidden = ref; $('nova').hidden = ref && !!q && !sl.primjer; if (N?.uzivo) $('uzivo').hidden = $('nova').hidden;
   $('oznaka').hidden = !sl.primjer; $('oznaka').textContent = 'Primjer: ključ od 18 cm';
   $('v-' + post.v).checked = true; $('mjera2').hidden = post.v !== 'drugo';
   $('uputa').textContent = !m ? 'Upiši obje strane, na primjer pločicu 60 × 60.' : !q ? `Dodirni ${CIME[post.v]} na slici.` : !R ? 'Uglovi su se ukrstili. Povuci ih na četiri ugla.' : 'Povuci uglove tamo gdje bi se ivice sastale. Ako su brojke na pogrešnim stranama, zamijeni strane.';
@@ -141,6 +141,7 @@ $('nazad').onclick = () => { dio = 'ref'; tacka = rucka = null; osvjezi(); };
 $('brisi').onclick = () => { obrisana = linije.splice(izb, 1)[0]; izb = linije.length - 1; rucka = null; osvjezi(); };
 $('vrati').onclick = () => { linije.push(obrisana); obrisana = null; izb = linije.length - 1; osvjezi(); };
 $('kako').onclick = () => dlg.showModal(); $('zatvori').onclick = () => dlg.close();
+if (N?.uzivo) { $('uzivo').hidden = $('o-uzivo').hidden = false; $('uzivo').onclick = () => N.uzivo(); }
 $('posalji').onclick = () => {
   const c = document.createElement('canvas'); c.width = sl.w; c.height = sl.h; const x = c.getContext('2d'); x.drawImage(sl.c, 0, 0);
   oznake(x, p => p, Math.max(sl.w, sl.h) / 800, true); N.podijeli(c.toDataURL('image/jpeg', .88).split(',')[1]);

@@ -1,7 +1,9 @@
 package app.metar;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -10,7 +12,7 @@ import android.webkit.*;
 import android.widget.Toast;
 import java.io.*;
 
-/** Prikazuje stranicu iz paketa (assets), otvara kameru i galeriju za njena polja za sliku i šalje gotovu sliku. Pristupa internetu nema. */
+/** Prikazuje stranicu iz paketa (assets), otvara kameru i galeriju za njena polja za sliku i šalje gotovu sliku. Mjerenje uživo je u Uzivo.java. Stranica nema pristup internetu. */
 public class Main extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final int KAMERA = 1, GALERIJA = 2;
@@ -45,24 +47,38 @@ public class Main extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> odgovor, FileChooserParams p) {
                 if (polje != null) polje.onReceiveValue(null);
                 polje = odgovor;
-                try {
-                    if (p.isCaptureEnabled()) {
-                        Slika.fajl(Main.this, Slika.KAMERA).delete();
-                        Uri u = Slika.uri(Slika.KAMERA);
-                        Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        i.setClipData(ClipData.newRawUri("", u));
-                        startActivityForResult(i, KAMERA);
-                    } else startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), GALERIJA);
-                } catch (RuntimeException e) {
-                    polje = null; // false znači da odgovora neće biti
-                    Toast.makeText(Main.this, p.isCaptureEnabled() ? "Kamera se ne može otvoriti." : "Galerija se ne može otvoriti.", Toast.LENGTH_LONG).show();
-                    return false;
-                }
-                return true;
+                // Čim aplikacija navodi dozvolu za kameru (zbog mjerenja uživo), Android je traži i za slikanje kroz aplikaciju Kamera
+                if (p.isCaptureEnabled() && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] { Manifest.permission.CAMERA }, KAMERA); return true; }
+                return otvori(p.isCaptureEnabled());
             }
         });
         setContentView(web);
         web.loadUrl("https://" + HOST + "/");
+    }
+
+    private boolean otvori(boolean kamera) {
+        try {
+            if (kamera) {
+                Slika.fajl(this, Slika.KAMERA).delete();
+                Uri u = Slika.uri(Slika.KAMERA);
+                Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                i.setClipData(ClipData.newRawUri("", u));
+                startActivityForResult(i, KAMERA);
+            } else startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), GALERIJA);
+            return true;
+        } catch (RuntimeException e) {
+            polje = null; // false znači da odgovora neće biti
+            Toast.makeText(this, kamera ? "Kamera se ne može otvoriti." : "Galerija se ne može otvoriti.", Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int kod, String[] d, int[] r) {
+        ValueCallback<Uri[]> p = polje;
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { if (!otvori(true) && p != null) p.onReceiveValue(null); return; }
+        polje = null;
+        if (p != null) p.onReceiveValue(null);
+        Toast.makeText(this, "Bez dozvole za kameru nema slikanja. Dozvola se uključuje u postavkama telefona.", Toast.LENGTH_LONG).show();
     }
 
     static String mime(String f) {
@@ -82,6 +98,10 @@ public class Main extends Activity {
 
     /** Pozivi iz app.js; stižu na pozadinskoj niti. */
     class Bridge {
+        /** Mjerenje uživo, bez kartice. */
+        @JavascriptInterface public void uzivo() {
+            runOnUiThread(new Runnable() { @Override public void run() { startActivity(new Intent(Main.this, Uzivo.class)); } });
+        }
         /** Slika s ucrtanim mjerama, JPEG u base64; kome ide, bira čovjek. */
         @JavascriptInterface public void podijeli(String slika) {
             String greska = null;
@@ -89,10 +109,7 @@ public class Main extends Activity {
             final String g = greska;
             runOnUiThread(new Runnable() { @Override public void run() {
                 if (g != null) { Toast.makeText(Main.this, g, Toast.LENGTH_LONG).show(); return; }
-                Uri u = Slika.uri(Slika.MJERE);
-                Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                i.setClipData(ClipData.newRawUri("", u));
-                startActivity(Intent.createChooser(i, null));
+                Slika.posalji(Main.this);
             } });
         }
     }

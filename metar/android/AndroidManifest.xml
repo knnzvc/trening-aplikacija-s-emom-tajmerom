@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.metar" android:versionCode="1" android:versionName="1.0">
-  <!-- Bez dozvola: slika ide kroz aplikaciju Kamera, a interneta nema -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.metar" android:versionCode="2" android:versionName="2.0">
+  <!-- Kamera za mjerenje uživo. ARCore je neobavezan: telefon bez njega i dalje mjeri sa slike -->
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
+  <queries><package android:name="com.google.ar.core"/><package android:name="com.android.vending"/><intent><action android:name="com.google.android.play.core.install.BIND_INSTALL_SERVICE"/></intent></queries>
   <application android:label="@string/app_name" android:icon="@mipmap/ic" android:theme="@style/T" android:allowBackup="true">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|fontScale|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
+    <activity android:name=".Uzivo" android:exported="false" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|fontScale|uiMode"/>
+    <meta-data android:name="com.google.ar.core" android:value="optional"/>
+    <!-- Ovo dvoje je iz manifesta biblioteke ARCore 1.58.0; kad se mijenja verzija u build.sh, prepisati odatle -->
+    <meta-data android:name="com.google.ar.core.min_apk_version" android:value="262630000"/>
+    <activity android:name="com.google.ar.core.InstallActivity" android:configChanges="keyboardHidden|orientation|screenSize" android:excludeFromRecents="true" android:exported="false" android:launchMode="singleTop" android:theme="@android:style/Theme.Material.Light.Dialog.Alert"/>
     <provider android:name=".Slika" android:authorities="app.metar.slika" android:exported="false" android:grantUriPermissions="true"/>
   </application>
 </manifest>

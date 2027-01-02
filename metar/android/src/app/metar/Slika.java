@@ -13,6 +13,14 @@ public class Slika extends ContentProvider {
     static Uri uri(String ime) { return Uri.parse("content://app.metar.slika/" + ime); }
     static File fajl(Context c, String ime) { return new File(c.getCacheDir(), ime); }
 
+    /** Nudi kome da ode mjere.jpg; bira čovjek. */
+    static void posalji(android.app.Activity a) {
+        Uri u = uri(MJERE);
+        Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri("", u));
+        a.startActivity(Intent.createChooser(i, null));
+    }
+
     @Override public boolean onCreate() { return true; }
     @Override public String getType(Uri u) { return "image/jpeg"; }
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
