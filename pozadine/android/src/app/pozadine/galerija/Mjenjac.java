@@ -194,7 +194,9 @@ final class Mjenjac {
         radnik.post(() -> {
             if (id != trenutna()) return;
             neispravne.add(id);
-            p.edit().putBoolean("zadrzana", false).apply();
+            List<Long> l = brojevi("istorija");
+            l.removeAll(Collections.singleton(id));
+            p.edit().putString("istorija", spoji(l)).putBoolean("zadrzana", false).apply();
             nova(vazece());
         });
     }

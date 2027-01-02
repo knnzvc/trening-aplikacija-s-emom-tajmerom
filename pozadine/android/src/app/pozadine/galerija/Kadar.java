@@ -11,25 +11,27 @@ final class Kadar {
 
     /** null ako se slika ne može otvoriti (obrisana, oštećena) */
     static Bitmap napravi(Context c, long id, int w, int h, JSONObject cfg) {
-        if (cfg.optBoolean("parallax")) w = Math.round(w * SIRE);
-        final int W = w, H = h;
+        final int H = h, sire = cfg.optBoolean("parallax") ? Math.round(w * SIRE) : w;
         try {
             Bitmap s = ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(), Galerija.uri(id)), (d, info, src) -> {
                 int iw = info.getSize().getWidth(), ih = info.getSize().getHeight();
-                float k = Math.min(1, Math.max((float) W / iw, (float) H / ih));
+                float k = Math.min(1, Math.max((float) sire / iw, (float) H / ih));
                 // vrlo izdužene slike (panorame) ne smiju pojesti memoriju
-                k = Math.min(k, (float) Math.sqrt(4.0 * W * H / ((double) iw * ih)));
+                k = Math.min(k, (float) Math.sqrt(4.0 * sire * H / ((double) iw * ih)));
                 d.setTargetSize(Math.max(1, Math.round(iw * k)), Math.max(1, Math.round(ih * k)));
                 d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                 d.setOnPartialImageListener(e -> true);
             });
-            Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
-            Canvas k = new Canvas(b);
-            k.drawColor(0xff000000);
-            float popuni = Math.max((float) W / s.getWidth(), (float) H / s.getHeight()), cijela = Math.min((float) W / s.getWidth(), (float) H / s.getHeight());
+            float popuni = Math.max((float) w / s.getWidth(), (float) H / s.getHeight()), cijela = Math.min((float) w / s.getWidth(), (float) H / s.getHeight());
             String f = cfg.optString("fit", "fill");
             // "auto": cijela slika ako bi popunjavanje odsjeklo više od pola
             boolean cijelu = f.equals("whole") || f.equals("auto") && cijela / popuni < .5f;
+            // cijela slika se ne pomjera, inače bi joj se sjekle ivice
+            int W = cijelu ? w : sire;
+            popuni = Math.max((float) W / s.getWidth(), (float) H / s.getHeight());
+            Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+            Canvas k = new Canvas(b);
+            k.drawColor(0xff000000);
             crtaj(k, s, popuni, W, H);
             int jacina = cfg.optInt("blur");
             if (cijelu) { zamuti(b, 70); k.drawColor(0x40000000); crtaj(k, s, cijela, W, H); }

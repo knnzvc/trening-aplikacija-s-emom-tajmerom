@@ -42,6 +42,8 @@ public class Main extends Activity implements Mjenjac.Gledalac {
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView v, String url) { spremna = true; }
+            /** Ekran s podešavanjima je pao ili mu je telefon uzeo memoriju. Bez ovoga bi pala i pozadina, jer je u istom procesu. */
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { spremna = false; finish(); return true; }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
         });
         setContentView(web);
