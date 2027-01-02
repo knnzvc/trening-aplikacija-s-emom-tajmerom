@@ -3,7 +3,6 @@
    S.bezLenjira: isključen. S.lenjir: ispravka razmjere (npr. 1.02) kad telefon javlja netačnu gustinu ekrana. Kompas ide preko senzora telefona (Native.compass), pa ne treba dozvola za lokaciju. ---- */
 const mmPx = () => ((N && N.mmPx ? N.mmPx() / devicePixelRatio : 0) || 6.299) * (S.lenjir || 1); // piksela stranice u milimetru; 6,299 je za ekran tačno po Androidovoj mjeri
 function crtajLenjir() {
-  document.documentElement.style.setProperty('--mm', `${mmPx()}px`); // milimetarski papir u pozadini
   const e = $('#lenjir'), da = tab === 'pocetna' && !S.bezLenjira; document.body.classList.toggle('len', da); e.hidden = !da; if (!da) { e.innerHTML = ''; return; }
   const p = mmPx(), h = innerHeight, n = Math.floor((h - 2) / p), kl = `${p}|${h}`; if (e.dataset.k === kl && e.firstChild) return; e.dataset.k = kl; let mm = '', pet = '', cm = '', crv = '', br = '';
   for (let i = 0; i <= n; i++) { const y = (1 + i * p).toFixed(2); if (i % 10 === 0) { const c5 = i % 50 === 0; if (c5) crv += `M0 ${y}h20`; else cm += `M0 ${y}h17`; if (h - y > 14) br += `<text${c5 ? ' class="c5"' : ''} x="6" y="${(+y + 13).toFixed(1)}">${i / 10}</text>`; } else if (i % 5 === 0) pet += `M0 ${y}h12`; else mm += `M0 ${y}h7`; }

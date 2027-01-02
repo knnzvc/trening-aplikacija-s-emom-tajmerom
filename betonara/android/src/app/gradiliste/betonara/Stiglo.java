@@ -68,7 +68,7 @@ public class Stiglo extends JobService {
             if (l.isEmpty()) return;
             NotificationManager m = c.getSystemService(NotificationManager.class);
             m.createNotificationChannel(new NotificationChannel(KANAL, "Narudžbe betona", NotificationManager.IMPORTANCE_HIGH));
-            for (String[] x : l) m.notify(x[0], NARUDZBA, new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff3e6c9f).setAutoCancel(true)
+            for (String[] x : l) m.notify(x[0], NARUDZBA, new Notification.Builder(c, KANAL).setSmallIcon(R.drawable.znak).setColor(0xff222b33).setAutoCancel(true)
                 .setContentTitle(x[1]).setContentText(x[2]).setStyle(new Notification.BigTextStyle().bigText(x[2]))
                 .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
         } catch (JSONException e) { /* novija verzija Gradilišta; sljedeći put */ }

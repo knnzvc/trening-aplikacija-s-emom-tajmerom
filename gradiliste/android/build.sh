@@ -23,6 +23,9 @@ printf '%s' "${FIRMA:-}" | python3 -c 'import json,sys; print("self.FIRMA=" + js
 printf '%s' "${RUTA:-null}" | python3 -c 'import json,sys; print("self.RUTA=" + json.dumps(json.load(sys.stdin)) + ";")' >> "$B/assets/sifra.js"
 printf '%s' "${PLATIOCI:-}" | python3 -c 'import json,sys; print("self.PLATIOCI=" + json.dumps([x.strip() for x in sys.stdin.read().split("|") if x.strip()]) + ";")' >> "$B/assets/sifra.js"
 printf '%s' "${NABAVKA:-}" | python3 -c 'import json,sys; print("self.NABAVKA=" + json.dumps([x.strip() for x in sys.stdin.read().split("|") if x.strip()]) + ";")' >> "$B/assets/sifra.js"
+# IZOHIPSE = slika terena iz projekta za pozadinu početnog ekrana; bez nje je pozadina jednobojna (podaci iz projekta ne idu u repozitorij)
+if [ -n "${IZOHIPSE:-}" ]; then cp "$IZOHIPSE" "$B/assets/izohipse.svg" # i bijelo-siva za svijetlu temu
+  sed 's/#8ccce8/#5b6b78/;s/stroke="#5fb4dc"/stroke="#8d9dab"/;s/stroke="#ffc62f"/stroke="#6f7f8c"/;s/fill="#a7d6ec"/fill="#4a5967"/;s/stroke="#171e25"/stroke="#f4f6f9"/' "$IZOHIPSE" > "$B/assets/izohipse-s.svg"; fi
 [ -z "${POTPIS:-}" ] || echo "self.POTPIS='data:image/png;base64,$(base64 -w0 "$POTPIS")';" >> "$B/assets/sifra.js"
 printf '%s' "${AUTOR:-}" | python3 -c 'import json,sys; print("self.AUTOR=" + json.dumps(sys.stdin.read()) + ";")' >> "$B/assets/sifra.js"
 font(){ # paket, naziv, debljine, verzija, pisma
@@ -34,6 +37,7 @@ font(){ # paket, naziv, debljine, verzija, pisma
   done; done >> "$B/assets/fonts.css"
 }
 font arimo Arimo "400 700" 6.0.1
+font roboto Roboto "400 700" 5.2.5
 font great-vibes "Great Vibes" 400 5.2.5
 font montserrat Montserrat "600 800" 6.0.1 "latin-ext latin cyrillic"
 paket(){ mkdir -p "$B/npm/$1"; (cd "$B/npm/$1" && npm pack --silent "$2" >/dev/null && tar xzf ./*.tgz); }

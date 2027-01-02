@@ -44,8 +44,8 @@ async function kovSlika(r, k) {
   await Promise.all(['600', '800'].map(d => document.fonts.load(`${d} 40px Montserrat`, 'Plaćš')));
   const st = kovStavke(r), W = 1080, H = 640 + st.length * 110, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const t = (s, X, y, vel, boja, deb = 600, kraj = 'left', sir = W - 120) => { g.fillStyle = boja; g.textAlign = kraj; do g.font = `${deb} ${vel}px Montserrat, Arimo, sans-serif`; while (g.measureText(s).width > sir && (vel -= 2) > 16); g.fillText(s, X, y); };
-  g.fillStyle = '#e7ebef'; g.fillRect(0, 0, W, H); g.fillStyle = '#10202e'; g.fillRect(0, 0, W, 520); t(`Plata za ${zaMj(k)}`, 60, 95, 40, '#ccd5dd'); t(r.ime, 60, 190, 76, '#fff', 800); t('Keš u koverti', 60, 290, 38, '#ccd5dd'); t(kovKes(r), 60, 405, 110, '#fff', 800); if (dvije()) t(`ili ${cijeli(r.isp2)} ${druga()}`, 60, 475, 40, '#ccd5dd');
-  st.forEach(([a, b], i) => { const y = 560 + i * 110; g.fillStyle = '#fff'; g.fillRect(40, y, W - 80, 98); t(a, 70, y + 63, 38, '#10202e', 600, 'left', 500); t(b, W - 70, y + 63, 40, '#10202e', 800, 'right', 400); });
+  g.fillStyle = '#e7ebef'; g.fillRect(0, 0, W, H); g.fillStyle = '#171e25'; g.fillRect(0, 0, W, 520); t(`Plata za ${zaMj(k)}`, 60, 95, 40, '#ccd5dd'); t(r.ime, 60, 190, 76, '#fff', 800); t('Keš u koverti', 60, 290, 38, '#ccd5dd'); t(kovKes(r), 60, 405, 110, '#fff', 800); if (dvije()) t(`ili ${cijeli(r.isp2)} ${druga()}`, 60, 475, 40, '#ccd5dd');
+  st.forEach(([a, b], i) => { const y = 560 + i * 110; g.fillStyle = '#fff'; g.fillRect(40, y, W - 80, 98); t(a, 70, y + 63, 38, '#171e25', 600, 'left', 500); t(b, W - 70, y + 63, 40, '#171e25', 800, 'right', 400); });
   return c.toDataURL('image/png').split(',')[1];
 }
 function urediKoverte(x) { for (const m of Object.values(x.mjeseci)) if (m.koverte && !(jeObjekat(m.koverte) && Object.values(m.koverte).every(Number.isFinite))) delete m.koverte; }

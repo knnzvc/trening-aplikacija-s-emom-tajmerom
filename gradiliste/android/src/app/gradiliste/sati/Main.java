@@ -68,7 +68,7 @@ public class Main extends Activity {
         });
         if (Build.VERSION.SDK_INT >= 35 && getApplicationInfo().targetSdkVersion >= 35) { // Android tada crta stranicu i ispod traka telefona, pa joj se ostavi mjesto
             android.widget.FrameLayout okvir = new android.widget.FrameLayout(this);
-            okvir.setBackgroundColor(0xff10202e);
+            okvir.setBackgroundColor(0xff222b33);
             okvir.addView(web);
             okvir.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets w) {
@@ -88,12 +88,12 @@ public class Main extends Activity {
     }
 
     /** Tamna tema iz podešavanja aplikacije: pozadina dok se stranica učitava, padajući meniji i početni ekran telefona. */
-    private static final int TAMNA = 0xff0b151e;
+    private static final int TAMNA = 0xff171e25;
     private boolean tamno() { return getPreferences(MODE_PRIVATE).getBoolean("tamno", false); }
     private void tema(boolean t) {
         setTheme(t ? R.style.D : R.style.T);
         web.setBackgroundColor(t ? TAMNA : 0xffffffff);
-        int traka = 0xff10202e; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
+        int traka = 0xff222b33; // kao u stilovima; bez ovoga bi se promijenile tek pri sljedećem otvaranju
         getWindow().setStatusBarColor(traka);
         getWindow().setNavigationBarColor(traka);
         getWindow().setBackgroundDrawable(new ColorDrawable(t ? TAMNA : 0xffffffff));
